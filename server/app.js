@@ -1,4 +1,3 @@
-// app.js (Index.js)
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require("body-parser");
@@ -10,7 +9,7 @@ require('dotenv').config();
 const sequelize = require("./config/database.js");
 
 // Import cron functions
-const { cacheInOutData, runPythonSync } = require("./service/cronInOut");
+const { cacheInOutData } = require("./service/cronInOut");
 const cacheGenderBatchData = require("./service/cronGenderBatch");
 const startCityRCCron = require("./service/cronCityRC");
 const startStudentDetailsCron = require("./service/cronStudentDetails");
@@ -52,15 +51,14 @@ app.get("/", (req, res) => {
   res.send("Hello World");
 });
 
-// Start unified cron job for cacheInOutData, cacheGenderBatchData, and Python sync
-console.log('Starting unified cron job: Caching IN-OUT, gender/batch data, and syncing student data every 10 seconds.');
+// Start unified cron job for cacheInOutData and cacheGenderBatchData
+console.log('Starting unified cron job: Caching IN-OUT and gender/batch data every 10 seconds.');
 cron.schedule('*/10 * * * * *', async () => {
   cacheInOutData();
   const updatedData = await cacheGenderBatchData();
   if (updatedData) {
     io.emit("updateData", updatedData);
   }
-  runPythonSync();
 });
 cacheInOutData(); // Run immediately on start
 cacheGenderBatchData().then((updatedData) => {
@@ -68,7 +66,6 @@ cacheGenderBatchData().then((updatedData) => {
     io.emit("updateData", updatedData);
   }
 }); // Run immediately on start
-runPythonSync(); // Run Python script immediately on start
 
 // Start other cron jobs
 startCityRCCron(io);
@@ -79,8 +76,8 @@ let _server; // will hold our running server
 // Function to start server
 const startServer = async () => {
   await sequelize.sync();
-  const PORT = process.env.PORT || 5000;
-  _server = server.listen(PORT, () => {
+  const PORT = process.env.PORT || 6000;
+  _server = server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
   });
   return _server;

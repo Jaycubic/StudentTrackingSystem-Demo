@@ -97,20 +97,4 @@ async function cacheInOutData() {
   }
 }
 
-function runPythonSync() {
-  const pythonProcess = spawn('python', ['studentData.py']);
-  
-  pythonProcess.stdout.on('data', (data) => {
-    console.log(`Python script output: ${data}`);
-  });
-
-  pythonProcess.stderr.on('data', (data) => {
-    console.error(`Python script error: ${data}`);
-  });
-
-  pythonProcess.on('close', (code) => {
-    console.log(`Python script exited with code ${code}`);
-  });
-}
-
-module.exports = { cacheInOutData, runPythonSync };
+module.exports = { cacheInOutData };

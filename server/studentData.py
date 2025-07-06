@@ -146,8 +146,14 @@ def sync_job():
         # 2) Detect orphans: in local but not in ESSL
         missing = sorted(local_set - essl_set)
         if missing:
-            print(f"[{datetime.now().isoformat()}] WARNING: {len(missing)} local-only CVUE(s):")
+            print(f"[{datetime.now().isoformat()}] Found {len(missing)} local-only CVUE(s):")
             print("  " + ", ".join(missing))
+            # Delete local-only CVUEs
+            cvues_str = ",".join([f"'{cvue}'" for cvue in missing])
+            delete_sql = text(f"DELETE FROM studentdata WHERE `Student Cvue No.` IN ({cvues_str})")
+            with mysql_engine.begin() as conn:
+                conn.execute(delete_sql)
+            print(f"[{datetime.now().isoformat()}] Deleted {len(missing)} local-only CVUE(s).")
 
         # 3) Sync/upsert
         sync_with_local_database(essl_df)
