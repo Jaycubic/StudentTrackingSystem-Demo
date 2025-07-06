@@ -1,71 +1,116 @@
-const MOCK_USERS = [
-  {
-    email: 'admin@vrv.com',
-    password: 'admin123',
-    name: 'Admin',
-    role: 'Admin',
-    department: 'IT',
-  },
-  {
-    email: 'manager@vrv.com',
-    password: 'manager123',
-    name: 'John Manager',
-    role: 'Manager',
-    department: 'Sales',
-  },
-  {
-    email: 'employee@vrv.com',
-    password: 'employee123',
-    name: 'Jane Employee',
-    role: 'Employee',
-    department: 'Marketing',
-  }
-]
-
 class AuthService {
   async login(email, password) {
-    return new Promise((resolve, reject) => {
-      const user = MOCK_USERS.find(
-        u => u.email === email && u.password === password
-      )
-      
-      if (user) {
-        const userWithoutPassword = {
-          ...user,
-          password: undefined
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+      console.log('Server response:', data); // Log the raw server response
+
+      if (response.ok) {
+        if (data.message === 'verify' || data.message === 'redirect') {
+          return data; // Return data for verification or redirect
+        } else if (data.token) {
+          localStorage.setItem('token', data.token);
+          localStorage.setItem('user', JSON.stringify(data.user));
+          this.setAutoLogout(); // Set auto-logout timer after storing token
+          return data.user;
+        } else {
+          throw new Error('Login failed: No token received');
         }
-        const token = `mock-jwt-token-${user.role.toLowerCase()}`
-        
-        localStorage.setItem('user', JSON.stringify(userWithoutPassword))
-        localStorage.setItem('token', token)
-        
-        resolve(userWithoutPassword)
       } else {
-        reject(new Error('Invalid email or password'))
+        // Handle specific error messages from server
+        if (data.message === 'Invalid email') {
+          throw new Error('Invalid email');
+        } else if (data.message === 'Invalid password') {
+          throw new Error('Invalid password');
+        } else if (data.message === 'Email is required') {
+          throw new Error('Email is required');
+        } else if (data.message === 'Password is required for admin login') {
+          throw new Error('Password is required for admin login');
+        } else if (data.message === 'Non-admin users must use Google Sign-In') {
+          throw new Error('Non-admin users must use Google Sign-In');
+        } else {
+          throw new Error(data.message || 'Login failed');
+        }
       }
-    })
+    } catch (error) {
+      if (error.message === 'Failed to fetch') {
+        throw new Error('Network error, please check your connection');
+      } else {
+        throw error; // Rethrow specific errors
+      }
+    }
   }
 
   logout() {
-    localStorage.removeItem('user')
-    localStorage.removeItem('token')
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
   }
 
   getCurrentUser() {
-    const user = localStorage.getItem('user')
-    return user ? JSON.parse(user) : null
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
   }
 
   isAuthenticated() {
-    const token = localStorage.getItem('token')
-    const user = this.getCurrentUser()
-    return !!token && !!user
+    const token = localStorage.getItem('token');
+    const user = this.getCurrentUser();
+    if (this.isTokenExpired()) {
+      this.logout();
+      return false;
+    }
+    return !!token && !!user;
   }
 
   hasRole(roles) {
-    const user = this.getCurrentUser()
-    return user && roles.includes(user.role)
+    const user = this.getCurrentUser();
+    return user && roles.includes(user.role);
+  }
+
+  getTokenExpiration(token) {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      return payload.exp;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  isTokenExpired() {
+    const token = localStorage.getItem('token');
+    if (!token) return true;
+    const exp = this.getTokenExpiration(token);
+    if (!exp) return true;
+    return exp < Date.now() / 1000;
+  }
+
+  setAutoLogout() {
+    const token = localStorage.getItem('token');
+    if (token) {
+      const exp = this.getTokenExpiration(token);
+      if (exp) {
+        const now = Date.now() / 1000;
+        const timeLeft = (exp - now) * 1000;
+        if (timeLeft > 0) {
+          setTimeout(() => {
+            this.logout();
+          }, timeLeft);
+        }
+      }
+    }
+  }
+
+  init() {
+    if (this.isTokenExpired()) {
+      this.logout();
+    } else {
+      this.setAutoLogout();
+    }
   }
 }
 
-export const authService = new AuthService() 
+export const authService = new AuthService();

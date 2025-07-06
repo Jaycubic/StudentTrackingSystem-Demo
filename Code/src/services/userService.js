@@ -1,219 +1,78 @@
-import axios from 'axios'
+import axios from 'axios';
 
-const API_URL = 'http://localhost:3000/api'
-const IS_DEVELOPMENT = true
-
-const MOCK_USERS = [
-  { 
-    id: 'USR001',
-    name: 'Rajesh Kumar',
-    email: 'rajesh@vrv.com',
-    role: 'Admin',
-    status: 'Active',
-    department: 'IT',
-    joinDate: '2023-01-15',
-    lastActive: '2024-01-10T09:30:00',
-    phone: '9876543210',
-    location: 'Bangalore, India',
-  },
-  { 
-    id: 'USR002',
-    name: 'Priya Sharma',
-    email: 'priya@vrv.com',
-    role: 'Manager',
-    status: 'Active',
-    department: 'Sales',
-    joinDate: '2023-03-20',
-    lastActive: '2024-01-10T10:15:00',
-    phone: '9876543211',
-    location: 'Mumbai, India',
-  },
-  {
-    id: 'USR003',
-    name: 'Amit Patel',
-    email: 'amit@vrv.com',
-    role: 'Manager',
-    status: 'Active',
-    department: 'HR',
-    joinDate: '2023-02-15',
-    lastActive: '2024-01-09T14:20:00',
-    phone: '9876543212',
-    location: 'Delhi, India',
-  },
-  {
-    id: 'USR004',
-    name: 'Deepika Singh',
-    email: 'deepika@vrv.com',
-    role: 'Manager',
-    status: 'Active',
-    department: 'Marketing',
-    joinDate: '2023-04-10',
-    lastActive: '2024-01-08T11:45:00',
-    phone: '9876543213',
-    location: 'Hyderabad, India',
-  },
-  {
-    id: 'USR005',
-    name: 'Arjun Reddy',
-    email: 'arjun@vrv.com',
-    role: 'Employee',
-    status: 'Active',
-    department: 'IT',
-    joinDate: '2023-05-01',
-    lastActive: '2024-01-07T16:30:00',
-    phone: '9876543214',
-    location: 'Chennai, India',
-  },
-  {
-    id: 'USR006',
-    name: 'Neha Gupta',
-    email: 'neha@vrv.com',
-    role: 'Employee',
-    status: 'Active',
-    department: 'Sales',
-    joinDate: '2023-06-15',
-    lastActive: '2024-01-06T13:15:00',
-    phone: '9876543215',
-    location: 'Pune, India',
-  },
-  {
-    id: 'USR007',
-    name: 'Vikram Malhotra',
-    email: 'vikram@vrv.com',
-    role: 'Manager',
-    status: 'Active',
-    department: 'Finance',
-    joinDate: '2023-07-01',
-    lastActive: '2024-01-05T10:45:00',
-    phone: '9876543216',
-    location: 'Kolkata, India',
-  },
-  {
-    id: 'USR008',
-    name: 'Ananya Desai',
-    email: 'ananya@vrv.com',
-    role: 'Employee',
-    status: 'Active',
-    department: 'HR',
-    joinDate: '2023-08-20',
-    lastActive: '2024-01-04T15:20:00',
-    phone: '9876543217',
-    location: 'Ahmedabad, India',
-  },
-  {
-    id: 'USR009',
-    name: 'Karthik Iyer',
-    email: 'karthik@vrv.com',
-    role: 'Employee',
-    status: 'Active',
-    department: 'Marketing',
-    joinDate: '2023-09-10',
-    lastActive: '2024-01-03T09:30:00',
-    phone: '9876543218',
-    location: 'Noida, India',
-  },
-  {
-    id: 'USR010',
-    name: 'Meera Verma',
-    email: 'meera@vrv.com',
-    role: 'Manager',
-    status: 'Active',
-    department: 'Operations',
-    joinDate: '2023-10-05',
-    lastActive: '2024-01-02T14:45:00',
-    phone: '9876543219',
-    location: 'Gurgaon, India',
-  }
-]
+const API_URL = 'http://localhost:5000/api/users';
 
 class UserService {
+  getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    // Log the token to verify it’s retrieved correctly
+    console.log('Retrieved token from localStorage:', token);
+    if (!token) {
+      console.warn('No token found in localStorage');
+    }
+    return { Authorization: `Bearer ${token}` };
+  }
+
   async getUsers() {
+    const headers = this.getAuthHeaders();
+    // Log headers to ensure they’re set correctly
+    console.log('Sending request with headers:', headers);
     try {
-      return Promise.resolve(MOCK_USERS)
+      const response = await axios.get(API_URL, { headers });
+      return response.data;
     } catch (error) {
-      this.handleError(error)
+      console.error('Error fetching users:', error.response?.data || error.message);
+      throw error;
     }
   }
 
   async getUserById(id) {
+    const headers = this.getAuthHeaders();
+    console.log('Fetching user by ID with headers:', headers);
     try {
-      const user = MOCK_USERS.find(u => u.id === id)
-      return Promise.resolve(user)
+      const response = await axios.get(`${API_URL}/${id}`, { headers });
+      return response.data;
     } catch (error) {
-      this.handleError(error)
+      console.error(`Error fetching user ${id}:`, error.response?.data || error.message);
+      throw error;
     }
   }
 
   async createUser(userData) {
+    const headers = this.getAuthHeaders();
+    console.log('Creating user with headers:', headers);
     try {
-      // Get the highest ID number and increment by 1
-      const maxId = Math.max(...MOCK_USERS.map(u => parseInt(u.id.replace('USR', ''))))
-      const nextId = maxId + 1
-      // Format the ID with leading zeros
-      const formattedId = `USR${String(nextId).padStart(3, '0')}`
-
-      const newUser = {
-        id: formattedId,
-        ...userData,
-        status: 'Active',
-        joinDate: new Date().toISOString().split('T')[0],
-        lastActive: new Date().toISOString(),
-        permissions: this.getDefaultPermissions(userData.role),
-      }
-      MOCK_USERS.push(newUser)
-      return Promise.resolve(newUser)
+      const response = await axios.post(API_URL, userData, { headers });
+      return response.data;
     } catch (error) {
-      this.handleError(error)
-    }
-  }
-
-  getDefaultPermissions(role) {
-    switch (role) {
-      case 'Admin':
-        return ['users.manage', 'roles.manage', 'reports.view', 'reports.create']
-      case 'Manager':
-        return ['users.view', 'reports.view', 'reports.create']
-      default:
-        return ['reports.view']
+      console.error('Error creating user:', error.response?.data || error.message);
+      throw error;
     }
   }
 
   async updateUser(id, userData) {
+    const headers = this.getAuthHeaders();
+    console.log('Updating user with headers:', headers);
     try {
-      if (IS_DEVELOPMENT) {
-        const index = MOCK_USERS.findIndex(u => u.id === id)
-        if (index !== -1) {
-          MOCK_USERS[index] = { ...MOCK_USERS[index], ...userData }
-          return Promise.resolve(MOCK_USERS[index])
-        }
-      }
-      const response = await axios.put(`${API_URL}/users/${id}`, userData)
-      return response.data
+      const response = await axios.put(`${API_URL}/${id}`, userData, { headers });
+      return response.data;
     } catch (error) {
-      this.handleError(error)
+      console.error(`Error updating user ${id}:`, error.response?.data || error.message);
+      throw error;
     }
   }
 
   async deleteUser(id) {
+    const headers = this.getAuthHeaders();
+    console.log('Deleting user with headers:', headers);
     try {
-      if (IS_DEVELOPMENT) {
-        const index = MOCK_USERS.findIndex(u => u.id === id)
-        if (index !== -1) {
-          MOCK_USERS.splice(index, 1)
-          return Promise.resolve({ success: true })
-        }
-      }
-      await axios.delete(`${API_URL}/users/${id}`)
-      return { success: true }
+      const response = await axios.delete(`${API_URL}/${id}`, { headers });
+      return response.data;
     } catch (error) {
-      this.handleError(error)
+      console.error(`Error deleting user ${id}:`, error.response?.data || error.message);
+      throw error;
     }
-  }
-
-  handleError(error) {
-    console.error('API Error:', error)
-    throw error
   }
 }
 
-export const userService = new UserService() 
+export const userService = new UserService();

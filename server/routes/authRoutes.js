@@ -1,0 +1,14 @@
+const express = require('express');
+const router = express.Router();
+const authController = require('../controllers/authController');
+const { validateToken } = require('../middleware/auth');
+
+// Auth routes
+router.post('/register', authController.register);
+router.post('/login', authController.login);
+router.post('/verify-code', authController.verifyCode); // Added for code verification
+router.post('/resend-verification-code', authController.resendVerificationCode); // Added for resending code
+router.post('/logout', validateToken, authController.logout);
+router.get('/profile', validateToken, authController.getProfile);
+
+module.exports = router;

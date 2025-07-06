@@ -19,8 +19,7 @@ import {
 } from '@chakra-ui/react'
 import { 
   HomeIcon, 
-  UserGroupIcon, 
-  KeyIcon, 
+  UserGroupIcon,  
   ChartBarIcon,
   Cog6ToothIcon,
   ArrowLeftOnRectangleIcon,
@@ -30,102 +29,65 @@ import {
   UserIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  AcademicCapIcon,
+  MapPinIcon,
+  UsersIcon,
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
 import { useState } from 'react'
+import Logo from '../../assets/img/FLAME.png' // Import the logo
 
 function Sidebar() {
   const navigate = useNavigate()
   const user = authService.getCurrentUser()
   const { isOpen, onOpen, onClose } = useDisclosure()
   const [isCollapsed, setIsCollapsed] = useState(false)
-  const bgColor = useColorModeValue('#304945', '#243634')
-  const borderColor = useColorModeValue('white', 'gray.700')
-  const activeItemBg = useColorModeValue('#405d58', '#3d5b56')
-  const hoverBg = useColorModeValue('#405d58', '#3d5b56')
+
+  // Gradient palettes
+  const bgGradient = useColorModeValue(
+    'linear(to-b, teal.400, blue.500)',
+    'linear(to-b, purple.700, pink.500)'
+  )
+  const borderColor = useColorModeValue('teal.600', 'pink.600')
+  const activeItemBg = useColorModeValue(
+    'linear(to-r, teal.500, green.500)',
+    'linear(to-r, purple.600, pink.400)'
+  )
+  const hoverBg = useColorModeValue(
+    'linear(to-r, teal.300, green.300)',
+    'linear(to-r, purple.500, pink.300)'
+  )
   const secondaryTextColor = useColorModeValue('gray.100', 'gray.400')
 
-  // Define all possible navigation items
   const allNavigation = [
-    { 
-      name: 'Dashboard', 
-      href: '/', 
-      icon: HomeIcon,
-      roles: ['Admin', 'Manager', 'Employee'] 
-    },
-    { 
-      name: 'Users', 
-      href: '/users', 
-      icon: UserGroupIcon,
-      roles: ['Admin', 'Manager']
-    },
-    { 
-      name: 'Roles', 
-      href: '/roles', 
-      icon: KeyIcon,
-      roles: ['Admin']
-    },
-    { 
-      name: 'Analytics', 
-      href: '/analytics', 
-      icon: ChartBarIcon,
-      roles: ['Admin', 'Manager']
-    },
-    { 
-      name: 'Calendar', 
-      href: '/calendar', 
-      icon: CalendarIcon,
-      roles: ['Admin', 'Manager', 'Employee']
-    },
-    { 
-      name: 'Departments', 
-      href: '/departments', 
-      icon: BuildingOfficeIcon,
-      roles: ['Admin', 'Manager']
-    },
-    { 
-      name: 'Profile', 
-      href: '/profile', 
-      icon: UserIcon,
-      roles: ['Admin', 'Manager', 'Employee'] 
-    },
+    { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'Manager', 'Employee'] },
+    { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin'] },
+    { name: 'StudentHouseTracking', href: '/departments', icon: BuildingOfficeIcon, roles: ['admin', 'Manager'] },
+    { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'Manager'] },
+    { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'Manager'] },
+    { name: 'Analytics', href: '/analytics', icon: ChartBarIcon, roles: ['admin', 'Manager'] },
+    { name: 'Calendar', href: '/calendar', icon: CalendarIcon, roles: ['admin', 'Manager', 'Employee'] },
+    { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin', 'Manager'] },
+    { name: 'Profile', href: '/profile', icon: UserIcon, roles: ['admin', 'Manager', 'Employee'] },
   ]
-
-  // Filter navigation items based on user role
-  const mainNavigation = allNavigation.filter(item => 
-    item.roles.includes(user?.role)
-  )
-
+  const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
+  
   const secondaryNavigation = [
-    { 
-      name: 'Settings', 
-      href: '/settings', 
-      icon: Cog6ToothIcon,
-      roles: ['Admin', 'Manager', 'Employee']
-    },
-    { 
-      name: 'Logout', 
-      href: '#', 
-      icon: ArrowLeftOnRectangleIcon,
-      onClick: () => {
-        authService.logout()
-        navigate('/login')
-      },
-      roles: ['Admin', 'Manager', 'Employee']
-    },
+    { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin', 'Manager', 'Employee'] },
+    { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'Manager', 'Employee'] },
   ].filter(item => item.roles.includes(user?.role))
 
   const SidebarContent = ({ onClose: onDrawerClose = () => {} }) => (
     <Box
-      bg={bgColor}
+      bgGradient={bgGradient}
       color="white"
       h="full"
       py="5"
       position="relative"
       transition="all 0.3s ease-in-out"
-      w={isCollapsed ? '20' : '64'}
+      w={isCollapsed ? '20' : '80'}
     >
-      {/* Collapse Toggle Button */}
+      {/* Collapse Toggle */}
       <IconButton
         icon={isCollapsed ? <ChevronRightIcon className="h-5 w-5" /> : <ChevronLeftIcon className="h-5 w-5" />}
         position="absolute"
@@ -135,99 +97,67 @@ function Sidebar() {
         size="md"
         rounded="full"
         border="1px solid"
-        borderColor={bgColor}
+        borderColor={borderColor}
         display={{ base: 'none', md: 'flex' }}
         onClick={() => setIsCollapsed(!isCollapsed)}
         aria-label={isCollapsed ? "Expand" : "Collapse"}
         zIndex="10"
         transition="all 0.2s ease-in-out"
-        _hover={{
-          transform: "translateY(-50%) scale(1.1)",
-          boxShadow: "lg"
-        }}
+        _hover={{ transform: "translateY(-50%) scale(1.1)", boxShadow: "lg" }}
       />
 
       <Flex direction="column" h="full">
-        {/* Logo Section */}
+        {/* Logo and Text */}
         <Flex align="center" px="6" mb="8" overflow="hidden" transition="all 0.3s ease-in-out">
-          <Image 
-            h="12" 
-            w="auto" 
-            src="/vite.svg" 
-            alt="VRV Logo" 
+          <Image
+            h={isCollapsed ? "8" : "12"}
+            w="auto"
+            src={Logo}
+            alt="FLAME Logo"
             fallbackSrc="https://via.placeholder.com/36"
             transition="transform 0.3s ease-in-out"
             _hover={{ transform: "scale(1.05)" }}
           />
           {!isCollapsed && (
-            <Box ml="3">
-              <Text fontSize="lg" fontWeight="bold" letterSpacing="tight">
-                VRV Security
-              </Text>
-              <Text fontSize="xs" opacity="0.7">
-                Role Management System
-              </Text>
+            <Box ml="4">
+              <Text fontSize="lg" fontWeight="bold" letterSpacing="tight">FLAME University</Text>
             </Box>
           )}
         </Flex>
 
-        {/* Main Navigation */}
+        {/* Navigation */}
         <VStack spacing="2" align='stretch' flex="1">
-          {!isCollapsed && (
-            <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">
-              Main Menu
-            </Text>
-          )}
-          {mainNavigation.map((item) => (
-            <NavItem 
-              key={item.name} 
-              item={item} 
-              onClose={onDrawerClose}
-              activeItemBg={activeItemBg}
-              hoverBg={hoverBg}
-              isCollapsed={isCollapsed}
-            />
+          {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">Main Menu</Text>}
+          {mainNavigation.map(item => (
+            <NavItem key={item.name} item={item} onClose={onDrawerClose} activeItemBg={activeItemBg} hoverBg={hoverBg} isCollapsed={isCollapsed} />
           ))}
 
-          {/* Secondary Navigation */}
           <Box mt="auto">
             <Divider my="4" borderColor={borderColor} opacity="0.3" display={{ base: 'none', md: 'block' }} />
-            {!isCollapsed && (
-              <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">
-                System
-              </Text>
-            )}
-            {secondaryNavigation.map((item) => (
-              <NavItem 
-                key={item.name} 
-                item={item} 
-                isSecondary 
-                onClose={onDrawerClose}
-                activeItemBg={activeItemBg}
-                hoverBg={hoverBg}
-                isCollapsed={isCollapsed}
-              />
+            {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">System</Text>}
+            {secondaryNavigation.map(item => (
+              <NavItem key={item.name} item={item} isSecondary onClose={onDrawerClose} activeItemBg={activeItemBg} hoverBg={hoverBg} isCollapsed={isCollapsed} />
             ))}
           </Box>
         </VStack>
 
-        {/* User Section */}
+        {/* User Info */}
         <Box px="4" mt="6">
-          <Tooltip label={isCollapsed ? `${user?.name || 'Unknown User'}` : ''} placement="right">
+          <Tooltip label={isCollapsed ? `${user?.username || 'Unknown User'}` : ''} placement="right">
             <Flex
               p="3"
               rounded="xl"
-              bg={activeItemBg}
+              bgGradient={activeItemBg}
               align="center"
               cursor="pointer"
-              _hover={{ bg: hoverBg }}
+              _hover={{ bgGradient: hoverBg }}
               transition="all 0.3s"
             >
               <Box
                 w="8"
                 h="8"
                 rounded="lg"
-                bg={hoverBg}
+                bgGradient={hoverBg}
                 display="flex"
                 alignItems="center"
                 justifyContent="center"
@@ -240,7 +170,7 @@ function Sidebar() {
               </Box>
               {!isCollapsed && (
                 <Box ml="3" flex="1">
-                  <Text fontSize="sm" fontWeight="medium">{user?.name || 'Unknown'}</Text>
+                  <Text fontSize="sm" fontWeight="medium">{user?.username || 'Unknown'}</Text>
                   <Text fontSize="xs" opacity="0.7">{user?.email || 'no@email.com'}</Text>
                 </Box>
               )}
@@ -253,8 +183,7 @@ function Sidebar() {
 
   const NavItem = ({ item, isSecondary = false, onClose, activeItemBg, hoverBg, isCollapsed }) => {
     const isMobile = window.innerWidth < 768;
-
-    const NavContent = (
+    const Content = (
       <Tooltip label={isCollapsed ? item.name : ''} placement="right">
         <Flex
           align="center"
@@ -263,63 +192,35 @@ function Sidebar() {
           m={isCollapsed ? '3' : '0'}
           rounded="xl"
           transition="all 0.3s ease-in-out"
-          _hover={{ bg: hoverBg }}
+          _hover={{ bgGradient: hoverBg }}
           opacity={isSecondary ? 0.8 : 1}
         >
           <Icon as={item.icon} boxSize="5" color="white" />
-          {!isCollapsed && (
-            <Text ml="3" fontSize="sm" fontWeight="medium" color="white">
-              {item.name}
-            </Text>
-          )}
+          {!isCollapsed && <Text ml="3" fontSize="sm" fontWeight="medium" color="white">{item.name}</Text>}
         </Flex>
       </Tooltip>
     );
 
     if (item.onClick) {
       return (
-        <Box
-          as="button"
-          w="full"
-          onClick={() => {
-            item.onClick();
-            onClose?.();
-          }}
-          className="transition-all duration-200 ease-in-out"
-        >
-          {NavContent}
+        <Box as="button" w="full" onClick={() => { item.onClick(); onClose?.(); }} className="transition">
+          {Content}
         </Box>
-      );
+      )
     }
 
-    // Use regular anchor tag for mobile
     if (isMobile) {
       return (
-        <Box
-          as="a"
-          href={item.href}
-          w="full"
-          className="transition-all duration-200 ease-in-out"
-          onClick={() => {
-            onClose?.();
-          }}
-        >
-          {NavContent}
+        <Box as="a" href={item.href} w="full" onClick={() => onClose?.()} className="transition">
+          {Content}
         </Box>
-      );
+      )
     }
 
-    // Use NavLink for desktop
     return (
-      <NavLink
-        to={item.href}
-        className="w-full transition-all duration-200 ease-in-out"
-        onClick={() => {
-          onClose?.();
-        }}
-      >
+      <NavLink to={item.href} className="w-full transition" onClick={() => onClose?.()}>
         {({ isActive }) => (
-          <Box 
+          <Box
             bg={isActive ? activeItemBg : 'transparent'}
             position="relative"
             _before={isActive ? {
@@ -334,14 +235,13 @@ function Sidebar() {
               borderRadius: 'full',
             } : {}}
           >
-            {NavContent}
+            {Content}
           </Box>
         )}
       </NavLink>
-    );
-  };
+    )
+  }
 
-  // Mobile menu button
   const MobileMenuButton = () => (
     <IconButton
       display={{ base: 'flex', md: 'none' }}
@@ -354,41 +254,22 @@ function Sidebar() {
       icon={<Bars3Icon className="h-6 w-6" />}
       aria-label="Open menu"
       color="white"
-      _hover={{ bg: 'whiteAlpha.200' }}
+      _hover={{ bgGradient: hoverBg }}
     />
   )
 
   return (
     <>
       <MobileMenuButton />
-
-      {/* Desktop sidebar */}
-      <Box
-        as="aside"
-        transition="all 0.3s cubic-bezier(0.4, 0, 0.2, 1)"
-        w={isCollapsed ? '20' : '64'}
-        display={{ base: 'none', md: 'block' }}
-      >
+      <Box as="aside" transition="all 0.3s" w={isCollapsed ? '20' : '80'} display={{ base: 'none', md: 'block' }}>
         <SidebarContent />
       </Box>
-
-      {/* Mobile drawer */}
       <Box display={{ base: 'block', md: 'none' }}>
-        <Drawer
-          isOpen={isOpen}
-          placement="top"
-          onClose={onClose}
-        >
+        <Drawer isOpen={isOpen} placement="top" onClose={onClose}>
           <DrawerOverlay />
-          <DrawerContent 
-            bg={bgColor}
-            transition="transform 0.15s ease-out"
-            w="100vw"
-          >
-            <Box position="relative" w="100vw" h="full" >
-              <DrawerCloseButton color="white" />
-              <SidebarContent onClose={onClose}/>
-            </Box>
+          <DrawerContent bgGradient={bgGradient} w="100vw">
+            <DrawerCloseButton color="white" />
+            <SidebarContent onClose={onClose} />
           </DrawerContent>
         </Drawer>
       </Box>
@@ -396,4 +277,4 @@ function Sidebar() {
   )
 }
 
-export default Sidebar 
+export default Sidebar

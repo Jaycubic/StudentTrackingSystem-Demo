@@ -18,8 +18,10 @@ function Layout() {
         inset="0"
         opacity="0.8"
         bgGradient={useColorModeValue(
-          'radial-gradient(at 100% 0%, rgba(48, 73, 69, 0.05) 0%, transparent 50%), radial-gradient(at 0% 100%, rgba(48, 73, 69, 0.03) 0%, transparent 50%)',
-          'radial-gradient(at 100% 0%, rgba(48, 73, 69, 0.15) 0%, transparent 50%), radial-gradient(at 0% 100%, rgba(48, 73, 69, 0.1) 0%, transparent 50%)'
+          // Light mode mesh
+          'radial-gradient(at 20% 20%, rgba(0, 255, 255, 0.15) 0%, transparent 25%), radial-gradient(at 80% 80%, rgba(255, 0, 255, 0.15) 0%, transparent 25%), radial-gradient(at 50% 50%, rgba(0, 128, 255, 0.1) 0%, transparent 30%)',
+          // Dark mode mesh
+          'radial-gradient(at 20% 20%, rgba(128, 0, 128, 0.2) 0%, transparent 20%), radial-gradient(at 80% 80%, rgba(255, 165, 0, 0.2) 0%, transparent 20%), radial-gradient(at 50% 50%, rgba(75, 0, 130, 0.15) 0%, transparent 25%)'
         )}
         pointerEvents="none"
         zIndex="0"
@@ -29,9 +31,9 @@ function Layout() {
       <Box
         position="fixed"
         inset="0"
-        opacity="0.4"
+        opacity="0.2"
         backgroundImage={`linear-gradient(${glowColor} 1px, transparent 1px), linear-gradient(to right, ${glowColor} 1px, transparent 1px)`}
-        backgroundSize="64px 64px"
+        backgroundSize="48px 48px"
         mask="linear-gradient(to bottom, transparent, black 10%, black 90%, transparent)"
         pointerEvents="none"
         zIndex="0"
@@ -40,16 +42,16 @@ function Layout() {
       {/* Ambient Light Effect */}
       <Box
         position="fixed"
-        top="-50%"
-        right="-25%"
-        width="80%"
-        height="80%"
+        top="-40%"
+        right="-20%"
+        width="70%"
+        height="70%"
         background={useColorModeValue(
-          'radial-gradient(circle, rgba(48, 73, 69, 0.03) 0%, transparent 70%)',
-          'radial-gradient(circle, rgba(48, 73, 69, 0.07) 0%, transparent 70%)'
+          'radial-gradient(circle, rgba(0, 255, 255, 0.1) 0%, transparent 60%)',
+          'radial-gradient(circle, rgba(255, 165, 0, 0.15) 0%, transparent 60%)'
         )}
-        filter="blur(100px)"
-        transform="rotate(-15deg)"
+        filter="blur(80px)"
+        transform="rotate(-10deg)"
         pointerEvents="none"
         zIndex="0"
       />
@@ -88,4 +90,4 @@ function Layout() {
   )
 }
 
-export default Layout 
+export default Layout

@@ -1,630 +1,677 @@
+import { useState, useEffect } from 'react';
+import { io } from "socket.io-client";
+import { motion } from 'framer-motion';
 import {
   Box,
   SimpleGrid,
   Card,
   CardBody,
-  Stack,
-  HStack,
-  Text,
-  useColorModeValue,
+  CardHeader,
+  IconButton,
+  Table as ChakraTable,
+  Thead,
+  Tbody,
+  Tr,
+  Th,
+  Td,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalCloseButton,
+  ModalBody,
+  ModalFooter,
+  Button,
   Icon,
-  Progress,
-  Avatar,
-  AvatarGroup,
-  Badge,
-  Tooltip,
+  Text,
   VStack,
-} from '@chakra-ui/react'
+  HStack,
+  useDisclosure,
+  useColorModeValue,
+} from '@chakra-ui/react';
 import {
-  UsersIcon,
-  KeyIcon,
-  ChartBarIcon,
-  CalendarIcon,
-  ArrowTrendingUpIcon,
-  ClockIcon,
-  ArrowUpIcon,
-  ArrowDownIcon,
-  ShieldCheckIcon,
-  BuildingOfficeIcon,
-  Cog6ToothIcon,
   UserGroupIcon,
-} from '@heroicons/react/24/outline'
-import { LineChart, Line, ResponsiveContainer } from 'recharts'
-import PageHeader from '../components/layout/PageHeader'
-import PropTypes from 'prop-types'
+  BuildingOfficeIcon,
+  MapPinIcon,
+  CheckCircleIcon,
+  ArrowsPointingOutIcon,
+} from '@heroicons/react/24/outline';
+import { Bar } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend } from 'chart.js';
+import PageHeader from '../components/layout/PageHeader';
 
-const activityData = [
-  { name: '1', value: 40 },
-  { name: '2', value: 30 },
-  { name: '3', value: 45 },
-  { name: '4', value: 35 },
-  { name: '5', value: 55 },
-  { name: '6', value: 40 },
-  { name: '7', value: 60 },
-]
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-const recentActivities = [
-  {
-    id: 1,
-    user: 'Rajesh Kumar',
-    action: 'changed project status from',
-    target: 'Senior Developer',
-    time: '2 hours ago',
-    avatar: 'R',
-    fromStatus: 'In Progress',
-    toStatus: 'Completed',
-    type: 'status'
-  },
-  {
-    id: 2,
-    user: 'Priya Sharma',
-    action: 'created new project',
-    target: 'Marketing Campaign',
-    time: '4 hours ago',
-    avatar: 'P',
-    type: 'create'
-  },
-  {
-    id: 3,
-    user: 'Amit Patel',
-    action: 'changed role from',
-    target: 'Developer',
-    time: '5 hours ago',
-    avatar: 'A',
-    fromStatus: 'Developer',
-    toStatus: 'Team Lead',
-    type: 'role'
-  },
-  {
-    id: 4,
-    user: 'Neha Gupta',
-    action: 'created new project',
-    target: 'Project Management',
-    time: '6 hours ago',
-    avatar: 'N',
-    type: 'create'
-  },
-  {
-    id: 5,
-    user: 'Kiran Shah',
-    action: 'added new user',
-    target: 'John Doe',
-    time: '7 hours ago',
-    avatar: 'K',
-    type: 'create'
-  }
-]
-
-const upcomingEvents = [
-  {
-    id: 1,
-    title: 'Team Meeting',
-    description: 'Weekly sprint planning with development team',
-    time: '10:00 AM',
-    duration: '1h',
-    type: 'meeting',
-    status: 'upcoming',
-    location: 'Conference Room A',
-    attendees: [
-      { name: 'Rajesh Kumar', avatar: 'R', role: 'Team Lead' },
-      { name: 'Priya Sharma', avatar: 'P', role: 'Developer' },
-      { name: 'Amit Patel', avatar: 'A', role: 'Designer' },
-      { name: 'Neha Gupta', avatar: 'N', role: 'Product Manager' },
-      { name: 'Kiran Shah', avatar: 'K', role: 'Client' },
-    ],
-  },
-  {
-    id: 2,
-    title: 'Project Review',
-    description: 'Monthly project status review with stakeholders',
-    time: '2:30 PM',
-    duration: '1.5h',
-    type: 'review',
-    status: 'upcoming',
-    location: 'Virtual Meeting',
-    attendees: [
-      { name: 'Suresh Menon', avatar: 'S', role: 'Manager' },
-      { name: 'Kiran Shah', avatar: 'K', role: 'Client' },
-      { name: 'Meera Verma', avatar: 'M', role: 'Team Lead' },
-    ],
-  },
-]
-
-const timelineData = [
-  {
-    id: 1,
-    title: 'New Policy Released',
-    description: 'Updated security protocols are now in effect',
-    time: '2 hours ago',
-    type: 'policy',
-    icon: ShieldCheckIcon,
-    color: 'blue'
-  },
-  {
-    id: 2,
-    title: 'Department Restructure',
-    description: 'IT department has been reorganized',
-    time: '5 hours ago',
-    type: 'department',
-    icon: BuildingOfficeIcon,
-    color: 'purple'
-  },
-  {
-    id: 3,
-    title: 'System Maintenance',
-    description: 'Successfully completed system updates',
-    time: '1 day ago',
-    type: 'system',
-    icon: Cog6ToothIcon,
-    color: 'green'
-  },
-  {
-    id: 4,
-    title: 'New Team Members',
-    description: '3 new employees joined the organization',
-    time: '2 days ago',
-    type: 'team',
-    icon: UserGroupIcon,
-    color: 'orange'
-  }
-]
-
-const TimelineRoot = ({ children, ...props }) => (
-  <VStack align="stretch" spacing={0} {...props}>
-    {children}
-  </VStack>
-)
-
-const TimelineItem = ({ children, isLast }) => (
-  <Box position="relative" pb={isLast ? 0 : 4}>
-    {children}
-  </Box>
-)
-
-const TimelineConnector = ({ children }) => (
-  <Box
-    position="absolute"
-    left="20px"
-    top="40px"
-    bottom="-4px"
-    width="2px"
-    bg="gray.200"
-    _dark={{ bg: 'gray.700' }}
-  >
-    <Box
-      position="absolute"
-      top="-40px"
-      left="-25px"
-      bg="white"
-      _dark={{ bg: 'gray.800', borderColor: 'gray.700' }}
-      rounded="full"
-      p="2"
-      border="2px solid"
-      borderColor="gray.200"
-    >
-      {children}
-    </Box>
-  </Box>
-)
-
-const TimelineContent = ({ children, py = 0 }) => (
-  <Box pl="48px" py={py}>{children}</Box>
-)
-
-function StatCard({ title, stat, icon, trend, helpText, color }) {
-  const bgColor = useColorModeValue('white', 'gray.800')
-  const iconBg = useColorModeValue(`${color}.100`, `${color}.900`)
-  const iconColor = useColorModeValue(`${color}.500`, `${color}.200`)
-
+function StatCard({ title, stat, icon, color }) {
+  const bgColor = useColorModeValue('white', 'gray.800');
+  const textColor = useColorModeValue(color, color);
   return (
     <Card bg={bgColor} border="1px solid" borderColor="#304945">
       <CardBody>
-        <Stack spacing={4}>
-          <HStack spacing={4}>
-            <Box p={3} bg={iconBg} borderRadius="lg">
-              <Icon as={icon} boxSize={6} color={iconColor} />
-            </Box>
-            <Box flex={1}>
-              <Text fontSize="sm" color="gray.500">{title}</Text>
-              <Text fontSize="2xl" fontWeight="bold">{stat}</Text>
-            </Box>
-          </HStack>
-          <HStack fontSize="sm" spacing={2}>
-            <Icon 
-              as={trend >= 0 ? ArrowUpIcon : ArrowDownIcon}
-              color={trend >= 0 ? 'green.500' : 'red.500'}
-              boxSize={4}
-            />
-            <Text color={trend >= 0 ? 'green.500' : 'red.500'}>
-              {Math.abs(trend)}%
-            </Text>
-            <Text color="gray.500">{helpText}</Text>
-          </HStack>
-        </Stack>
-      </CardBody>
-    </Card>
-  )
-}
-
-StatCard.propTypes = {
-  title: PropTypes.string.isRequired,
-  stat: PropTypes.string.isRequired,
-  icon: PropTypes.elementType.isRequired,
-  trend: PropTypes.number.isRequired,
-  helpText: PropTypes.string.isRequired,
-  color: PropTypes.string.isRequired,
-}
-
-function ActivityFeed() {
-  const bgColor = useColorModeValue('white', 'gray.800')
-  const textColor = useColorModeValue('gray.600', 'gray.300')
-
-  return (
-    <Card bg={bgColor} border="1px solid" borderColor="#304945" minH="400px">
-      <CardBody>
-        <Text fontSize="lg" fontWeight="medium" mb={6}>Recent Activity</Text>
-        <TimelineRoot>
-          {recentActivities.map((activity, index) => (
-            <TimelineItem 
-              key={activity.id}
-              isLast={index === recentActivities.length - 1}
-            >
-              <TimelineConnector>
-                <Avatar
-                  name={activity.user}
-                  size="sm"
-                  bg="vrv.500"
-                  color="white"
-                />
-              </TimelineConnector>
-              <TimelineContent py={3}>
-                <Box pl={3}>
-                  <HStack justify="space-between" mb={1}>
-                    <Text fontSize="sm">
-                      <Text as="span" fontWeight="semibold">{activity.user}</Text>
-                      {' '}{activity.action}{' '}
-                      {activity.type === 'status' ? (
-                        <>
-                          <Badge variant="subtle" colorScheme="orange" mr={1}>
-                            {activity.fromStatus}
-                          </Badge>
-                          to
-                          <Badge variant="subtle" colorScheme="green" ml={1}>
-                            {activity.toStatus}
-                          </Badge>
-                        </>
-                      ) : activity.type === 'role' ? (
-                        <>
-                          <Badge variant="subtle" colorScheme="purple" mr={1}>
-                            {activity.fromStatus}
-                          </Badge>
-                          to
-                          <Badge variant="subtle" colorScheme="blue" ml={1}>
-                            {activity.toStatus}
-                          </Badge>
-                        </>
-                      ) : (
-                        <Text 
-                          as="span" 
-                          color="vrv.500" 
-                          _dark={{ color: 'vrv.200' }}
-                          fontWeight="medium"
-                        >
-                          {activity.target}
-                        </Text>
-                      )}
-                    </Text>
-                  </HStack>
-                  <HStack fontSize="xs" color={textColor} spacing={2}>
-                    <ClockIcon className="h-3 w-3" />
-                    <Text>{activity.time}</Text>
-                  </HStack>
-                </Box>
-              </TimelineContent>
-            </TimelineItem>
-          ))}
-        </TimelineRoot>
-      </CardBody>
-    </Card>
-  )
-}
-
-TimelineRoot.propTypes = {
-  children: PropTypes.node.isRequired,
-}
-
-TimelineItem.propTypes = {
-  children: PropTypes.node.isRequired,
-  isLast: PropTypes.bool,
-}
-
-TimelineConnector.propTypes = {
-  children: PropTypes.node.isRequired,
-}
-
-TimelineContent.propTypes = {
-  children: PropTypes.node.isRequired,
-  py: PropTypes.number,
-}
-
-function EventsCard() {
-  const bgColor = useColorModeValue('white', 'gray.800')
-  const textColor = useColorModeValue('gray.600', 'gray.300')
-  const borderColor = useColorModeValue('gray.100', 'gray.700')
-  const hoverBg = useColorModeValue('gray.50', 'gray.700')
-
-  const getEventTypeIcon = (type) => {
-    switch (type) {
-      case 'meeting':
-        return UsersIcon
-      case 'review':
-        return ChartBarIcon
-      default:
-        return CalendarIcon
-    }
-  }
-
-  const getEventStatusColor = (status) => {
-    switch (status) {
-      case 'ongoing':
-        return 'green'
-      case 'upcoming':
-        return 'blue'
-      case 'completed':
-        return 'gray'
-      default:
-        return 'gray'
-    }
-  }
-
-  return (
-    <Card bg={bgColor} border="1px solid" borderColor="#304945">
-      <CardBody>
-        <HStack justify="space-between" mb={6}>
-          <Text fontSize="lg" fontWeight="medium">Today&apos;s Events</Text>
-          <Badge colorScheme="vrv" variant="subtle">
-            {upcomingEvents.length} Events
-          </Badge>
+        <HStack spacing={4}>
+          <Box p={3} bg="gray.100" borderRadius="lg">
+            <Icon as={icon} boxSize={6} color={color} />
+          </Box>
+          <Box flex={1}>
+            <Text fontSize="sm" color={textColor}>{title}</Text>
+            <Text fontSize="2xl" fontWeight="bold" color={textColor}>{stat}</Text>
+          </Box>
         </HStack>
-        <VStack spacing={4} align="stretch">
-          {upcomingEvents.map((event) => (
-            <Box
-              key={event.id}
-              p={4}
-              borderRadius="lg"
-              border="1px solid"
-              borderColor={borderColor}
-              _hover={{ bg: hoverBg }}
-              transition="all 0.2s"
-            >
-              <HStack spacing={4} align="start">
-                <Box
-                  p={2}
-                  bg="vrv.50"
-                  color="vrv.500"
-                  rounded="lg"
-                  _dark={{
-                    bg: 'gray.700',
-                    color: 'vrv.200',
-                  }}
-                >
-                  <Icon as={getEventTypeIcon(event.type)} boxSize={5} />
-                </Box>
-                <Box flex={1}>
-                  <HStack justify="space-between" mb={1}>
-                    <Text fontWeight="semibold">{event.title}</Text>
-                    <Badge 
-                      colorScheme={getEventStatusColor(event.status)}
-                      variant="subtle"
-                    >
-                      {event.status}
-                    </Badge>
-                  </HStack>
-                  <Text fontSize="sm" color={textColor} mb={2}>
-                    {event.description}
-                  </Text>
-                  <HStack fontSize="sm" color={textColor} mb={3} spacing={4}>
-                    <HStack>
-                      <ClockIcon className="h-4 w-4" />
-                      <Text>{event.time}</Text>
-                      <Text color="gray.500">({event.duration})</Text>
-                    </HStack>
-                    <HStack>
-                      <BuildingOfficeIcon className="h-4 w-4" />
-                      <Text>{event.location}</Text>
-                    </HStack>
-                  </HStack>
-                  <Box>
-                    <Text fontSize="sm" color={textColor} mb={2}>
-                      Attendees
-                    </Text>
-                    <HStack spacing={6}>
-                      <AvatarGroup size="sm" max={4}>
-                        {event.attendees.map((attendee, index) => (
-                          <Tooltip 
-                            key={index} 
-                            label={`${attendee.name} (${attendee.role})`}
-                            hasArrow
-                          >
-                            <Avatar
-                              name={attendee.name}
-                              bg="vrv.500"
-                              color="white"
-                            />
-                          </Tooltip>
-                        ))}
-                      </AvatarGroup>
-                      {event.attendees.length > 4 && (
-                        <Text fontSize="sm" color={textColor}>
-                          +{event.attendees.length - 4} more
-                        </Text>
-                      )}
-                    </HStack>
-                  </Box>
-                </Box>
-              </HStack>
-            </Box>
-          ))}
-        </VStack>
       </CardBody>
     </Card>
-  )
+  );
 }
 
 function Dashboard() {
-  const user = JSON.parse(localStorage.getItem('user'))
-  const bgColor = useColorModeValue('white', 'gray.800')
+  const user = JSON.parse(localStorage.getItem('user'));
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [genderBatchCount, setGenderBatchCount] = useState({ data: [], grandTotal: {} });
+  const [rcFilledCount, setRCFilledCount] = useState(0);
+  const [rcCount, setRCCount] = useState([]);
+  const [cityWithHighest, setCityWithHighest] = useState({ homeTown: 'None', count: 0 });
+  const [cityCount, setCityCount] = useState([]);
+  const [inOutCount, setInOutCount] = useState([]);
+  const [inOutBatchCount, setInOutBatchCount] = useState({ data: [], grandTotal: {} });
+
+  const genderModal = useDisclosure();
+  const rcModal = useDisclosure();
+  const cityModal = useDisclosure();
+  const inOutModal = useDisclosure();
+  const genderGraphModal = useDisclosure();
+  const cityGraphModal = useDisclosure();
+
+  useEffect(() => {
+    const socket = io("http://localhost:5000");
+    socket.on("connect", () => {
+      console.log("Connected to Socket.IO server:", socket.id);
+      socket.emit("requestData");
+    });
+    socket.on("updateData", (data) => {
+      console.log("Received real-time data:", data);
+      setTotalStudents(data.totalStudentCount.total);
+      setGenderBatchCount(data.genderBatchCount);
+      setRCFilledCount(data.rcFilledCount.total);
+      setRCCount(data.rcCount);
+      setCityWithHighest(data.cityWithHighestCount);
+      setCityCount(data.cityCount);
+      setInOutCount(data.inOutCount);
+      setInOutBatchCount(data.inOutBatchCount);
+    });
+    socket.on("disconnect", () => {
+      console.log("Disconnected from Socket.IO server");
+    });
+    return () => socket.disconnect();
+  }, []);
+
+  const COLORS = {
+    primary: '#2563eb',
+    secondary: '#10b981',
+    accent: '#6366f1',
+    warning: '#f97316',
+    lightBg: '#f9fafb',
+    textPrimary: '#111827',
+    textSecondary: '#6b7280',
+    white: '#ffffff',
+    border: '#e5e7eb',
+  };
+
+  const MotionTr = motion(Tr);
+
+  const renderSmallTable = (data, columns, maxRows = 4, headerColor) => (
+    <Box overflowX="auto">
+      <ChakraTable size="sm" width="100%">
+        <Thead>
+          <Tr>
+            {columns.map((col, index) => (
+              <Th
+                key={index}
+                width={`${100 / columns.length}%`}
+                color={COLORS.white}
+                bg={headerColor}
+                textAlign="center"
+                whiteSpace="nowrap"
+                px={2}
+              >
+                {col}
+              </Th>
+            ))}
+          </Tr>
+        </Thead>
+        <Tbody>
+          {data.slice(0, maxRows).map((row, rowIndex) => (
+            <MotionTr
+              key={rowIndex}
+              initial={{ opacity: 0, x: -50 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              {Object.values(row).map((cell, cellIndex) => (
+                <Td key={cellIndex} textAlign="center" whiteSpace="nowrap">{cell}</Td>
+              ))}
+            </MotionTr>
+          ))}
+        </Tbody>
+      </ChakraTable>
+    </Box>
+  );
+
+  const renderFullTable = (data, columns, grandTotal = null, headerColor) => (
+    <ChakraTable>
+      <Thead position="sticky" top={0} bg={COLORS.white} zIndex={1}>
+        <Tr>
+          {columns.map((col, index) => (
+            <Th
+              key={index}
+              width={`${100 / columns.length}%`}
+              color={COLORS.white}
+              bg={headerColor}
+              textAlign="center"
+              whiteSpace="nowrap"
+              px={2}
+            >
+              {col}
+            </Th>
+          ))}
+        </Tr>
+      </Thead>
+      <Tbody>
+        {data.map((row, rowIndex) => (
+          <MotionTr
+            key={rowIndex}
+            initial={{ opacity: 0, x: -50 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            {Object.values(row).map((cell, cellIndex) => (
+              <Td key={cellIndex} textAlign="center" whiteSpace="nowrap">{cell}</Td>
+            ))}
+          </MotionTr>
+        ))}
+        {grandTotal && (
+          <Tr bg={COLORS.lightBg}>
+            <Td textAlign="center"><strong>Grand Total</strong></Td>
+            {Object.values(grandTotal).map((total, index) => (
+              <Td key={index} textAlign="center"><strong>{total}</strong></Td>
+            ))}
+          </Tr>
+        )}
+      </Tbody>
+    </ChakraTable>
+  );
+
+  const genderChartData = {
+    labels: genderBatchCount.data.map((item) => item.batch),
+    datasets: [
+      {
+        label: 'Female',
+        data: genderBatchCount.data.map((item) => item.female),
+        backgroundColor: 'rgba(236, 72, 153, 0.6)',
+      },
+      {
+        label: 'Male',
+        data: genderBatchCount.data.map((item) => item.male),
+        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+      },
+    ],
+  };
+
+  const cityChartData = {
+    labels: cityCount.map((item) => item.homeTown),
+    datasets: [
+      {
+        label: 'Student Count',
+        data: cityCount.map((item) => item.count),
+        backgroundColor: 'rgba(16, 185, 129, 0.6)',
+      },
+    ],
+  };
+
+  const inOutChartData = {
+    labels: inOutBatchCount.data.map((item) => item.batch),
+    datasets: [
+      {
+        label: 'OUT',
+        data: inOutBatchCount.data.map((item) => item.out),
+        backgroundColor: 'rgba(239, 68, 68, 0.6)',
+      },
+      {
+        label: 'IN',
+        data: inOutBatchCount.data.map((item) => item.in),
+        backgroundColor: 'rgba(34, 197, 94, 0.6)',
+      },
+    ],
+  };
+
+  const top5GenderBatches = [...genderBatchCount.data].sort((a, b) => b.total - a.total).slice(0, 5);
+  const top5GenderChartData = {
+    labels: top5GenderBatches.map((item) => item.batch),
+    datasets: [
+      {
+        label: 'Female',
+        data: top5GenderBatches.map((item) => item.female),
+        backgroundColor: 'rgba(236, 72, 153, 0.6)',
+      },
+      {
+        label: 'Male',
+        data: top5GenderBatches.map((item) => item.male),
+        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+      },
+    ],
+  };
+
+  const top5Cities = [...cityCount].sort((a, b) => b.count - a.count).slice(0, 5);
+  const top5CityChartData = {
+    labels: top5Cities.map((item) => item.homeTown),
+    datasets: [
+      {
+        label: 'Student Count',
+        data: top5Cities.map((item) => item.count),
+        backgroundColor: 'rgba(16, 185, 129, 0.6)',
+      },
+    ],
+  };
+
+  const chartOptions = {
+    maintainAspectRatio: false,
+    responsive: true,
+    plugins: {
+      legend: { position: 'top', labels: { color: COLORS.textPrimary } },
+      title: { display: false },
+    },
+    scales: {
+      x: {
+        ticks: {
+          color: COLORS.textPrimary,
+          maxRotation: 45,
+          minRotation: 45,
+          font: { size: 12 },
+          autoSkip: false
+        },
+        title: {
+          display: true,
+          text: 'Batch',
+          color: COLORS.textPrimary,
+        },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { color: COLORS.textPrimary, stepSize: 1 },
+        title: {
+          display: true,
+          text: 'Student Count',
+          color: COLORS.textPrimary,
+        },
+      },
+    },
+  };
+
+  const cityChartOptions = {
+    ...chartOptions,
+    scales: {
+      ...chartOptions.scales,
+      x: {
+        ...chartOptions.scales.x,
+        title: {
+          display: true,
+          text: 'HomeTown',
+          color: COLORS.textPrimary,
+        },
+      },
+    },
+  };
+
+  const stackedChartOptions = {
+    ...chartOptions,
+    scales: {
+      ...chartOptions.scales,
+      x: {
+        ...chartOptions.scales.x,
+        stacked: true,
+        title: {
+          display: true,
+          text: 'Batch',
+          color: COLORS.textPrimary,
+        },
+      },
+      y: {
+        ...chartOptions.scales.y,
+        stacked: true
+      },
+    },
+  };
 
   return (
     <Box p={8}>
       <PageHeader
         title={`Welcome back, ${user?.name || 'Admin'}`}
-        description="Here's what's happening with your projects today"
+        description="Here's an overview of the student tracking system"
       />
-
       <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={6} mb={6}>
-        <Tooltip label="Total number of system users" hasArrow>
-          <Box>
-            <StatCard
-              title="Total Users"
-              stat="125"
-              icon={UsersIcon}
-              trend={12}
-              helpText="vs last month"
-              color="blue"
-            />
-          </Box>
-        </Tooltip>
-        
-        <Tooltip label="Active roles in the system" hasArrow>
-          <Box>
-            <StatCard
-              title="Active Roles"
-              stat="8"
-              icon={KeyIcon}
-              trend={-5}
-              helpText="vs last month"
-              color="purple"
-            />
-          </Box>
-        </Tooltip>
-        
-        <Tooltip label="Total departments" hasArrow>
-          <Box>
-            <StatCard
-              title="Departments"
-              stat="12"
-              icon={ChartBarIcon}
-              trend={8}
-              helpText="vs last month"
-              color="green"
-            />
-          </Box>
-        </Tooltip>
-        
-        <Tooltip label="Scheduled events" hasArrow>
-          <Box>
-            <StatCard
-              title="Events"
-              stat="28"
-              icon={CalendarIcon}
-              trend={15}
-              helpText="vs last month"
-              color="orange"
-            />
-          </Box>
-        </Tooltip>
+        <StatCard
+          title="Total Students"
+          stat={totalStudents}
+          icon={UserGroupIcon}
+          color={COLORS.primary}
+        />
+        <StatCard
+          title="Students with RC"
+          stat={rcFilledCount}
+          icon={BuildingOfficeIcon}
+          color={COLORS.accent}
+        />
+        <StatCard
+          title={`Leading City (${cityWithHighest.homeTown})`}
+          stat={cityWithHighest.count}
+          icon={MapPinIcon}
+          color={COLORS.secondary}
+        />
+        <StatCard
+          title="Students Present"
+          stat={inOutCount.find((item) => item.inOut === 'IN')?.count || 0}
+          icon={CheckCircleIcon}
+          color={COLORS.warning}
+        />
       </SimpleGrid>
 
-      <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6} mb={6}>
-        <Card bg={bgColor} border="1px solid" borderColor="#304945">
-          <CardBody>
-            <HStack justify="space-between" mb={4}>
-              <Box>
-                <Text fontSize="lg" fontWeight="medium">System Activity</Text>
-                <Text fontSize="sm" color="gray.500">Last 7 days</Text>
-              </Box>
-              <Icon as={ArrowTrendingUpIcon} boxSize={5} color="green.500" />
+      <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={6}>
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader position="relative" pb={0}>
+            <HStack>
+              <Icon as={UserGroupIcon} boxSize={8} color={COLORS.primary} />
+              <VStack align="start">
+                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Gender-wise Count</Text>
+                <Text fontSize="2xl" fontWeight="bold" color={COLORS.primary}>{totalStudents}</Text>
+              </VStack>
             </HStack>
-            <Box h="200px">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={activityData}>
-                  <Line 
-                    type="monotone" 
-                    dataKey="value" 
-                    stroke="#304945" 
-                    strokeWidth={2}
-                    dot={{
-                      stroke: '#304945',
-                      strokeWidth: 2,
-                      fill: 'white',
-                      r: 4,
-                    }}
-                    activeDot={{
-                      stroke: '#304945',
-                      strokeWidth: 2,
-                      fill: '#304945',
-                      r: 6,
-                    }}
-                  />
-                  <Tooltip />
-                </LineChart>
-              </ResponsiveContainer>
+            <IconButton
+              aria-label="View more"
+              icon={<Icon as={ArrowsPointingOutIcon} />}
+              position="absolute"
+              top={2}
+              right={2}
+              onClick={genderModal.onOpen}
+            />
+          </CardHeader>
+          <CardBody>
+            {renderSmallTable(
+              genderBatchCount.data.map(({ batch, female, male, total }) => ({ batch, female, male, total })),
+              ['Batch', 'Female', 'Male', 'Total'],
+              4,
+              COLORS.primary
+            )}
+          </CardBody>
+        </Card>
+
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader position="relative" pb={0}>
+            <HStack>
+              <Icon as={BuildingOfficeIcon} boxSize={8} color={COLORS.accent} />
+              <VStack align="start">
+                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>RC-wise Count</Text>
+                <Text fontSize="2xl" fontWeight="bold" color={COLORS.accent}>{rcFilledCount}</Text>
+              </VStack>
+            </HStack>
+            <IconButton
+              aria-label="View more"
+              icon={<Icon as={ArrowsPointingOutIcon} />}
+              position="absolute"
+              top={2}
+              right={2}
+              onClick={rcModal.onOpen}
+            />
+          </CardHeader>
+          <CardBody>
+            {renderSmallTable(
+              rcCount.map(({ rcName, count }) => ({ rcName, count })),
+              ['RC Name', 'Student Count'],
+              4,
+              COLORS.accent
+            )}
+          </CardBody>
+        </Card>
+
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader position="relative" pb={0}>
+            <HStack>
+              <Icon as={MapPinIcon} boxSize={8} color={COLORS.secondary} />
+              <VStack align="start">
+                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>HomeTown-wise Count</Text>
+                <Text fontSize="2xl" fontWeight="bold" color={COLORS.secondary}>{cityWithHighest.count}</Text>
+              </VStack>
+            </HStack>
+            <IconButton
+              aria-label="View more"
+              icon={<Icon as={ArrowsPointingOutIcon} />}
+              position="absolute"
+              top={2}
+              right={2}
+              onClick={cityModal.onOpen}
+            />
+          </CardHeader>
+          <CardBody>
+            {renderSmallTable(
+              cityCount.map(({ homeTown, count }) => ({ homeTown, count })),
+              ['HomeTown', 'Student Count'],
+              4,
+              COLORS.secondary
+            )}
+          </CardBody>
+        </Card>
+
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader position="relative" pb={0}>
+            <HStack>
+              <Icon as={CheckCircleIcon} boxSize={8} color={COLORS.warning} />
+              <VStack align="start">
+                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>IN/OUT Count</Text>
+                <Text fontSize="2xl" fontWeight="bold" color={COLORS.warning}>
+                  {inOutCount.find((item) => item.inOut === 'IN')?.count || 0}
+                </Text>
+              </VStack>
+            </HStack>
+            <IconButton
+              aria-label="View more"
+              icon={<Icon as={ArrowsPointingOutIcon} />}
+              position="absolute"
+              top={2}
+              right={2}
+              onClick={inOutModal.onOpen}
+            />
+          </CardHeader>
+          <CardBody>
+            {renderSmallTable(
+              inOutBatchCount.data.map(({ batch, in: inCount, out, total }) => ({ batch, in: inCount, out, total })),
+              ['Batch', 'IN', 'OUT', 'Total'],
+              4,
+              COLORS.warning
+            )}
+          </CardBody>
+        </Card>
+      </SimpleGrid>
+
+      <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6} mt={6}>
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader position="relative">
+            <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Gender Distribution by Batch (Top 5)</Text>
+            <IconButton
+              aria-label="View full graph"
+              icon={<Icon as={ArrowsPointingOutIcon} />}
+              position="absolute"
+              top={2}
+              right={2}
+              onClick={genderGraphModal.onOpen}
+            />
+          </CardHeader>
+          <CardBody>
+            <Box height="300px">
+              <Bar data={top5GenderChartData} options={chartOptions} />
             </Box>
           </CardBody>
         </Card>
 
-        <Card bg={bgColor} border="1px solid" borderColor="#304945">
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader position="relative">
+            <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Students by HomeTown (Top 5)</Text>
+            <IconButton
+              aria-label="View full graph"
+              icon={<Icon as={ArrowsPointingOutIcon} />}
+              position="absolute"
+              top={2}
+              right={2}
+              onClick={cityGraphModal.onOpen}
+            />
+          </CardHeader>
           <CardBody>
-            <Text fontSize="md" fontWeight="medium" mb={4}>Recent Timeline</Text>
-            <VStack spacing={4} align="stretch">
-              {timelineData.map((item, index) => (
-                <Box key={item.id} position="relative">
-                  {index !== timelineData.length - 1 && (
-                    <Box
-                      position="absolute"
-                      left="20px"
-                      top="40px"
-                      bottom="-20px"
-                      width="2px"
-                      bg={`${item.color}.100`}
-                      zIndex={1}
-                    />
-                  )}
-                  <HStack spacing={4} align="flex-start">
-                    <Box
-                      p={2}
-                      bg={`${item.color}.100`}
-                      color={`${item.color}.500`}
-                      rounded="full"
-                      position="relative"
-                      zIndex={2}
-                    >
-                      <Icon as={item.icon} boxSize={6} />
-                    </Box>
-                    <Box flex={1}>
-                      <HStack justify="space-between" mb={1}>
-                        <Text fontWeight="medium">{item.title}</Text>
-                        <Text fontSize="sm" color="gray.500">{item.time}</Text>
-                      </HStack>
-                      <Text fontSize="sm" color="gray.500">
-                        {item.description}
-                      </Text>
-                    </Box>
-                  </HStack>
-                </Box>
-              ))}
-            </VStack>
+            <Box height="300px">
+              <Bar data={top5CityChartData} options={cityChartOptions} />
+            </Box>
           </CardBody>
         </Card>
       </SimpleGrid>
 
-      <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={6}>
-        <ActivityFeed />
-        <EventsCard />
+      <SimpleGrid columns={1} spacing={6} mt={6}>
+        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+          <CardHeader>
+            <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>IN/OUT Distribution by Batch (Stacked)</Text>
+          </CardHeader>
+          <CardBody>
+            <Box height="300px">
+              <Bar data={inOutChartData} options={stackedChartOptions} />
+            </Box>
+          </CardBody>
+        </Card>
       </SimpleGrid>
+
+      <Modal isOpen={genderModal.isOpen} onClose={genderModal.onClose} size="xl">
+        <ModalOverlay />
+        <ModalContent maxHeight="80vh" overflowY="auto">
+          <ModalHeader color={COLORS.primary}>Gender-wise Student Count</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {renderFullTable(
+              genderBatchCount.data.map(({ batch, female, male, total }) => ({ batch, female, male, total })),
+              ['Batch', 'Female', 'Male', 'Total'],
+              genderBatchCount.grandTotal,
+              COLORS.primary
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button bg={COLORS.primary} color={COLORS.white} onClick={genderModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={rcModal.isOpen} onClose={rcModal.onClose} size="xl">
+        <ModalOverlay />
+        <ModalContent maxHeight="80vh" overflowY="auto">
+          <ModalHeader color={COLORS.accent}>RC-wise Student Count</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {renderFullTable(
+              rcCount.map(({ rcName, count }) => ({ rcName, count })),
+              ['RC Name', 'Student Count'],
+              null,
+              COLORS.accent
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button bg={COLORS.accent} color={COLORS.white} onClick={rcModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={cityModal.isOpen} onClose={cityModal.onClose} size="xl">
+        <ModalOverlay />
+        <ModalContent maxHeight="80vh" overflowY="auto">
+          <ModalHeader color={COLORS.secondary}>HomeTown-wise Student Count</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {renderFullTable(
+              cityCount.map(({ homeTown, count }) => ({ homeTown, count })),
+              ['HomeTown', 'Student Count'],
+              null,
+              COLORS.secondary
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button bg={COLORS.secondary} color={COLORS.white} onClick={cityModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={inOutModal.isOpen} onClose={inOutModal.onClose} size="xl">
+        <ModalOverlay />
+        <ModalContent maxHeight="80vh" overflowY="auto">
+          <ModalHeader color={COLORS.warning}>Batch-wise IN/OUT Count</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {renderFullTable(
+              inOutBatchCount.data.map((item) => ({
+                batch: item.batch,
+                in: item.in || 0,
+                out: item.out || 0,
+                noPunch: item.noPunch || 0,
+                total: item.total || 0,
+              })),
+              ['Batch', 'IN', 'OUT', 'NO PUNCH', 'Total'],
+              inOutBatchCount.grandTotal,
+              COLORS.warning
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button bg={COLORS.warning} color={COLORS.white} onClick={inOutModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={genderGraphModal.isOpen} onClose={genderGraphModal.onClose} size="xl">
+        <ModalOverlay />
+        <ModalContent maxHeight="80vh" overflowY="auto">
+          <ModalHeader color={COLORS.primary}>Full Gender Distribution by Batch</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <Box height="500px">
+              <Bar data={genderChartData} options={chartOptions} />
+            </Box>
+          </ModalBody>
+          <ModalFooter>
+            <Button bg={COLORS.primary} color={COLORS.white} onClick={genderGraphModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={cityGraphModal.isOpen} onClose={cityGraphModal.onClose} size="xl">
+        <ModalOverlay />
+        <ModalContent maxHeight="80vh" overflowY="auto">
+          <ModalHeader color={COLORS.secondary}>Full Students by HomeTown</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <Box height="500px">
+              <Bar
+                data={{
+                  labels: cityCount.filter((item) => item.count > 20).map((item) => item.homeTown),
+                  datasets: [
+                    {
+                      label: 'Student Count',
+                      data: cityCount.filter((item) => item.count > 20).map((item) => item.count),
+                      backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                    },
+                  ],
+                }}
+                options={cityChartOptions}
+              />
+            </Box>
+            <Text fontSize="sm" color={COLORS.textSecondary} mt={2}>
+              Note: Cities with student count values less than 20 are not shown on this graph.
+            </Text>
+          </ModalBody>
+          <ModalFooter>
+            <Button bg={COLORS.secondary} color={COLORS.white} onClick={cityGraphModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
-  )
+  );
 }
 
-export default Dashboard 
+export default Dashboard;

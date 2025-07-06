@@ -31,113 +31,91 @@ function Header() {
   const user = authService.getCurrentUser()
   const { colorMode, toggleColorMode } = useColorMode()
   
-  // Add these color mode values
-  const bgColor = useColorModeValue('#304945', '#243634')
-  const borderColor = useColorModeValue('#3d5b56', '#243634')
-  const activeItemBg = useColorModeValue('#405d58', '#3d5b56')
-  const hoverBg = useColorModeValue('#405d58', '#3d5b56')
-  const notificationBg = useColorModeValue('white', 'gray.800')
-  
-  // Add these menu-specific colors
+  // Gradient backgrounds for header
+  const headerBg = useColorModeValue(
+    'linear(to-r, teal.400, blue.500)',
+    'linear(to-r, purple.700, pink.500)'
+  )
+  const borderColor = useColorModeValue('teal.600', 'pink.600')
+
+  // Gradients for active, hover, and notification panels
+  const activeItemBg = useColorModeValue(
+    'linear(to-r, teal.500, green.500)',
+    'linear(to-r, purple.600, pink.400)'
+  )
+  const hoverBg = useColorModeValue(
+    'linear(to-r, teal.300, green.300)',
+    'linear(to-r, purple.500, pink.300)'
+  )
+  const notificationBg = useColorModeValue('whiteAlpha.900', 'gray.800')
+
+  // Menu palette remains subtle
   const menuBg = useColorModeValue('white', 'gray.800')
   const menuBorderColor = useColorModeValue('gray.200', 'gray.700')
   const menuItemBg = useColorModeValue('white', 'gray.800')
   const menuItemHoverBg = useColorModeValue('gray.50', 'gray.700')
   const menuTextColor = useColorModeValue('gray.700', 'gray.200')
-  const iconBg = useColorModeValue('vrv.50', 'whiteAlpha.100')
-  const iconColor = useColorModeValue('vrv.500', 'whiteAlpha.900')
+  const iconBg = useColorModeValue('teal.50', 'whiteAlpha.100')
+  const iconColor = useColorModeValue('teal.500', 'whiteAlpha.900')
 
-  // Add handleLogout function
+  // Logout handler
   const handleLogout = () => {
     authService.logout()
     navigate('/login')
   }
 
-  // Mock notifications data
+  // Sample notifications
   const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      title: 'New User Added',
-      description: 'John Doe has been added to the system',
-      time: '2 min ago',
-      isRead: false,
-      type: 'user'
-    },
-    {
-      id: 2,
-      title: 'Role Updated',
-      description: 'Manager role permissions have been modified',
-      time: '1 hour ago',
-      isRead: false,
-      type: 'role'
-    },
-    {
-      id: 3,
-      title: 'System Update',
-      description: 'System maintenance scheduled for tomorrow',
-      time: '2 hours ago',
-      isRead: true,
-      type: 'system'
-    }
+    { id: 1, title: 'New User Added', description: 'John Doe has been added to the system', time: '2 min ago', isRead: false, type: 'user' },
+    { id: 2, title: 'Role Updated', description: 'Manager role permissions have been modified', time: '1 hour ago', isRead: false, type: 'role' },
+    { id: 3, title: 'System Update', description: 'System maintenance scheduled for tomorrow', time: '2 hours ago', isRead: true, type: 'system' }
   ])
 
-  // Get unread notifications count
   const unreadCount = notifications.filter(n => !n.isRead).length
 
-  // Mark notification as read
-  const handleNotificationClick = (notificationId) => {
-    setNotifications(prev => 
-      prev.map(notification => 
-        notification.id === notificationId 
-          ? { ...notification, isRead: true }
-          : notification
-      )
-    )
+  const handleNotificationClick = id => {
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n))
   }
-
-  // Mark all notifications as read
-  const markAllAsRead = () => {
-    setNotifications(prev =>
-      prev.map(notification => ({ ...notification, isRead: true }))
-    )
-  }
-
-  // Clear all notifications
-  const clearNotifications = () => {
-    setNotifications([])
-  }
+  const markAllAsRead = () => setNotifications(prev => prev.map(n => ({ ...n, isRead: true })))
+  const clearNotifications = () => setNotifications([])
 
   const hoverBgColor = useColorModeValue('gray.50', 'gray.700')
 
   return (
-    <Box bg={bgColor} px={4} borderBottom="1px" borderColor={borderColor}>
+    <Box bgGradient={headerBg} px={4} borderBottom="4px solid" borderColor={borderColor}>
       <Flex h={16} alignItems="center" justifyContent="space-between">
-        <Text 
-          fontSize={{ base: "lg", md: "2xl" }} 
-          fontWeight="semibold" 
+      <Box>
+        <Text
+          fontSize={{ base: "lg", md: "2xl" }}
+          fontWeight="semibold"
           color="white"
-          pl={{ base: 10, md: 0 }}
-          pt={{ base: 2, md: 0 }}
+          lineHeight="1.2"
         >
-          Dashboard
+          FLAME STS
         </Text>
-
+        <Text
+          fontSize={{ base: "xs", md: "sm" }}
+          fontWeight="medium"
+          color="whiteAlpha.800"
+          mt={1}
+        >
+          Biometric-Based Student Monitoring
+        </Text>
+      </Box>
         <HStack spacing={{ base: 2, md: 4 }}>
           <Tooltip label={`Switch to ${colorMode === 'light' ? 'dark' : 'light'} mode`}>
             <IconButton
               size={{ base: 'sm', md: 'md' }}
               variant="ghost"
-              icon={colorMode === 'light' ? 
-                <MoonIcon className="h-4 w-4 md:h-5 md:w-5" /> : 
-                <SunIcon className="h-4 w-4 md:h-5 md:w-5" />
-              }
+              icon={colorMode === 'light' ? <MoonIcon className="h-4 w-4 md:h-5 md:w-5" /> : <SunIcon className="h-4 w-4 md:h-5 md:w-5" />}
               onClick={toggleColorMode}
-              aria-label={`Switch to ${colorMode === 'light' ? 'dark' : 'light'} mode`}
+              aria-label="Toggle color mode"
               color="white"
-              _hover={{ bg: hoverBg }}
+              _hover={{ bgGradient: hoverBg }}
             />
           </Tooltip>
 
+          {/* Notification Bell */}
           <Box position="relative">
             <Popover>
               <PopoverTrigger>
@@ -148,55 +126,23 @@ function Header() {
                     icon={<BellIcon className="h-5 w-5 md:h-6 md:w-6" />}
                     aria-label="Notifications"
                     color="white"
-                    _hover={{ bg: hoverBg }}
+                    _hover={{ bgGradient: hoverBg }}
                   />
                   {unreadCount > 0 && (
-                    <Circle
-                      size="5"
-                      bg="red.500"
-                      color="white"
-                      position="absolute"
-                      top={0}
-                      right={0}
-                      transform="translate(25%, -25%)"
-                      fontSize="xs"
-                      fontWeight="bold"
-                    >
+                    <Circle size="5" bg="red.500" color="white" position="absolute" top={0} right={0} transform="translate(25%, -25%)" fontSize="xs" fontWeight="bold">
                       {unreadCount}
                     </Circle>
                   )}
                 </Box>
               </PopoverTrigger>
-              <PopoverContent
-                w="350px"
-                bg={notificationBg}
-                border="1px solid"
-                borderColor="#304945"
-                _focus={{ boxShadow: 'none' }}
-              >
+              <PopoverContent w="350px" bg={notificationBg} border="1px solid" borderColor={borderColor} _focus={{ boxShadow: 'none' }}>
                 <PopoverArrow />
                 <PopoverHeader borderBottomWidth="1px" py={4}>
                   <Flex justify="space-between" align="center">
                     <Text fontWeight="medium">Notifications</Text>
                     <HStack spacing={2}>
-                      <Text
-                        fontSize="sm"
-                        color="vrv.500"
-                        cursor="pointer"
-                        onClick={markAllAsRead}
-                        _hover={{ textDecoration: 'underline' }}
-                      >
-                        Mark all as read
-                      </Text>
-                      <Text
-                        fontSize="sm"
-                        color="red.500"
-                        cursor="pointer"
-                        onClick={clearNotifications}
-                        _hover={{ textDecoration: 'underline' }}
-                      >
-                        Clear all
-                      </Text>
+                      <Text fontSize="sm" color="teal.500" cursor="pointer" onClick={markAllAsRead} _hover={{ textDecoration: 'underline' }}>Mark all as read</Text>
+                      <Text fontSize="sm" color="red.500" cursor="pointer" onClick={clearNotifications} _hover={{ textDecoration: 'underline' }}>Clear all</Text>
                     </HStack>
                   </Flex>
                 </PopoverHeader>
@@ -207,26 +153,20 @@ function Header() {
                         <Text color="gray.500">No notifications</Text>
                       </Box>
                     ) : (
-                      notifications.map((notification) => (
+                      notifications.map(notification => (
                         <Box
                           key={notification.id}
                           p={4}
-                          bg={notification.isRead ? 'transparent' : 'vrv.50'}
+                          bg={notification.isRead ? 'transparent' : 'teal.50'}
                           _hover={{ bg: hoverBgColor }}
                           cursor="pointer"
                           onClick={() => handleNotificationClick(notification.id)}
                           borderBottomWidth="1px"
                           borderColor="inherit"
                         >
-                          <Text fontWeight="medium" fontSize="sm">
-                            {notification.title}
-                          </Text>
-                          <Text fontSize="sm" color="gray.500" mt={1}>
-                            {notification.description}
-                          </Text>
-                          <Text fontSize="xs" color="gray.400" mt={1}>
-                            {notification.time}
-                          </Text>
+                          <Text fontWeight="medium" fontSize="sm">{notification.title}</Text>
+                          <Text fontSize="sm" color="gray.500" mt={1}>{notification.description}</Text>
+                          <Text fontSize="xs" color="gray.400" mt={1}>{notification.time}</Text>
                         </Box>
                       ))
                     )}
@@ -238,126 +178,43 @@ function Header() {
 
           <Box w="1px" h="8" bg={borderColor} opacity="0.3" display={{ base: 'none', md: 'block' }} />
 
+          {/* User menu */}
           <Menu>
-            <MenuButton
-              as={Flex}
-              bg={activeItemBg}
-              p={{ base: "1", md: "2" }}
-              rounded="lg"
-              align="center"
-              cursor="pointer"
-              transition="all 0.2s"
-              _hover={{ bg: hoverBg }}
-            >
+            <MenuButton as={Flex} bgGradient={activeItemBg} p={{ base: "1", md: "2" }} rounded="lg" align="center" cursor="pointer" _hover={{ bgGradient: hoverBg }} transition="all 0.2s">
               <Flex align="center" minW={{ base: "auto", md: "200px" }}>
-                <Box
-                  w={{ base: "7", md: "8" }}
-                  h={{ base: "7", md: "8" }}
-                  rounded="lg"
-                  bg={hoverBg}
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  fontSize={{ base: "xs", md: "sm" }}
-                  fontWeight="bold"
-                  color="white"
-                >
-                  {user?.name?.charAt(0) || 'A'}
+                <Box w={{ base: "7", md: "8" }} h={{ base: "7", md: "8" }} rounded="lg" bgGradient={hoverBg} display="flex" alignItems="center" justifyContent="center" fontSize={{ base: "xs", md: "sm" }} fontWeight="bold" color="white">
+                  {user?.name?.charAt(0) ?? ''}
                 </Box>
                 <Box ml="3" flex="1" display={{ base: 'none', md: 'block' }}>
-                  <Text fontSize="sm" fontWeight="medium" color="white" noOfLines={1}>
-                    {user?.name || 'Admin User'}
-                  </Text>
-                  <Text fontSize="xs" color="whiteAlpha.800" noOfLines={1}>
-                    {user?.email || 'admin@vrv.com'}
-                  </Text>
+                  <Text fontSize="sm" fontWeight="medium" color="white" noOfLines={1}>{user?.username}</Text>
+                  <Text fontSize="xs" color="whiteAlpha.800" noOfLines={1}>{user?.email}</Text>
                 </Box>
               </Flex>
             </MenuButton>
-            <MenuList
-              bg={menuBg}
-              borderColor={menuBorderColor}
-              shadow="lg"
-              py={2}
-              overflow="hidden"
-            >
-              <MenuItem
-                bg={menuItemBg}
-                _hover={{ bg: menuItemHoverBg }}
-                color={menuTextColor}
-                px={{ base: 3, md: 4 }}
-                py={{ base: 2, md: 3 }}
-                fontSize="sm"
-                fontWeight="medium"
-                transition="all 0.2s"
-              >
+            <MenuList bg={menuBg} borderColor={menuBorderColor} shadow="lg" py={2} overflow="hidden">
+              <MenuItem bg={menuItemBg} _hover={{ bg: menuItemHoverBg }} color={menuTextColor} px={{ base: 3, md: 4 }} py={{ base: 2, md: 3 }} fontSize="sm" fontWeight="medium">
                 <Link to="/profile">
                   <HStack spacing={{ base: 2, md: 3 }}>
-                    <Box
-                      p={{ base: 1.5, md: 2 }}
-                      bg={iconBg}
-                      rounded="md"
-                      color={iconColor}
-                    >
-                      <UserIcon className="h-4 w-4" />
-                    </Box>
+                    <Box p={{ base: 1.5, md: 2 }} bg={iconBg} rounded="md" color={iconColor}><UserIcon className="h-4 w-4" /></Box>
                     <Text>Profile</Text>
                   </HStack>
                 </Link>
               </MenuItem>
 
-              <MenuItem
-                bg={menuItemBg}
-                _hover={{ bg: menuItemHoverBg }}
-                color={menuTextColor}
-                px={{ base: 3, md: 4 }}
-                py={{ base: 2, md: 3 }}
-                fontSize="sm"
-                fontWeight="medium"
-                transition="all 0.2s"
-              >
+              <MenuItem bg={menuItemBg} _hover={{ bg: menuItemHoverBg }} color={menuTextColor} px={{ base: 3, md: 4 }} py={{ base: 2, md: 3 }} fontSize="sm" fontWeight="medium">
                 <Link to="/settings">
                   <HStack spacing={{ base: 2, md: 3 }}>
-                    <Box
-                      p={{ base: 1.5, md: 2 }}
-                      bg={iconBg}
-                      rounded="md"
-                      color={iconColor}
-                    >
-                      <Cog6ToothIcon className="h-4 w-4" />
-                    </Box>
+                    <Box p={{ base: 1.5, md: 2 }} bg={iconBg} rounded="md" цвет={iconColor}><Cog6ToothIcon className="h-4 w-4" /></Box>
                     <Text>Settings</Text>
                   </HStack>
                 </Link>
               </MenuItem>
 
-              <Box px={3} py={2}>
-                <Divider borderColor={menuBorderColor} />
-              </Box>
+              <Box px={3} py={2}><Divider borderColor={menuBorderColor} /></Box>
 
-              <MenuItem
-                bg={menuItemBg}
-                _hover={{ 
-                  bg: useColorModeValue('red.50', 'red.900'),
-                  color: 'red.500',
-                }}
-                color={menuTextColor}
-                px={{ base: 3, md: 4 }}
-                py={{ base: 2, md: 3 }}
-                fontSize="sm"
-                fontWeight="medium"
-                transition="all 0.2s"
-                onClick={handleLogout}
-              >
-                <HStack spacing={{ base: 2, md: 3 }}>
-                  <Box
-                    p={{ base: 1.5, md: 2 }}
-                    bg={useColorModeValue('red.50', 'whiteAlpha.100')}
-                    rounded="md"
-                    color={useColorModeValue('red.500', 'red.300')}
-                  >
-                    <ArrowLeftOnRectangleIcon className="h-4 w-4" />
-                  </Box>
+              <MenuItem bg={menuItemBg} _hover={{ bg: useColorModeValue('red.50','red.900'), color:'red.500' }} color={menuTextColor} px={{ base:3,md:4}} py={{ base:2,md:3}} fontSize="sm" fontWeight="medium" onClick={handleLogout}>
+                <HStack spacing={{ base:2,md:3}}>
+                  <Box p={{ base:1.5,md:2}} bg={useColorModeValue('red.50','whiteAlpha.100')} rounded="md" color={useColorModeValue('red.500','red.300')}><ArrowLeftOnRectangleIcon className="h-4 w-4" /></Box>
                   <Text>Sign out</Text>
                 </HStack>
               </MenuItem>
@@ -369,4 +226,4 @@ function Header() {
   )
 }
 
-export default Header 
+export default Header

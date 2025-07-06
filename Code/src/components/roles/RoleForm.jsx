@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import PropTypes from 'prop-types'
+import { useState } from 'react';
+import PropTypes from 'prop-types';
 import {
   FormControl,
   FormLabel,
@@ -10,51 +10,51 @@ import {
   HStack,
   FormErrorMessage,
   useToast,
-} from '@chakra-ui/react'
+} from '@chakra-ui/react';
 
 function RoleForm({ role, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
     name: role?.name || '',
     description: role?.description || '',
-    permissions: role?.permissions || []
-  })
+    permissions: role?.permissions || [],
+  });
 
-  const [errors, setErrors] = useState({})
-  const toast = useToast()
+  const [errors, setErrors] = useState({});
+  const toast = useToast();
 
   const validateForm = () => {
-    const newErrors = {}
+    const newErrors = {};
     if (!formData.name.trim()) {
-      newErrors.name = 'Role name is required'
+      newErrors.name = 'Role name is required';
     }
     if (!formData.description.trim()) {
-      newErrors.description = 'Description is required'
+      newErrors.description = 'Description is required';
     }
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = (e) => {
-    e.preventDefault()
+    e.preventDefault();
     if (validateForm()) {
-      onSubmit(formData)
+      onSubmit(formData);
     } else {
       toast({
         title: 'Validation Error',
         description: 'Please check the form for errors',
         status: 'error',
         duration: 3000,
-      })
+      });
     }
-  }
+  };
 
   const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: undefined }))
+      setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
-  }
+  };
 
   return (
     <form onSubmit={handleSubmit}>
@@ -92,17 +92,17 @@ function RoleForm({ role, onSubmit, onCancel }) {
         </HStack>
       </VStack>
     </form>
-  )
+  );
 }
 
 RoleForm.propTypes = {
   role: PropTypes.shape({
     name: PropTypes.string,
     description: PropTypes.string,
-    permissions: PropTypes.arrayOf(PropTypes.string)
+    permissions: PropTypes.arrayOf(PropTypes.string),
   }),
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
-}
+};
 
-export default RoleForm 
+export default RoleForm;
