@@ -82,7 +82,7 @@ const authController = {
   async register(req, res) {
     try {
       const { username, email, password } = req.body;
-      
+
       if (!username || !email || !password) {
         return res.status(400).json({ message: 'All fields are required' });
       }
@@ -133,6 +133,11 @@ const authController = {
         return res.status(404).json({ message: 'Invalid email' });
       }
 
+      // Check if user.Role is null
+      if (!user.Role) {
+        return res.status(400).json({ message: 'User does not have a role assigned' });
+      }
+
       if (user.Role.name === 'admin') {
         if (!password) {
           return res.status(400).json({ message: 'Password is required for admin login' });
@@ -181,7 +186,7 @@ const authController = {
       res.status(500).json({ message: 'Error logging in', error: error.message });
     }
   },
-
+  
   async verifyCode(req, res) {
     console.log('verifyCode endpoint hit');
     const { userId, code } = req.body;
@@ -317,7 +322,7 @@ const authController = {
         user: {
           id: user.id,
           username: user.username,
-          email: user.email,  
+          email: user.email,
           role: user.Role.name,
         },
       });
