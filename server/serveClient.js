@@ -2,12 +2,24 @@ const express = require('express');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const { createProxyMiddleware } = require('http-proxy-middleware');
+
 const app = express();
+
+// Proxy setup for API requests to backend
+app.use(
+  '/api',
+  createProxyMiddleware({
+    target: 'https://studenttracking.in:6000',
+    changeOrigin: true,
+    secure: false, // Ignore SSL certificate validation (useful for self-signed certs)
+  })
+);
 
 // Serve static files from the frontend 'dist' folder
 app.use(express.static(path.join(__dirname, '..', 'Code', 'dist')));
 
-// Handle all routes by serving index.html (for client-side routing)
+// Handle all other routes by serving index.html (for client-side routing)
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'Code', 'dist', 'index.html'));
 });
