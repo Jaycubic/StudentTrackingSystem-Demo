@@ -81,7 +81,7 @@ function Dashboard() {
   const cityGraphModal = useDisclosure();
 
   useEffect(() => {
-    const socket = io("http://localhost:5000");
+    const socket = io("https://studenttracking.in:5173");
     socket.on("connect", () => {
       console.log("Connected to Socket.IO server:", socket.id);
       socket.emit("requestData");

@@ -22,7 +22,7 @@ function setupSocket(server) {
   // Initialize Socket.IO and store it in module scope
   const io = socketIo(server, {
     cors: {
-      origin: "http://localhost:5173",
+      origin: "https://studenttracking.in:6060",
       methods: ["GET", "POST"],
     },
   });
