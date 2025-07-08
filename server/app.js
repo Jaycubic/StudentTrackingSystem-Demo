@@ -1,9 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require("body-parser");
-const http = require("http");
 const cron = require("node-cron");
 require('dotenv').config();
+const https = require('https');
+const fs = require('fs');
 
 // Import database connection
 const sequelize = require("./config/database.js");
@@ -24,8 +25,15 @@ const StudentRoute = require("./routes/studentRoutes.js");
 
 const app = express();
 
-// Create HTTP server and bind Socket.IO
-const server = http.createServer(app);
+// Load SSL certificates (same paths as frontend)
+const sslOptions = {
+  cert: fs.readFileSync('/opt/View/sslcertificates/studenttracking.crt'),
+  ca: fs.readFileSync('/opt/View/sslcertificates/ca_bundle.crt'),
+  key: fs.readFileSync('/opt/View/sslcertificates/studenttracking.key'),
+};
+
+// Create HTTPS server and bind Socket.IO
+const server = https.createServer(sslOptions, app);
 const io = setupSocket(server);
 
 // Middleware

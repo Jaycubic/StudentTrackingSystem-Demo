@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/students';
+const API_URL = 'https://studenttracking.in:6000/students';
 
 const ParentInfoService = {
   getParentDetails: async (page = 1, filters = {}) => {

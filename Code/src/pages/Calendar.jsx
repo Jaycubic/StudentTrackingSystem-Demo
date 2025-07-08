@@ -37,10 +37,10 @@ import {
   AlertTitle,
   AlertDescription,
 } from '@chakra-ui/react'
-import FullCalendar from '@fullcalendar/react'
-import dayGridPlugin from '@fullcalendar/daygrid/index.js'
-import timeGridPlugin from '@fullcalendar/timegrid/index.js'
-import interactionPlugin from '@fullcalendar/interaction/index.js'
+import FullCalendar from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin from '@fullcalendar/interaction';
 import { ChevronDownIcon, PlusIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../components/layout/PageHeader'
 

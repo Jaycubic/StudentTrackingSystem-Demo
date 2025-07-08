@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api'; // Adjust as needed
+const API_URL = 'https://studenttracking.in:6000api'; // Adjust as needed
 
 const DashboardService = {
   getTotalStudents: async () => {

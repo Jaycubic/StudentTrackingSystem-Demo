@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api/users';
+const API_URL = 'https://studenttracking.in:6000/api/users';
 
 class UserService {
   getAuthHeaders() {

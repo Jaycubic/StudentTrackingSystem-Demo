@@ -45,8 +45,8 @@ import { userService } from '../services/userService';
 import { roleService } from '../services/roleService';
 import Modal from '../components/common/Modal';
 import UserForm from '../components/users/UserForm';
-import RoleForm from '../components/Roles/RoleForm';
-import RolePermissions from '../components/Roles/RolePermissions';
+import RoleForm from '../components/roles/RoleForm';
+import RolePermissions from '../components/roles/RolePermissions';
 import { format, formatDistanceToNow } from 'date-fns';
 import PageHeader from '../components/layout/PageHeader';
 
