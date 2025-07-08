@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import pandas as pd 
+import pandas as pd
 import sqlalchemy
 import redis
 import schedule
@@ -34,6 +34,8 @@ def signal_handler(signum, frame):
 
 signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
+
+DELETION_THRESHOLD = 100  # Threshold to prevent massive deletions
 
 def fetch_existing_students():
     qry = "SELECT `Student Cvue No.` FROM studentdata"
@@ -106,11 +108,14 @@ def sync_with_local_database(df):
       `No.of Days`         = VALUES(`No.of Days`)
     """)
 
-    with mysql_engine.begin() as conn:
-        for chunk in [records[i:i+1000] for i in range(0, len(records), 1000)]:
-            conn.execute(sql, chunk)
-
-    print(f"[{datetime.now().isoformat()}] Synced {len(records)} records with the local database.")
+    try:
+        with mysql_engine.begin() as conn:
+            for chunk in [records[i:i+1000] for i in range(0, len(records), 1000)]:
+                conn.execute(sql, chunk)
+        print(f"[{datetime.now().isoformat()}] Synced {len(records)} records with the local database.")
+    except Exception as e:
+        print(f"[{datetime.now().isoformat()}] Error during upsert: {e}")
+        return  # Do not clear caches if upsert fails
 
     # Clear Redis caches
     patterns = [
@@ -145,21 +150,37 @@ def sync_job():
 
         # 2) Detect orphans: in local but not in ESSL
         missing = sorted(local_set - essl_set)
-        if missing:
-            print(f"[{datetime.now().isoformat()}] Found {len(missing)} local-only CVUE(s):")
-            print("  " + ", ".join(missing))
-            # Delete local-only CVUEs
-            cvues_str = ",".join([f"'{cvue}'" for cvue in missing])
-            delete_sql = text(f"DELETE FROM studentdata WHERE `Student Cvue No.` IN ({cvues_str})")
-            with mysql_engine.begin() as conn:
-                conn.execute(delete_sql)
-            print(f"[{datetime.now().isoformat()}] Deleted {len(missing)} local-only CVUE(s).")
+        if len(missing) > DELETION_THRESHOLD:
+            print(f"[{datetime.now().isoformat()}] Warning: Too many local-only CVUEs ({len(missing)} > {DELETION_THRESHOLD}), skipping deletion.")
+        else:
+            if missing:
+                print(f"[{datetime.now().isoformat()}] Found {len(missing)} local-only CVUE(s):")
+                print("  " + ", ".join(missing))
+                try:
+                    cvues_str = ",".join([f"'{cvue}'" for cvue in missing])
+                    delete_sql = text(f"DELETE FROM studentdata WHERE `Student Cvue No.` IN ({cvues_str})")
+                    with mysql_engine.begin() as conn:
+                        conn.execute(delete_sql)
+                    print(f"[{datetime.now().isoformat()}] Deleted {len(missing)} local-only CVUE(s).")
+                except Exception as e:
+                    print(f"[{datetime.now().isoformat()}] Error during deletion: {e}")
 
         # 3) Sync/upsert
         sync_with_local_database(essl_df)
 
+        # 4) Verify record counts
+        try:
+            local_count = pd.read_sql_query("SELECT COUNT(*) FROM studentdata", mysql_engine).iloc[0,0]
+            essl_count = len(essl_df)
+            if local_count != essl_count:
+                print(f"[{datetime.now().isoformat()}] Warning: Record counts do not match. Local: {local_count}, ESSL: {essl_count}")
+            else:
+                print(f"[{datetime.now().isoformat()}] Record counts match: {local_count}")
+        except Exception as e:
+            print(f"[{datetime.now().isoformat()}] Error during record count verification: {e}")
+
     except Exception as e:
-        print(f"Error in sync_job: {e}")
+        print(f"[{datetime.now().isoformat()}] Error in sync_job: {e}")
     finally:
         redis_client.delete(lock)
 

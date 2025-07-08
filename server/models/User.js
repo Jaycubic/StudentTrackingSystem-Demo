@@ -37,6 +37,14 @@ const User = sequelize.define('User', {
     type: DataTypes.BOOLEAN,
     defaultValue: true
   },
+  roleId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'Roles',
+      key: 'id'
+    }
+  },
   access_token: {
     type: DataTypes.TEXT,
     allowNull: true

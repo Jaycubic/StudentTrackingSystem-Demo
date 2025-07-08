@@ -101,7 +101,17 @@ function Users() {
   };
 
   const handleAddUser = () => { setSelectedUser(null); openForm(); };
-  const handleEditUser = user => { setSelectedUser(user); openForm(); };
+  const handleEditUser = user => { 
+    setSelectedUser({
+      employeeCode: user.UserID.toString(),
+      employeeName: user.username, // Assuming username is used as employeeName
+      department: user.Department, // Added department
+      username: user.username,
+      email: user.email,
+      roleId: user.roleId, // Changed to roleId
+    }); 
+    openForm(); 
+  };
   const handleDeleteClick = user => { setUserToDelete(user); openDelete(); };
   const handleAddRole = () => { setSelectedRole(null); openRoleForm(); };
   const handleEditRole = role => { setSelectedRole(role); openRoleForm(); };
@@ -279,7 +289,7 @@ function Users() {
                           <HStack spacing={3}>
                             <Box bg={userIconBg} p={2} rounded="lg" color="vrv.500">
                               <UserCircleIcon className="h-5 w-5" />
-  </Box>
+                            </Box>
                             <Box>
                               <Text fontWeight="medium">{u.username}</Text>
                               <Text fontSize="sm" color={textColor}>{u.email}</Text>
@@ -438,14 +448,14 @@ function Users() {
                               onClick={() => handleEditRole(role)}
                             />
                           </Tooltip>
-                          <Tooltip label={role.name === 'Admin' ? "Cannot delete Admin" : "Delete role"} hasArrow>
+                          <Tooltip label={role.name === 'admin' ? "Cannot delete admin" : "Delete role"} hasArrow>
                             <IconButton
                               icon={<TrashIcon className="h-4 w-4" />}
                               variant="ghost"
                               colorScheme="red"
                               size="sm"
                               onClick={() => handleDeleteRoleClick(role)}
-                              isDisabled={role.name === 'Admin'}
+                              isDisabled={role.name === 'admin'}
                             />
                           </Tooltip>
                         </HStack>

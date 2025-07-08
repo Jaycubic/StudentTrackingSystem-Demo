@@ -10,23 +10,30 @@ import {
   FormErrorMessage,
   useToast,
   HStack,
+  InputGroup,
+  InputRightElement,
+  IconButton,
 } from '@chakra-ui/react'
 import { roleService } from '../../services/roleService'
 import { userService } from '../../services/userService'
+import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons'
 
 function UserForm({ user, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
     employeeCode: user?.employeeCode || '',
     employeeName: user?.employeeName || '',
+    department: user?.department || '', // Added department field
     username: user?.username || '',
     email: user?.email || '',
-    userType: user?.userType || '',
+    roleId: user?.roleId || '', // Changed to roleId
     password: '',
     confirmPassword: '',
   })
 
   const [roles, setRoles] = useState([])
   const [errors, setErrors] = useState({})
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const toast = useToast()
 
   // Fetch roles when component mounts
@@ -59,6 +66,7 @@ function UserForm({ user, onSubmit, onCancel }) {
               setFormData(prev => ({
                 ...prev,
                 employeeName: EmployeeName || '',
+                department: Batch || '', // Autofill department with Batch
                 email: Email || '',
                 username: `${(EmployeeName || '').replace(/\s+/g, '')}${(Batch || '').replace(/\s+/g, '')}`
               }))
@@ -91,6 +99,11 @@ function UserForm({ user, onSubmit, onCancel }) {
       newErrors.employeeName = 'Employee Name is required'
     }
 
+    // Department validation
+    if (!formData.department.trim()) {
+      newErrors.department = 'Department is required'
+    }
+
     // Username validation
     if (!formData.username.trim()) {
       newErrors.username = 'Username is required'
@@ -106,13 +119,14 @@ function UserForm({ user, onSubmit, onCancel }) {
       newErrors.email = 'Please enter a valid email address'
     }
 
-    // UserType validation
-    if (!formData.userType) {
-      newErrors.userType = 'Please select a role'
+    // RoleId validation
+    if (!formData.roleId) {
+      newErrors.roleId = 'Please select a role'
     }
 
-    // Password validation for Admin
-    if (formData.userType === 'Admin') {
+    // Password validation for admin
+    const selectedRole = roles.find(role => role.id === formData.roleId)
+    if (selectedRole && selectedRole.name === 'admin') {
       if (!formData.password || formData.password.length <= 6) {
         newErrors.password = 'Password must be longer than 6 characters'
       }
@@ -127,17 +141,19 @@ function UserForm({ user, onSubmit, onCancel }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     if (validateForm()) {
       try {
         const submitData = {
           employeeCode: formData.employeeCode,
           employeeName: formData.employeeName,
+          department: formData.department, // Include department in submission
           username: formData.username,
           email: formData.email,
-          userType: formData.userType,
+          roleId: formData.roleId, // Send roleId instead of name
         }
-        if (formData.userType === 'Admin') {
+        const selectedRole = roles.find(role => role.id === formData.roleId)
+        if (selectedRole && selectedRole.name === 'admin') {
           submitData.password = formData.password
           submitData.confirmPassword = formData.confirmPassword
         }
@@ -170,7 +186,7 @@ function UserForm({ user, onSubmit, onCancel }) {
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
-    
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: undefined }))
     }
@@ -203,6 +219,18 @@ function UserForm({ user, onSubmit, onCancel }) {
           <FormErrorMessage>{errors.employeeName}</FormErrorMessage>
         </FormControl>
 
+        <FormControl isInvalid={!!errors.department} isRequired>
+          <FormLabel>Department</FormLabel>
+          <Input
+            name="department"
+            value={formData.department}
+            onChange={handleChange}
+            placeholder="Enter department"
+            onBlur={() => validateForm()}
+          />
+          <FormErrorMessage>{errors.department}</FormErrorMessage>
+        </FormControl>
+
         <FormControl isInvalid={!!errors.username} isRequired>
           <FormLabel>Username</FormLabel>
           <Input
@@ -228,48 +256,66 @@ function UserForm({ user, onSubmit, onCancel }) {
           <FormErrorMessage>{errors.email}</FormErrorMessage>
         </FormControl>
 
-        <FormControl isInvalid={!!errors.userType} isRequired>
+        <FormControl isInvalid={!!errors.roleId} isRequired>
           <FormLabel>Role</FormLabel>
           <Select
-            name="userType"
-            value={formData.userType}
+            name="roleId"
+            value={formData.roleId}
             onChange={handleChange}
             placeholder="Select Role"
           >
             {roles.map((role) => (
-              <option key={role.id} value={role.name}>
+              <option key={role.id} value={role.id}>
                 {role.name}
               </option>
             ))}
           </Select>
-          <FormErrorMessage>{errors.userType}</FormErrorMessage>
+          <FormErrorMessage>{errors.roleId}</FormErrorMessage>
         </FormControl>
 
-        {formData.userType === 'Admin' && (
+        {roles.find(role => role.id === formData.roleId)?.name === 'admin' && (
           <>
             <FormControl isInvalid={!!errors.password} isRequired>
               <FormLabel>Password</FormLabel>
-              <Input
-                name="password"
-                type="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Enter password"
-                onBlur={() => validateForm()}
-              />
+              <InputGroup>
+                <Input
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Enter password"
+                  onBlur={() => validateForm()}
+                />
+                <InputRightElement>
+                  <IconButton
+                    variant="ghost"
+                    icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
+                    onClick={() => setShowPassword(!showPassword)}
+                  />
+                </InputRightElement>
+              </InputGroup>
               <FormErrorMessage>{errors.password}</FormErrorMessage>
             </FormControl>
 
             <FormControl isInvalid={!!errors.confirmPassword} isRequired>
               <FormLabel>Confirm Password</FormLabel>
-              <Input
-                name="confirmPassword"
-                type="password"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                placeholder="Confirm password"
-                onBlur={() => validateForm()}
-              />
+              <InputGroup>
+                <Input
+                  name="confirmPassword"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="Confirm password"
+                  onBlur={() => validateForm()}
+                />
+                <InputRightElement>
+                  <IconButton
+                    variant="ghost"
+                    icon={showConfirmPassword ? <ViewOffIcon /> : <ViewIcon />}
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  />
+                </InputRightElement>
+              </InputGroup>
               <FormErrorMessage>{errors.confirmPassword}</FormErrorMessage>
             </FormControl>
           </>
@@ -292,9 +338,10 @@ UserForm.propTypes = {
   user: PropTypes.shape({
     employeeCode: PropTypes.string,
     employeeName: PropTypes.string,
+    department: PropTypes.string, // Added department
     username: PropTypes.string,
     email: PropTypes.string,
-    userType: PropTypes.string,
+    roleId: PropTypes.number, // Changed to roleId
   }),
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
