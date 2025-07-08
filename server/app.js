@@ -84,7 +84,7 @@ let _server; // will hold our running server
 // Function to start server
 const startServer = async () => {
   await sequelize.sync();
-  const PORT = process.env.PORT || 6000;
+  const PORT = process.env.PORT || 5173;
   _server = server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
   });

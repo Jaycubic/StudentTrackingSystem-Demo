@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { userService } from './userService';
 
-const API_URL = 'https://studenttracking.in:6000/api/roles';
+const API_URL = 'https://studenttracking.in:5173/api/roles';
 
 class RoleService {
   getAuthHeaders() {

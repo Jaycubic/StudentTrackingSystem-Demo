@@ -10,7 +10,7 @@ const app = express();
 app.use(
   '/api',
   createProxyMiddleware({
-    target: 'https://studenttracking.in:6000',
+    target: 'https://studenttracking.in:5173',
     changeOrigin: true,
     secure: false, // Ignore SSL certificate validation (useful for self-signed certs)
   })
