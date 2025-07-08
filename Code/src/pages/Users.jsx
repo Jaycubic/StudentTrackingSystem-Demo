@@ -1,5 +1,3 @@
-// src/pages/Users.jsx
-/* eslint-disable no-unused-vars */
 import { useState, useEffect } from 'react';
 import {
   Box,
@@ -198,11 +196,11 @@ function Users() {
             buttonIcon={PlusIcon}
             onButtonClick={handleAddUser}
           />
-          <HStack spacing={3} mb={4}>
-            <Button leftIcon={<KeyIcon className="h-5 w-5" />} onClick={openRoles}>
+          <VStack spacing={3} mb={4} align="start">
+            <Button leftIcon={<KeyIcon className="h-5 w-5" />} onClick={openRoles} colorScheme="blue">
               Roles
             </Button>
-          </HStack>
+          </VStack>
 
           {/* filters */}
           <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
@@ -281,7 +279,7 @@ function Users() {
                           <HStack spacing={3}>
                             <Box bg={userIconBg} p={2} rounded="lg" color="vrv.500">
                               <UserCircleIcon className="h-5 w-5" />
-                            </Box>
+  </Box>
                             <Box>
                               <Text fontWeight="medium">{u.username}</Text>
                               <Text fontSize="sm" color={textColor}>{u.email}</Text>

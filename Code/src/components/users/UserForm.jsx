@@ -10,21 +10,19 @@ import {
   FormErrorMessage,
   useToast,
   HStack,
-  InputGroup,
-  InputLeftAddon,
 } from '@chakra-ui/react'
 import { roleService } from '../../services/roleService'
 import { userService } from '../../services/userService'
 
 function UserForm({ user, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
+    employeeCode: user?.employeeCode || '',
+    employeeName: user?.employeeName || '',
     username: user?.username || '',
     email: user?.email || '',
-    roleId: user?.role?.id || '',
-    Department: user?.Department || '',
-    phone: user?.phone || '',
-    location: user?.location || '',
-    isActive: user?.isActive !== undefined ? user.isActive : true,
+    userType: user?.userType || '',
+    password: '',
+    confirmPassword: '',
   })
 
   const [roles, setRoles] = useState([])
@@ -49,8 +47,49 @@ function UserForm({ user, onSubmit, onCancel }) {
     loadRoles()
   }, [])
 
+  // Fetch employee details when employeeCode changes
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const code = formData.employeeCode.trim()
+      if (code !== '') {
+        userService.getEmployeeByCode(code)
+          .then((data) => {
+            if (data) {
+              const { EmployeeName, Batch, Email } = data
+              setFormData(prev => ({
+                ...prev,
+                employeeName: EmployeeName || '',
+                email: Email || '',
+                username: `${(EmployeeName || '').replace(/\s+/g, '')}${(Batch || '').replace(/\s+/g, '')}`
+              }))
+            }
+          })
+          .catch((err) => {
+            console.error('Error fetching employee data:', err)
+            toast({
+              title: 'Error fetching employee',
+              description: 'Could not fetch employee details',
+              status: 'error',
+              duration: 3000,
+            })
+          })
+      }
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [formData.employeeCode])
+
   const validateForm = () => {
     const newErrors = {}
+
+    // EmployeeCode validation
+    if (!formData.employeeCode.trim()) {
+      newErrors.employeeCode = 'Employee Code is required'
+    }
+
+    // EmployeeName validation
+    if (!formData.employeeName.trim()) {
+      newErrors.employeeName = 'Employee Name is required'
+    }
 
     // Username validation
     if (!formData.username.trim()) {
@@ -67,27 +106,19 @@ function UserForm({ user, onSubmit, onCancel }) {
       newErrors.email = 'Please enter a valid email address'
     }
 
-    // Role validation
-    if (!formData.roleId) {
-      newErrors.roleId = 'Please select a role'
+    // UserType validation
+    if (!formData.userType) {
+      newErrors.userType = 'Please select a role'
     }
 
-    // Department validation
-    if (!formData.Department.trim()) {
-      newErrors.Department = 'Department is required'
-    }
-
-    // Phone validation
-    if (formData.phone) {
-      const phoneDigits = formData.phone.replace(/\D/g, '')
-      if (phoneDigits.length !== 10) {
-        newErrors.phone = 'Phone number must be exactly 10 digits'
+    // Password validation for Admin
+    if (formData.userType === 'Admin') {
+      if (!formData.password || formData.password.length <= 6) {
+        newErrors.password = 'Password must be longer than 6 characters'
       }
-    }
-
-    // Location validation
-    if (!formData.location.trim()) {
-      newErrors.location = 'Location is required'
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'Passwords do not match'
+      }
     }
 
     setErrors(newErrors)
@@ -100,13 +131,15 @@ function UserForm({ user, onSubmit, onCancel }) {
     if (validateForm()) {
       try {
         const submitData = {
+          employeeCode: formData.employeeCode,
+          employeeName: formData.employeeName,
           username: formData.username,
           email: formData.email,
-          roleId: formData.roleId,
-          Department: formData.Department,
-          isActive: formData.isActive,
-          phone: formData.phone, // Included but not in User model; handle in parent or extend model
-          location: formData.location, // Included but not in User model; handle in parent or extend model
+          userType: formData.userType,
+        }
+        if (formData.userType === 'Admin') {
+          submitData.password = formData.password
+          submitData.confirmPassword = formData.confirmPassword
         }
         await userService.createUser(submitData)
         onSubmit(submitData)
@@ -136,17 +169,8 @@ function UserForm({ user, onSubmit, onCancel }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    setFormData(prev => ({ ...prev, [name]: value }))
     
-    if (name === 'phone') {
-      const phoneDigits = value.replace(/\D/g, '')
-      const truncatedPhone = phoneDigits.slice(0, 10)
-      setFormData(prev => ({ ...prev, [name]: truncatedPhone }))
-    } else if (name === 'isActive') {
-      setFormData(prev => ({ ...prev, isActive: value === 'Active' }))
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }))
-    }
-
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: undefined }))
     }
@@ -155,6 +179,30 @@ function UserForm({ user, onSubmit, onCancel }) {
   return (
     <form onSubmit={handleSubmit}>
       <VStack spacing={4}>
+        <FormControl isInvalid={!!errors.employeeCode} isRequired>
+          <FormLabel>Employee Code</FormLabel>
+          <Input
+            name="employeeCode"
+            value={formData.employeeCode}
+            onChange={handleChange}
+            placeholder="Enter employee code"
+            onBlur={() => validateForm()}
+          />
+          <FormErrorMessage>{errors.employeeCode}</FormErrorMessage>
+        </FormControl>
+
+        <FormControl isInvalid={!!errors.employeeName} isRequired>
+          <FormLabel>Employee Name</FormLabel>
+          <Input
+            name="employeeName"
+            value={formData.employeeName}
+            onChange={handleChange}
+            placeholder="Enter employee name"
+            onBlur={() => validateForm()}
+          />
+          <FormErrorMessage>{errors.employeeName}</FormErrorMessage>
+        </FormControl>
+
         <FormControl isInvalid={!!errors.username} isRequired>
           <FormLabel>Username</FormLabel>
           <Input
@@ -180,81 +228,58 @@ function UserForm({ user, onSubmit, onCancel }) {
           <FormErrorMessage>{errors.email}</FormErrorMessage>
         </FormControl>
 
-        <FormControl isInvalid={!!errors.roleId} isRequired>
+        <FormControl isInvalid={!!errors.userType} isRequired>
           <FormLabel>Role</FormLabel>
           <Select
-            name="roleId"
-            value={formData.roleId}
+            name="userType"
+            value={formData.userType}
             onChange={handleChange}
+            placeholder="Select Role"
           >
-            <option value="">Select Role</option>
             {roles.map((role) => (
-              <option key={role.id} value={role.id}>
+              <option key={role.id} value={role.name}>
                 {role.name}
               </option>
             ))}
           </Select>
-          <FormErrorMessage>{errors.roleId}</FormErrorMessage>
+          <FormErrorMessage>{errors.userType}</FormErrorMessage>
         </FormControl>
 
-        <FormControl isInvalid={!!errors.Department} isRequired>
-          <FormLabel>Department</FormLabel>
-          <Input
-            name="Department"
-            value={formData.Department}
-            onChange={handleChange}
-            placeholder="Enter department"
-            onBlur={() => validateForm()}
-          />
-          <FormErrorMessage>{errors.Department}</FormErrorMessage>
-        </FormControl>
+        {formData.userType === 'Admin' && (
+          <>
+            <FormControl isInvalid={!!errors.password} isRequired>
+              <FormLabel>Password</FormLabel>
+              <Input
+                name="password"
+                type="password"
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="Enter password"
+                onBlur={() => validateForm()}
+              />
+              <FormErrorMessage>{errors.password}</FormErrorMessage>
+            </FormControl>
 
-        <FormControl isInvalid={!!errors.phone}>
-          <FormLabel>Phone Number</FormLabel>
-          <InputGroup>
-            <InputLeftAddon>+1</InputLeftAddon>
-            <Input
-              name="phone"
-              type="tel"
-              value={formData.phone}
-              onChange={handleChange}
-              placeholder="Enter 10-digit number"
-              maxLength={10}
-              pattern="\d{10}"
-            />
-          </InputGroup>
-          <FormErrorMessage>{errors.phone}</FormErrorMessage>
-        </FormControl>
-
-        <FormControl isInvalid={!!errors.location} isRequired>
-          <FormLabel>Location</FormLabel>
-          <Input
-            name="location"
-            value={formData.location}
-            onChange={handleChange}
-            placeholder="City, Country"
-            onBlur={() => validateForm()}
-          />
-          <FormErrorMessage>{errors.location}</FormErrorMessage>
-        </FormControl>
-
-        <FormControl>
-          <FormLabel>Status</FormLabel>
-          <Select
-            name="isActive"
-            value={formData.isActive ? 'Active' : 'Inactive'}
-            onChange={handleChange}
-          >
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </Select>
-        </FormControl>
+            <FormControl isInvalid={!!errors.confirmPassword} isRequired>
+              <FormLabel>Confirm Password</FormLabel>
+              <Input
+                name="confirmPassword"
+                type="password"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                placeholder="Confirm password"
+                onBlur={() => validateForm()}
+              />
+              <FormErrorMessage>{errors.confirmPassword}</FormErrorMessage>
+            </FormControl>
+          </>
+        )}
 
         <HStack spacing={3} width="full" justify="flex-end" pt={4}>
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" colorScheme="vrv">
+          <Button type="submit" colorScheme="blue">
             {user ? 'Update' : 'Create'} User
           </Button>
         </HStack>
@@ -265,16 +290,11 @@ function UserForm({ user, onSubmit, onCancel }) {
 
 UserForm.propTypes = {
   user: PropTypes.shape({
+    employeeCode: PropTypes.string,
+    employeeName: PropTypes.string,
     username: PropTypes.string,
     email: PropTypes.string,
-    role: PropTypes.shape({
-      id: PropTypes.number,
-      name: PropTypes.string,
-    }),
-    Department: PropTypes.string,
-    phone: PropTypes.string,
-    location: PropTypes.string,
-    isActive: PropTypes.bool,
+    userType: PropTypes.string,
   }),
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

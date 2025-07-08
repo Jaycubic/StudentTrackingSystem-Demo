@@ -1,11 +1,11 @@
 import axios from 'axios';
 
 const API_URL = 'https://studenttracking.in:5173/api/users';
+const EMPLOYEE_API_URL = 'https://studenttracking.in:5173/employee';
 
 class UserService {
   getAuthHeaders() {
     const token = localStorage.getItem('token');
-    // Log the token to verify it’s retrieved correctly
     console.log('Retrieved token from localStorage:', token);
     if (!token) {
       console.warn('No token found in localStorage');
@@ -15,7 +15,6 @@ class UserService {
 
   async getUsers() {
     const headers = this.getAuthHeaders();
-    // Log headers to ensure they’re set correctly
     console.log('Sending request with headers:', headers);
     try {
       const response = await axios.get(API_URL, { headers });
@@ -70,6 +69,18 @@ class UserService {
       return response.data;
     } catch (error) {
       console.error(`Error deleting user ${id}:`, error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getEmployeeByCode(code) {
+    const headers = this.getAuthHeaders();
+    console.log('Fetching employee by code with headers:', headers);
+    try {
+      const response = await axios.get(`${EMPLOYEE_API_URL}?code=${encodeURIComponent(code)}`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error(`Error fetching employee with code ${code}:`, error.response?.data || error.message);
       throw error;
     }
   }

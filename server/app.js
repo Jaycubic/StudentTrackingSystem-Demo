@@ -18,6 +18,7 @@ const startStudentDetailsCron = require("./service/cronStudentDetails");
 // Import your Socket setup
 const { setupSocket } = require('./socket');  // adjust path if needed
 
+const EmployeeRoute = require("./routes/employeeRoutes.js");
 const authRoutes = require('./routes/authRoutes');
 const roleRoutes = require('./routes/roleRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -47,6 +48,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/users', userRoutes);
 app.use("/students", StudentRoute);
+app.use(EmployeeRoute);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

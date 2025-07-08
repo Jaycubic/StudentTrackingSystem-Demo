@@ -1,4 +1,3 @@
-// config/database.js
 require("dotenv").config();
 const { Sequelize } = require("sequelize");
 
@@ -7,7 +6,7 @@ const sequelize = new Sequelize(
   process.env.DB_USER     || "root",
   process.env.DB_PASSWORD || "",
   {
-    host:    process.env.DB_HOST || "192.168.8.10",
+    host:    process.env.DB_HOST || "localhost",
     port:    process.env.DB_PORT || 3306,
     dialect: "mysql",
     logging: false,
@@ -22,9 +21,9 @@ const sequelize = new Sequelize(
 
 sequelize
   .authenticate()
-  .then(() => console.log("✅ Connected to MySQL database via Sequelize"))
+  .then(() => console.log("✅ Connected to MySQL studenttracking database via Sequelize"))
   .catch(err => {
-    console.error("❌ Error connecting to MySQL:", err);
+    console.error("❌ Error connecting to studenttracking MySQL:", err);
     process.exit(1);
   });
 
