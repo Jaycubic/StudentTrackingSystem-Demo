@@ -22,10 +22,10 @@ function UserForm({ user, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
     employeeCode: user?.employeeCode || '',
     employeeName: user?.employeeName || '',
-    department: user?.department || '', // Added department field
+    department: user?.department || '',
     username: user?.username || '',
     email: user?.email || '',
-    roleId: user?.roleId || '', // Changed to roleId
+    roleId: user?.roleId || '',
     password: '',
     confirmPassword: '',
   })
@@ -36,7 +36,6 @@ function UserForm({ user, onSubmit, onCancel }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const toast = useToast()
 
-  // Fetch roles when component mounts
   useEffect(() => {
     const loadRoles = async () => {
       try {
@@ -54,7 +53,6 @@ function UserForm({ user, onSubmit, onCancel }) {
     loadRoles()
   }, [])
 
-  // Fetch employee details when employeeCode changes
   useEffect(() => {
     const timer = setTimeout(() => {
       const code = formData.employeeCode.trim()
@@ -66,7 +64,7 @@ function UserForm({ user, onSubmit, onCancel }) {
               setFormData(prev => ({
                 ...prev,
                 employeeName: EmployeeName || '',
-                department: Batch || '', // Autofill department with Batch
+                department: Batch || '',
                 email: Email || '',
                 username: `${(EmployeeName || '').replace(/\s+/g, '')}${(Batch || '').replace(/\s+/g, '')}`
               }))
@@ -89,44 +87,31 @@ function UserForm({ user, onSubmit, onCancel }) {
   const validateForm = () => {
     const newErrors = {}
 
-    // EmployeeCode validation
     if (!formData.employeeCode.trim()) {
       newErrors.employeeCode = 'Employee Code is required'
     }
-
-    // EmployeeName validation
     if (!formData.employeeName.trim()) {
       newErrors.employeeName = 'Employee Name is required'
     }
-
-    // Department validation
     if (!formData.department.trim()) {
       newErrors.department = 'Department is required'
     }
-
-    // Username validation
     if (!formData.username.trim()) {
       newErrors.username = 'Username is required'
     } else if (formData.username.length < 2) {
       newErrors.username = 'Username must be at least 2 characters'
     }
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!formData.email.trim()) {
       newErrors.email = 'Email is required'
-    } else if (!emailRegex.test(formData.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = 'Please enter a valid email address'
     }
-
-    // RoleId validation
     if (!formData.roleId) {
       newErrors.roleId = 'Please select a role'
     }
 
-    // Password validation for admin
-    const selectedRole = roles.find(role => role.id === formData.roleId)
-    if (selectedRole && selectedRole.name === 'admin') {
+    const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10))
+    if (selectedRole && selectedRole.name.toLowerCase() === 'admin') {
       if (!formData.password || formData.password.length <= 6) {
         newErrors.password = 'Password must be longer than 6 characters'
       }
@@ -147,16 +132,17 @@ function UserForm({ user, onSubmit, onCancel }) {
         const submitData = {
           employeeCode: formData.employeeCode,
           employeeName: formData.employeeName,
-          department: formData.department, // Include department in submission
+          department: formData.department,
           username: formData.username,
           email: formData.email,
-          roleId: formData.roleId, // Send roleId instead of name
+          roleId: parseInt(formData.roleId, 10), // Ensure roleId is an integer
         }
-        const selectedRole = roles.find(role => role.id === formData.roleId)
-        if (selectedRole && selectedRole.name === 'admin') {
+        const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10))
+        if (selectedRole && selectedRole.name.toLowerCase() === 'admin') { // Case-insensitive admin check
           submitData.password = formData.password
           submitData.confirmPassword = formData.confirmPassword
         }
+        console.log('Submitting data:', submitData)
         await userService.createUser(submitData)
         onSubmit(submitData)
         toast({
@@ -166,9 +152,10 @@ function UserForm({ user, onSubmit, onCancel }) {
           duration: 3000,
         })
       } catch (error) {
+        console.error('Submission error:', error.response?.data)
         toast({
           title: 'Error',
-          description: 'Failed to create user',
+          description: error.response?.data?.message || 'Failed to create user',
           status: 'error',
           duration: 3000,
         })
@@ -273,7 +260,7 @@ function UserForm({ user, onSubmit, onCancel }) {
           <FormErrorMessage>{errors.roleId}</FormErrorMessage>
         </FormControl>
 
-        {roles.find(role => role.id === formData.roleId)?.name === 'admin' && (
+        {roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase() === 'admin' && (
           <>
             <FormControl isInvalid={!!errors.password} isRequired>
               <FormLabel>Password</FormLabel>
@@ -338,10 +325,10 @@ UserForm.propTypes = {
   user: PropTypes.shape({
     employeeCode: PropTypes.string,
     employeeName: PropTypes.string,
-    department: PropTypes.string, // Added department
+    department: PropTypes.string,
     username: PropTypes.string,
     email: PropTypes.string,
-    roleId: PropTypes.number, // Changed to roleId
+    roleId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   }),
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
