@@ -1,7 +1,12 @@
 const { Model, DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
-class Location extends Model {}
+class Location extends Model {
+  static associate(models) {
+    Location.belongsTo(models.Organization, { foreignKey: 'OrganizationName', targetKey: 'name' });
+    Location.hasMany(models.Department, { foreignKey: 'locationName', sourceKey: 'locationName' });
+  }
+}
 
 Location.init({
   id: {
@@ -13,12 +18,12 @@ Location.init({
     type: DataTypes.STRING,
     allowNull: false,
   },
-  address: {
+  OrganizationName: {
     type: DataTypes.STRING,
     allowNull: false,
   },
-  contactNumber: {
-    type: DataTypes.STRING,
+  DeviceId: {
+    type: DataTypes.INTEGER,
     allowNull: false,
   },
 }, {

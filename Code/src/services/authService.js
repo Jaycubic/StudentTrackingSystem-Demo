@@ -13,11 +13,11 @@ class AuthService {
       if (response.ok) {
         if (data.message === 'verify' || data.message === 'redirect') {
           return data; // Return data for verification or redirect
-        } else if (data.token) {
+        } else if (data.message === 'success') {
           localStorage.setItem('token', data.token);
           localStorage.setItem('user', JSON.stringify(data.user));
           this.setAutoLogout(); // Set auto-logout timer after storing token
-          return data.user;
+          return data;
         } else {
           throw new Error('Login failed: No token received');
         }
@@ -31,8 +31,6 @@ class AuthService {
           throw new Error('Email is required');
         } else if (data.message === 'Password is required for admin login') {
           throw new Error('Password is required for admin login');
-        } else if (data.message === 'Non-admin users must use Google Sign-In') {
-          throw new Error('Non-admin users must use Google Sign-In');
         } else {
           throw new Error(data.message || 'Login failed');
         }

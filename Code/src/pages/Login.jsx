@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Button,
@@ -19,7 +19,7 @@ import {
   IconButton,
   Image,
 } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 
@@ -47,6 +47,20 @@ function Login() {
   const [userId, setUserId] = useState(null);
   const navigate = useNavigate();
   const toast = useToast();
+  const location = useLocation();
+
+  // Handle Google callback redirect
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const token = query.get('token');
+    const user = query.get('user');
+    if (token && user) {
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', user);
+      toast({ title: 'Login Successful', status: 'success', duration: 3000 });
+      navigate('/');
+    }
+  }, [location, navigate, toast]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -60,6 +74,11 @@ function Login() {
         setUserId(response.userId);
       } else if (response.message === 'redirect') {
         window.location.href = response.url;
+      } else if (response.message === 'success') {
+        localStorage.setItem('token', response.token);
+        localStorage.setItem('user', JSON.stringify(response.user));
+        toast({ title: 'Login Successful', status: 'success', duration: 3000 });
+        navigate('/');
       } else {
         setError(response.message || 'Login failed');
       }
@@ -189,6 +208,11 @@ function Login() {
         setUserId(response.userId);
       } else if (response.message === 'redirect') {
         window.location.href = response.url;
+      } else if (response.message === 'success') {
+        localStorage.setItem('token', response.token);
+        localStorage.setItem('user', JSON.stringify(response.user));
+        toast({ title: 'Login Successful', status: 'success', duration: 3000 });
+        navigate('/');
       } else {
         setError(response.message || 'Google sign-in failed');
       }
