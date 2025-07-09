@@ -6,6 +6,7 @@ const nodemailer = require('nodemailer');
 const speakeasy = require('speakeasy');
 require('dotenv').config();
 
+
 // Google OAuth2 setup
 const oAuth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
@@ -37,7 +38,7 @@ const sendVerificationEmail = async (email, code) => {
       to: email,
       subject: 'Your Verification Code',
       html: `
-        <h2>VRV Security Login Verification</h2>
+        <h2>FLAME STS Login Verification</h2>
         <p>Your verification code is: <strong>${code}</strong></p>
         <p>This code will expire in 10 minutes.</p>
         <p>If you did not request this, please ignore this email.</p>
@@ -167,19 +168,26 @@ const authController = {
           userId: user.id,
         });
       } else {
-        if (password) {
-          return res.status(400).json({ message: 'Non-admin users must use Google Sign-In' });
-        }
-        const authUrl = oAuth2Client.generateAuthUrl({
-          access_type: 'offline',
-          prompt: 'consent',
-          scope: [
-            'https://www.googleapis.com/auth/userinfo.email',
-            'https://www.googleapis.com/auth/userinfo.profile',
-          ],
-          state: JSON.stringify({ email })
+        // Non-admin users now require email verification before Google Sign-In
+        const verificationCode = generateVerificationCode();
+        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+        const hashedCode = await bcrypt.hash(verificationCode, 10);
+
+        await user.update({
+          verificationToken: hashedCode,
+          tokenExpires,
         });
-        return res.status(200).json({ message: 'redirect', url: authUrl });
+
+        const emailSent = await sendVerificationEmail(email, verificationCode);
+        if (!emailSent) {
+          return res.status(500).json({ message: 'Failed to send verification email' });
+        }
+
+        return res.json({
+          message: 'verify',
+          email,
+          userId: user.id,
+        });
       }
     } catch (error) {
       console.error('Login error:', error);
@@ -214,39 +222,53 @@ const authController = {
         tokenExpires: null,
       });
 
-      const settings = await get2FASettings();
-      const is2FAEnabled = user.Role.name === 'admin' ? settings.admin_2fa_enabled : settings.user_2fa_enabled;
+      if (user.Role.name === 'admin') {
+        const settings = await get2FASettings();
+        const is2FAEnabled = settings.admin_2fa_enabled;
 
-      if (is2FAEnabled && user.Role.name === 'admin') {
-        if (!user.two_fa_setup) {
-          const secret = generate2FASecret();
-          await user.update({ two_fa_secret: secret.base32 });
-          return res.json({ message: '2fa_setup', userId: user.id, secret: secret.base32 });
+        if (is2FAEnabled) {
+          if (!user.two_fa_setup) {
+            const secret = generate2FASecret();
+            await user.update({ two_fa_secret: secret.base32 });
+            return res.json({ message: '2fa_setup', userId: user.id, secret: secret.base32 });
+          }
+          return res.json({ message: '2fa_required', userId: user.id });
         }
-        return res.json({ message: '2fa_required', userId: user.id });
+
+        if (!process.env.JWT_SECRET) {
+          console.error('JWT_SECRET is not set');
+          return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
+        }
+
+        const token = jwt.sign(
+          { userId: user.id, role: user.Role.name },
+          process.env.JWT_SECRET,
+          { expiresIn: '24h' }
+        );
+
+        return res.json({
+          message: 'success',
+          token,
+          user: {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            role: user.Role.name,
+          },
+        });
+      } else {
+        // Non-admin user: proceed to Google Sign-In after verification
+        const authUrl = oAuth2Client.generateAuthUrl({
+          access_type: 'offline',
+          prompt: 'consent',
+          scope: [
+            'https://www.googleapis.com/auth/userinfo.email',
+            'https://www.googleapis.com/auth/userinfo.profile',
+          ],
+          state: JSON.stringify({ email: user.email })
+        });
+        return res.json({ message: 'redirect', url: authUrl });
       }
-
-      if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not set');
-        return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
-      }
-
-      const token = jwt.sign(
-        { userId: user.id, role: user.Role.name },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
-      );
-
-      return res.json({
-        message: 'success',
-        token,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.Role.name,
-        },
-      });
     } catch (error) {
       console.error('Verify code error:', error);
       res.status(500).json({ message: 'Error verifying code', error: error.message });
@@ -267,7 +289,7 @@ const authController = {
       }
 
       const verificationCode = generateVerificationCode();
-      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+      const tokenExpires = new Date(Date.now() + 10 * 6080 * 1000);
       const hashedCode = await bcrypt.hash(verificationCode, 10);
 
       await user.update({
@@ -343,7 +365,7 @@ const authController = {
       const { tokens } = await oAuth2Client.getToken(code);
       oAuth2Client.setCredentials(tokens);
       const oauth2 = google.oauth2({ version: 'v2', auth: oAuth2Client });
-      const userInfo = await oauth2.userinfo.get();
+      const mostly = await oauth2.userinfo.get();
       const googleEmail = userInfo.data.email;
 
       if (googleEmail !== email) {
@@ -376,7 +398,7 @@ const authController = {
         { expiresIn: '24h' }
       );
 
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+      const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
       return res.redirect(
         302,
         `${frontendUrl}/oauth2/redirect?token=${encodeURIComponent(token)}`

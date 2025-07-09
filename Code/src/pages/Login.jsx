@@ -99,6 +99,8 @@ function Login() {
       if (data.message === '2fa_setup' || data.message === '2fa_required') {
         setIsVerificationStep(false);
         setIs2FAStep(true);
+      } else if (data.message === 'redirect') {
+        window.location.href = data.url;
       } else if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
