@@ -23,6 +23,9 @@ const authRoutes = require('./routes/authRoutes');
 const roleRoutes = require('./routes/roleRoutes');
 const userRoutes = require('./routes/userRoutes');
 const StudentRoute = require("./routes/studentRoutes.js");
+const departmentRoutes = require("./routes/departmentRoutes.js");
+const locationRoutes = require("./routes/locationRoutes.js");
+const organizationRoutes = require("./routes/organizationRoutes.js");
 
 const app = express();
 
@@ -47,6 +50,9 @@ app.use(bodyParser.urlencoded({ extended: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/locations',locationRoutes);
+app.use('/api/organizations', organizationRoutes); 
 app.use("/students", StudentRoute);
 app.use(EmployeeRoute);
 

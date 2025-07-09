@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import PropTypes from 'prop-types'
+import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import {
   FormControl,
   FormLabel,
@@ -13,10 +13,10 @@ import {
   InputGroup,
   InputRightElement,
   IconButton,
-} from '@chakra-ui/react'
-import { roleService } from '../../services/roleService'
-import { userService } from '../../services/userService'
-import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons'
+} from '@chakra-ui/react';
+import { roleService } from '../../services/roleService';
+import { userService } from '../../services/userService';
+import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 
 function UserForm({ user, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
@@ -28,106 +28,100 @@ function UserForm({ user, onSubmit, onCancel }) {
     roleId: user?.roleId || '',
     password: '',
     confirmPassword: '',
-  })
+  });
 
-  const [roles, setRoles] = useState([])
-  const [errors, setErrors] = useState({})
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const toast = useToast()
+  const [roles, setRoles] = useState([]);
+  const [errors, setErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     const loadRoles = async () => {
       try {
-        const rolesData = await roleService.getRoles()
-        setRoles(rolesData)
+        const rolesData = await roleService.getRoles();
+        setRoles(rolesData);
       } catch (error) {
         toast({
           title: 'Error loading roles',
           description: 'Could not load available roles',
           status: 'error',
           duration: 3000,
-        })
+        });
       }
-    }
-    loadRoles()
-  }, [])
+    };
+    loadRoles();
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const code = formData.employeeCode.trim()
+      const code = formData.employeeCode.trim();
       if (code !== '') {
         userService.getEmployeeByCode(code)
           .then((data) => {
             if (data) {
-              const { EmployeeName, Batch, Email } = data
+              const { EmployeeName, Batch, Email } = data;
               setFormData(prev => ({
                 ...prev,
                 employeeName: EmployeeName || '',
                 department: Batch || '',
                 email: Email || '',
-                username: `${(EmployeeName || '').replace(/\s+/g, '')}${(Batch || '').replace(/\s+/g, '')}`
-              }))
+                username: `${(EmployeeName || '').replace(/\s+/g, '')}${(Batch || '').replace(/\s+/g, '')}`,
+              }));
             }
           })
           .catch((err) => {
-            console.error('Error fetching employee data:', err)
+            console.error('Error fetching employee data:', err);
             toast({
               title: 'Error fetching employee',
               description: 'Could not fetch employee details',
               status: 'error',
               duration: 3000,
-            })
-          })
+            });
+          });
       }
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [formData.employeeCode])
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [formData.employeeCode]);
 
   const validateForm = () => {
-    const newErrors = {}
+    const newErrors = {};
 
-    if (!formData.employeeCode.trim()) {
-      newErrors.employeeCode = 'Employee Code is required'
-    }
-    if (!formData.employeeName.trim()) {
-      newErrors.employeeName = 'Employee Name is required'
-    }
-    if (!formData.department.trim()) {
-      newErrors.department = 'Department is required'
-    }
+    if (!formData.employeeCode.trim()) newErrors.employeeCode = 'Employee Code is required';
+    if (!formData.employeeName.trim()) newErrors.employeeName = 'Employee Name is required';
+    if (!formData.department.trim()) newErrors.department = 'Department is required';
     if (!formData.username.trim()) {
-      newErrors.username = 'Username is required'
+      newErrors.username = 'Username is required';
     } else if (formData.username.length < 2) {
-      newErrors.username = 'Username must be at least 2 characters'
+      newErrors.username = 'Username must be at least 2 characters';
     }
     if (!formData.email.trim()) {
-      newErrors.email = 'Email is required'
+      newErrors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = 'Please enter a valid email address'
+      newErrors.email = 'Please enter a valid email address';
     }
-    if (!formData.roleId) {
-      newErrors.roleId = 'Please select a role'
-    }
+    if (!formData.roleId) newErrors.roleId = 'Please select a role';
 
-    const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10))
+    const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10));
     if (selectedRole && selectedRole.name.toLowerCase() === 'admin') {
       if (!formData.password || formData.password.length <= 6) {
-        newErrors.password = 'Password must be longer than 6 characters'
+        newErrors.password = 'Password must be longer than 6 characters';
       }
       if (formData.password !== formData.confirmPassword) {
-        newErrors.confirmPassword = 'Passwords do not match'
+        newErrors.confirmPassword = 'Passwords do not match';
       }
     }
 
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
+    e.preventDefault();
 
     if (validateForm()) {
+      setIsSubmitting(true);
       try {
         const submitData = {
           employeeCode: formData.employeeCode,
@@ -135,30 +129,32 @@ function UserForm({ user, onSubmit, onCancel }) {
           department: formData.department,
           username: formData.username,
           email: formData.email,
-          roleId: parseInt(formData.roleId, 10), // Ensure roleId is an integer
+          roleId: parseInt(formData.roleId, 10),
+        };
+        const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10));
+        if (selectedRole && selectedRole.name.toLowerCase() === 'admin') {
+          submitData.password = formData.password;
+          submitData.confirmPassword = formData.confirmPassword;
         }
-        const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10))
-        if (selectedRole && selectedRole.name.toLowerCase() === 'admin') { // Case-insensitive admin check
-          submitData.password = formData.password
-          submitData.confirmPassword = formData.confirmPassword
-        }
-        console.log('Submitting data:', submitData)
-        await userService.createUser(submitData)
-        onSubmit(submitData)
+        console.log('Submitting data:', submitData);
+        await userService.createUser(submitData);
+        onSubmit(submitData);
         toast({
           title: 'Success',
           description: 'User created successfully',
           status: 'success',
           duration: 3000,
-        })
+        });
       } catch (error) {
-        console.error('Submission error:', error.response?.data)
+        console.error('Submission error:', error.response?.data);
         toast({
           title: 'Error',
           description: error.response?.data?.message || 'Failed to create user',
           status: 'error',
           duration: 3000,
-        })
+        });
+      } finally {
+        setIsSubmitting(false);
       }
     } else {
       toast({
@@ -166,22 +162,19 @@ function UserForm({ user, onSubmit, onCancel }) {
         description: 'Please check the form for errors',
         status: 'error',
         duration: 3000,
-      })
+      });
     }
-  }
+  };
 
   const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
-
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: undefined }))
-    }
-  }
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: undefined }));
+  };
 
   return (
     <form onSubmit={handleSubmit}>
-      <VStack spacing={4}>
+      <VStack spacing={4} maxH="70vh" overflowY="auto">
         <FormControl isInvalid={!!errors.employeeCode} isRequired>
           <FormLabel>Employee Code</FormLabel>
           <Input
@@ -312,13 +305,13 @@ function UserForm({ user, onSubmit, onCancel }) {
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" colorScheme="blue">
+          <Button type="submit" colorScheme="blue" isLoading={isSubmitting}>
             {user ? 'Update' : 'Create'} User
           </Button>
         </HStack>
       </VStack>
     </form>
-  )
+  );
 }
 
 UserForm.propTypes = {
@@ -332,6 +325,6 @@ UserForm.propTypes = {
   }),
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
-}
+};
 
-export default UserForm
+export default UserForm;

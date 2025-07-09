@@ -1,9 +1,19 @@
-import { useState, useRef } from 'react'
+import { useState, useEffect } from 'react';
 import {
   Box,
-  Card,
   Button,
+  Table,
+  Thead,
+  Tbody,
+  Tr,
+  Th,
+  Td,
+  HStack,
+  VStack,
   useDisclosure,
+  Flex,
+  Text,
+  Card,
   useToast,
   useColorModeValue,
   Modal,
@@ -15,354 +25,382 @@ import {
   FormControl,
   FormLabel,
   Input,
-  Textarea,
-  VStack,
-  HStack,
   Select,
-  Heading,
-  Text,
-  Stack,
-  Menu,
-  MenuButton,
-  MenuList,
-  MenuItem,
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogContent,
-  AlertDialogOverlay,
-  Alert,
-  AlertIcon,
-  AlertTitle,
-  AlertDescription,
-} from '@chakra-ui/react'
-import FullCalendar from '@fullcalendar/react';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
-import { ChevronDownIcon, PlusIcon } from '@heroicons/react/24/outline'
-import PageHeader from '../components/layout/PageHeader'
+  FormErrorMessage,
+} from '@chakra-ui/react';
+import {
+  PlusIcon,
+  MapPinIcon,
+  BuildingOfficeIcon,
+  UsersIcon,
+} from '@heroicons/react/24/outline';
+import { departmentService } from '../services/departmentService';
+import { locationService } from '../services/locationService';
+import { organizationService } from '../services/organizationService';
+import { format } from 'date-fns';
 
-function Calendar() {
-  const { isOpen, onOpen, onClose } = useDisclosure()
-  const [selectedDate, setSelectedDate] = useState(null)
-  const [events, setEvents] = useState([
-    {
-      id: 1,
-      title: 'Team Meeting',
-      start: '2024-03-15T10:00:00',
-      end: '2024-03-15T11:00:00',
-      backgroundColor: '#304945',
-    },
-    {
-      id: 2,
-      title: 'Project Review',
-      start: '2024-03-16T14:00:00',
-      end: '2024-03-16T15:30:00',
-      backgroundColor: '#304945',
-    },
-  ])
-  const [newEvent, setNewEvent] = useState({
-    title: '',
-    description: '',
-    start: '',
-    end: '',
-    type: 'meeting',
-  })
-  const [currentView, setCurrentView] = useState('dayGridMonth')
-  const toast = useToast()
-  const bgColor = useColorModeValue('white', 'gray.800')
-  const borderColor = useColorModeValue('gray.200', 'gray.700')
-  const textColor = useColorModeValue('gray.600', 'gray.300')
-  const [eventToDelete, setEventToDelete] = useState(null)
-  const { isOpen: isDeleteOpen, onOpen: openDelete, onClose: closeDelete } = useDisclosure()
-  const cancelRef = useRef()
+function AssignCounterForm({ onSubmit, onCancel }) {
+  const [formData, setFormData] = useState({
+    employeeCode: '',
+    employeeName: '',
+    department: '',
+    username: '',
+    email: '',
+  });
+  const [departments, setDepartments] = useState([]);
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const toast = useToast();
 
-  const handleDateClick = (arg) => {
-    const date = new Date(arg.date)
-    const formattedDate = date.toISOString().split('T')[0]
+  useEffect(() => {
+    const loadDepartments = async () => {
+      try {
+        const data = await departmentService.getDepartments();
+        setDepartments(data);
+      } catch (error) {
+        toast({
+          title: 'Error loading departments',
+          description: 'Could not load available departments',
+          status: 'error',
+          duration: 3000,
+        });
+      }
+    };
+    loadDepartments();
+  }, []);
+
+  const validateForm = () => {
+    const newErrors = {};
+    if (!formData.employeeCode.trim()) newErrors.employeeCode = 'Employee Code is required';
+    if (!formData.employeeName.trim()) newErrors.employeeName = 'Employee Name is required';
+    if (!formData.department) newErrors.department = 'Department is required';
+    if (!formData.username.trim()) newErrors.username = 'Username is required';
+    else if (formData.username.length < 2) newErrors.username = 'Username must be at least 2 characters';
+    if (!formData.email.trim()) newErrors.email = 'Email is required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = 'Please enter a valid email address';
     
-    setSelectedDate(date)
-    setNewEvent({
-      title: '',
-      description: '',
-      start: `${formattedDate}T09:00:00`,
-      end: `${formattedDate}T10:00:00`,
-      type: 'meeting',
-    })
-    onOpen()
-  }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
-  const handleEventClick = (info) => {
-    setEventToDelete(info.event)
-    openDelete()
-  }
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: undefined }));
+  };
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    if (!newEvent.title) {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (validateForm()) {
+      setIsSubmitting(true);
+      try {
+        await onSubmit(formData);
+        toast({
+          title: 'Success',
+          description: 'Counter assigned successfully',
+          status: 'success',
+          duration: 3000,
+        });
+      } catch (error) {
+        toast({
+          title: 'Error',
+          description: error.response?.data?.message || 'Failed to assign counter',
+          status: 'error',
+          duration: 3000,
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
       toast({
-        title: 'Error',
-        description: 'Event title is required',
+        title: 'Form Validation Error',
+        description: 'Please check the form for errors',
         status: 'error',
-        duration: 2000,
-      })
-      return
+        duration: 3000,
+      });
     }
+  };
 
-    const eventId = Math.max(0, ...events.map(e => e.id)) + 1
-    const newEventData = {
-      id: eventId,
-      ...newEvent,
-      backgroundColor: '#304945',
-      borderColor: '#304945',
+  return (
+    <VStack as="form" spacing={4} onSubmit={handleSubmit}>
+      <FormControl isInvalid={!!errors.employeeCode} isRequired>
+        <FormLabel>Employee Code</FormLabel>
+        <Input
+          name="employeeCode"
+          value={formData.employeeCode}
+          onChange={handleChange}
+          placeholder="Enter employee code"
+          onBlur={validateForm}
+        />
+        <FormErrorMessage>{errors.employeeCode}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={!!errors.employeeName} isRequired>
+        <FormLabel>Employee Name</FormLabel>
+        <Input
+          name="employeeName"
+          value={formData.employeeName}
+          onChange={handleChange}
+          placeholder="Enter employee name"
+          onBlur={validateForm}
+        />
+        <FormErrorMessage>{errors.employeeName}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={!!errors.department} isRequired>
+        <FormLabel>Department</FormLabel>
+        <Select
+          name="department"
+          value={formData.department}
+          onChange={handleChange}
+          placeholder="Select department"
+          onBlur={validateForm}
+        >
+          {departments.map(dept => (
+            <option key={dept.id} value={dept.departmentName}>{dept.departmentName}</option>
+          ))}
+        </Select>
+        <FormErrorMessage>{errors.department}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={!!errors.username} isRequired>
+        <FormLabel>Username</FormLabel>
+        <Input
+          name="username"
+          value={formData.username}
+          onChange={handleChange}
+          placeholder="Enter username"
+          onBlur={validateForm}
+        />
+        <FormErrorMessage>{errors.username}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={!!errors.email} isRequired>
+        <FormLabel>Email</FormLabel>
+        <Input
+          name="email"
+          type="email"
+          value={formData.email}
+          onChange={handleChange}
+          placeholder="Enter email address"
+          onBlur={validateForm}
+        />
+        <FormErrorMessage>{errors.email}</FormErrorMessage>
+      </FormControl>
+      <HStack spacing={3} justify="flex-end" pt={4}>
+        <Button variant="outline" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" colorScheme="blue" isLoading={isSubmitting}>Assign Counter</Button>
+      </HStack>
+    </VStack>
+  );
+}
+
+function Services() {
+  const [departments, setDepartments] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [organizations, setOrganizations] = useState([]);
+  const [selectedModal, setSelectedModal] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [assignedUsers, setAssignedUsers] = useState([
+    { id: 1, name: 'John Doe', counter: 'Counter 1', createdAt: new Date() },
+    { id: 2, name: 'Jane Smith', counter: 'Counter 2', createdAt: new Date() },
+  ]); // Sample data
+  const { isOpen: isModalOpen, onOpen: onModalOpen, onClose: onModalClose } = useDisclosure();
+  const { isOpen: isAssignOpen, onOpen: onAssignOpen, onClose: onAssignClose } = useDisclosure();
+  const toast = useToast();
+  const bgColor = useColorModeValue('white', 'gray.800');
+  const textColor = useColorModeValue('gray.600', 'gray.300');
+  const headerBg = useColorModeValue('gray.50', 'gray.700');
+  const borderColor = useColorModeValue('gray.200', 'gray.600');
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      setDepartments(await departmentService.getDepartments());
+      setLocations(await locationService.getLocations());
+      setOrganizations(await organizationService.getOrganizations());
+    } catch {
+      toast({ title: 'Error loading data', status: 'error', duration: 3000 });
+    } finally {
+      setIsLoading(false);
     }
-    setEvents(prev => [...prev, newEventData])
-    toast({
-      title: 'Event created',
-      status: 'success',
-      duration: 2000,
-      position: 'top',
-    })
-    onClose()
-    setNewEvent({
-      title: '',
-      description: '',
-      start: '',
-      end: '',
-      type: 'meeting',
-    })
-  }
+  };
 
-  const handleViewChange = (newView) => {
-    setCurrentView(newView)
-  }
+  const openModal = (type) => {
+    setSelectedModal(type);
+    onModalOpen();
+  };
 
-  const handleDeleteEvent = () => {
-    if (eventToDelete) {
-      setEvents(prev => prev.filter(event => event.id !== eventToDelete.id))
-      toast({
-        title: 'Event Deleted',
-        description: 'The event has been successfully deleted',
-        status: 'success',
-        duration: 2000,
-        position: 'top',
-      })
-      closeDelete()
-      setEventToDelete(null)
+  const handleAssignSubmit = async (data) => {
+    try {
+      // Placeholder for backend call
+      setAssignedUsers(prev => [...prev, { id: prev.length + 1, name: data.employeeName, counter: `Counter ${prev.length + 1}`, createdAt: new Date() }]);
+      onAssignClose();
+    } catch {
+      toast({ title: 'Error assigning counter', status: 'error', duration: 3000 });
     }
-  }
+  };
+
+  const formatDate = date => {
+    try { return format(new Date(date), 'MMM dd, yyyy'); }
+    catch { return 'N/A'; }
+  };
+
+  const renderTable = () => {
+    const data = selectedModal === 'department' ? departments : selectedModal === 'location' ? locations : organizations;
+    const columns = selectedModal === 'department' ? 
+      ['ID', 'Name', 'Location', 'HOD Name', 'HOD Email', 'Created At'] :
+      selectedModal === 'location' ?
+      ['ID', 'Name', 'Organization', 'Device ID', 'Created At'] :
+      ['ID', 'Name', 'Address', 'Phone Number', 'Email', 'Created At'];
+
+    return (
+      <Box overflowX="auto">
+        <Table>
+          <Thead bg={headerBg}>
+            <Tr>
+              {columns.map((col, index) => (
+                <Th key={index} borderColor={borderColor}>{col}</Th>
+              ))}
+            </Tr>
+          </Thead>
+          <Tbody>
+            {isLoading ? (
+              <Tr>
+                <Td colSpan={columns.length} textAlign="center" py={8} borderColor={borderColor}>
+                  Loading...
+                </Td>
+              </Tr>
+            ) : data.length === 0 ? (
+              <Tr>
+                <Td colSpan={columns.length} textAlign="center" py={8} borderColor={borderColor}>
+                  No {selectedModal}s found
+                </Td>
+              </Tr>
+            ) : (
+              data.map(item => (
+                <Tr key={item.id}>
+                  <Td borderColor={borderColor}>{item.id}</Td>
+                  <Td borderColor={borderColor}>
+                    {selectedModal === 'department' ? item.departmentName : selectedModal === 'location' ? item.locationName : item.name}
+                  </Td>
+                  {selectedModal === 'department' && (
+                    <>
+                      <Td borderColor={borderColor}>{item.locationName}</Td>
+                      <Td borderColor={borderColor}>{item.hodName || 'N/A'}</Td>
+                      <Td borderColor={borderColor}>{item.hodEmail || 'N/A'}</Td>
+                    </>
+                  )}
+                  {selectedModal === 'location' && (
+                    <>
+                      <Td borderColor={borderColor}>{item.OrganizationName}</Td>
+                      <Td borderColor={borderColor}>{item.DeviceId}</Td>
+                    </>
+                  )}
+                  {selectedModal === 'organization' && (
+                    <>
+                      <Td borderColor={borderColor}>{item.address}</Td>
+                      <Td borderColor={borderColor}>{item.phoneNumber}</Td>
+                      <Td borderColor={borderColor}>{item.email}</Td>
+                    </>
+                  )}
+                  <Td borderColor={borderColor}>{formatDate(item.createdAt)}</Td>
+                </Tr>
+              ))
+            )}
+          </Tbody>
+        </Table>
+      </Box>
+    );
+  };
 
   return (
     <Box p={8}>
       <Card variant="outline" bg={bgColor} border="1px solid" borderColor="#304945" overflow="hidden">
         <Box px={6} py={4}>
-          <PageHeader
-            title="Calendar"
-            description="Manage your events and schedules"
-            buttonLabel="Add Event"
-            buttonIcon={PlusIcon}
-            onButtonClick={() => {
-              setSelectedDate(new Date())
-              onOpen()
-            }}
-          />
+          <Flex justify="space-between" align="center" mb={4}>
+            <Text fontSize="2xl" fontWeight="bold">Services</Text>
+            <HStack spacing={3}>
+              <Button leftIcon={<MapPinIcon className="h-5 w-5" />} onClick={() => openModal('location')} colorScheme="teal">
+                Location
+              </Button>
+              <Button leftIcon={<BuildingOfficeIcon className="h-5 w-5" />} onClick={() => openModal('organization')} colorScheme="teal">
+                Organization
+              </Button>
+              <Button leftIcon={<UsersIcon className="h-5 w-5" />} onClick={() => openModal('department')} colorScheme="teal">
+                Department
+              </Button>
+            </HStack>
+          </Flex>
+          <Text color={textColor} fontSize="sm" mb={4}>
+            Manage locations, organizations, and departments
+          </Text>
+        </Box>
 
-          {/* Warning Banner */}
-          <Alert 
-            status="warning" 
-            variant="left-accent" 
-            mb={6} 
-            rounded="md"
-          >
-            <AlertIcon />
-            <Box>
-              <AlertTitle>Beta Feature</AlertTitle>
-              <AlertDescription>
-                The calendar feature is currently in development and may have some issues. Some functionality might be limited or unstable.
-              </AlertDescription>
-            </Box>
-          </Alert>
-
-          {/* Calendar Card */}
-          <Card
-            bg={bgColor}
-            border="1px solid"
-            borderColor="#304945"
-            shadow="sm"
-            p={{ base: 2, md: 6 }}
-            h="calc(100vh - 200px)"
-            overflow="hidden"
-          >
-            <Box
-              h="100%"
-              className="calendar-container"
-              sx={{
-                '.fc': {
-                  height: '100%',
-                },
-                '.fc .fc-toolbar.fc-header-toolbar': {
-                  mb: 4,
-                  flexWrap: 'wrap',
-                  gap: 2,
-                },
-                '.fc-theme-standard .fc-scrollgrid': {
-                  borderColor: borderColor,
-                },
-                '.fc-theme-standard td, .fc-theme-standard th': {
-                  borderColor: borderColor,
-                },
-                '.fc-timegrid-slot-label': {
-                  color: textColor,
-                },
-                '.fc-daygrid-day-number': {
-                  color: textColor,
-                },
-                '.fc-col-header-cell-cushion': {
-                  color: textColor,
-                },
-              }}
-            >
-              <FullCalendar
-                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-                initialView={currentView}
-                headerToolbar={{
-                  left: 'prev,next today',
-                  center: 'title',
-                  right: 'dayGridMonth,timeGridWeek,timeGridDay',
-                }}
-                events={events}
-                dateClick={handleDateClick}
-                eventClick={handleEventClick}
-                height="100%"
-                editable={true}
-                selectable={true}
-                selectMirror={true}
-                dayMaxEvents={true}
-                weekends={true}
-                themeSystem="standard"
-              />
-            </Box>
-          </Card>
-
-          {/* Event Modal */}
-          <Modal 
-            isOpen={isOpen} 
-            onClose={onClose} 
-            size={{ base: "full", md: "md" }}
-            motionPreset="slideInBottom"
-          >
-            <ModalOverlay />
-            <ModalContent mx={4}>
-              <ModalHeader>Add New Event</ModalHeader>
-              <ModalCloseButton />
-              <ModalBody pb={6}>
-                <form onSubmit={handleSubmit}>
-                  <VStack spacing={4}>
-                    <FormControl isRequired>
-                      <FormLabel>Event Title</FormLabel>
-                      <Input
-                        value={newEvent.title}
-                        onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
-                        placeholder="Enter event title"
-                      />
-                    </FormControl>
-
-                    <FormControl>
-                      <FormLabel>Description</FormLabel>
-                      <Textarea
-                        value={newEvent.description}
-                        onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
-                        placeholder="Enter event description"
-                      />
-                    </FormControl>
-
-                    <FormControl isRequired>
-                      <FormLabel>Event Type</FormLabel>
-                      <Select
-                        value={newEvent.type}
-                        onChange={(e) => setNewEvent({ ...newEvent, type: e.target.value })}
-                      >
-                        <option value="meeting">Meeting</option>
-                        <option value="task">Task</option>
-                        <option value="reminder">Reminder</option>
-                      </Select>
-                    </FormControl>
-
-                    <Stack 
-                      direction={{ base: 'column', sm: 'row' }} 
-                      spacing={4} 
-                      w="full"
-                    >
-                      <FormControl isRequired>
-                        <FormLabel>Start Time</FormLabel>
-                        <Input
-                          type="datetime-local"
-                          value={newEvent.start}
-                          onChange={(e) => setNewEvent({ ...newEvent, start: e.target.value })}
-                        />
-                      </FormControl>
-
-                      <FormControl isRequired>
-                        <FormLabel>End Time</FormLabel>
-                        <Input
-                          type="datetime-local"
-                          value={newEvent.end}
-                          onChange={(e) => setNewEvent({ ...newEvent, end: e.target.value })}
-                        />
-                      </FormControl>
-                    </Stack>
-
-                    <HStack spacing={3} width="full" justify="flex-end" pt={4}>
-                      <Button onClick={onClose} w={{ base: 'full', sm: 'auto' }}>
-                        Cancel
-                      </Button>
-                      <Button 
-                        type="submit" 
-                        colorScheme="vrv"
-                        w={{ base: 'full', sm: 'auto' }}
-                      >
-                        Add Event
-                      </Button>
-                    </HStack>
-                  </VStack>
-                </form>
-              </ModalBody>
-            </ModalContent>
-          </Modal>
-
-          {/* Delete Event Dialog */}
-          <AlertDialog
-            isOpen={isDeleteOpen}
-            leastDestructiveRef={cancelRef}
-            onClose={closeDelete}
-          >
-            <AlertDialogOverlay>
-              <AlertDialogContent>
-                <AlertDialogHeader fontSize="lg" fontWeight="bold">
-                  Delete Event
-                </AlertDialogHeader>
-
-                <AlertDialogBody>
-                  Are you sure you want to delete "{eventToDelete?.title}"? This action cannot be undone.
-                </AlertDialogBody>
-
-                <AlertDialogFooter>
-                  <Button ref={cancelRef} onClick={closeDelete}>
-                    Cancel
-                  </Button>
-                  <Button colorScheme="red" onClick={handleDeleteEvent} ml={3}>
-                    Delete
-                  </Button>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialogOverlay>
-          </AlertDialog>
+        <Box mt={8}>
+          <Text fontSize="xl" fontWeight="bold" mb={4}>Assigned Users</Text>
+          <Box overflowX="auto">
+            <Table>
+              <Thead bg={headerBg}>
+                <Tr>
+                  <Th borderColor={borderColor}>ID</Th>
+                  <Th borderColor={borderColor}>Name</Th>
+                  <Th borderColor={borderColor}>Counter</Th>
+                  <Th borderColor={borderColor}>Created At</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {assignedUsers.length === 0 ? (
+                  <Tr>
+                    <Td colSpan={4} textAlign="center" py={8} borderColor={borderColor}>
+                      No users assigned
+                    </Td>
+                  </Tr>
+                ) : (
+                  assignedUsers.map(user => (
+                    <Tr key={user.id}>
+                      <Td borderColor={borderColor}>{user.id}</Td>
+                      <Td borderColor={borderColor}>{user.name}</Td>
+                      <Td borderColor={borderColor}>{user.counter}</Td>
+                      <Td borderColor={borderColor}>{formatDate(user.createdAt)}</Td>
+                    </Tr>
+                  ))
+                )}
+              </Tbody>
+            </Table>
+          </Box>
         </Box>
       </Card>
+
+      <Modal isOpen={isModalOpen} onClose={onModalClose} size="xl">
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>{selectedModal ? selectedModal.charAt(0).toUpperCase() + selectedModal.slice(1) : ''}</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <HStack spacing={3} mb={4} justify="flex-end">
+              <Button leftIcon={<PlusIcon className="h-5 w-5" />} colorScheme="blue">
+                Add
+              </Button>
+              <Button colorScheme="blue" onClick={onAssignOpen}>Assign Counter</Button>
+            </HStack>
+            {selectedModal && renderTable()}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={isAssignOpen} onClose={onAssignClose} size="lg">
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Assign Counter</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <AssignCounterForm onSubmit={handleAssignSubmit} onCancel={onAssignClose} />
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </Box>
-  )
+  );
 }
 
-export default Calendar 
+export default Services;

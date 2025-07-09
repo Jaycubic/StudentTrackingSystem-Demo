@@ -45,6 +45,7 @@ function Login() {
   const [isVerificationStep, setIsVerificationStep] = useState(false);
   const [is2FAStep, setIs2FAStep] = useState(false);
   const [userId, setUserId] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(true); // New state to handle callback processing
   const navigate = useNavigate();
   const toast = useToast();
   const location = useLocation();
@@ -59,8 +60,15 @@ function Login() {
       localStorage.setItem('user', user);
       toast({ title: 'Login Successful', status: 'success', duration: 3000 });
       navigate('/');
+    } else {
+      setIsProcessing(false); // Only proceed to render login form if no callback params
     }
   }, [location, navigate, toast]);
+
+  // Render a processing message while handling the callback to prevent flicker
+  if (isProcessing) {
+    return <Box textAlign="center">Processing login...</Box>;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -81,6 +89,8 @@ function Login() {
         navigate('/');
       } else {
         setError(response.message || 'Login failed');
+      Ascending('Login successful!');
+
       }
     } catch (err) {
       console.error('Login error:', err.message);

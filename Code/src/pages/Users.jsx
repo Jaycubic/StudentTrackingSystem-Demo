@@ -46,7 +46,6 @@ import UserForm from '../components/users/UserForm';
 import RoleForm from '../components/roles/RoleForm';
 import RolePermissions from '../components/roles/RolePermissions';
 import { format, formatDistanceToNow } from 'date-fns';
-import PageHeader from '../components/layout/PageHeader';
 
 function Users() {
   const [users, setUsers] = useState([]);
@@ -104,11 +103,11 @@ function Users() {
   const handleEditUser = user => { 
     setSelectedUser({
       employeeCode: user.UserID.toString(),
-      employeeName: user.username, // Assuming username is used as employeeName
-      department: user.Department, // Added department
+      employeeName: user.username,
+      department: user.Department,
       username: user.username,
       email: user.email,
-      roleId: user.roleId, // Changed to roleId
+      roleId: user.roleId,
     }); 
     openForm(); 
   };
@@ -123,10 +122,10 @@ function Users() {
       selectedUser
         ? await userService.updateUser(selectedUser.id, data)
         : await userService.createUser(data);
-      toast({ title: selectedUser ? 'User updated' : 'User created', status: 'success', duration: 3000 });
-      loadUsers(); closeForm();
+      loadUsers(); 
+      closeForm();
     } catch {
-      toast({ title: 'Error saving user', status: 'error', duration: 3000 });
+      // Error toast moved to UserForm.jsx
     }
   };
 
@@ -134,7 +133,8 @@ function Users() {
     try {
       await userService.deleteUser(userToDelete.id);
       toast({ title: 'User deleted', status: 'success', duration: 3000 });
-      loadUsers(); closeDelete();
+      loadUsers(); 
+      closeDelete();
     } catch {
       toast({ title: 'Error deleting user', status: 'error', duration: 3000 });
     }
@@ -146,7 +146,8 @@ function Users() {
         ? await roleService.updateRole(selectedRole.id, data)
         : await roleService.createRole(data);
       toast({ title: selectedRole ? 'Role updated' : 'Role created', status: 'success', duration: 3000 });
-      loadRoles(); closeRoleForm();
+      loadRoles(); 
+      closeRoleForm();
     } catch {
       toast({ title: 'Error saving role', status: 'error', duration: 3000 });
     }
@@ -156,7 +157,8 @@ function Users() {
     try {
       await roleService.updateRole(selectedRole.id, { ...selectedRole, permissions });
       toast({ title: 'Permissions updated', status: 'success', duration: 3000 });
-      loadRoles(); closePermissions();
+      loadRoles(); 
+      closePermissions();
     } catch {
       toast({ title: 'Error updating permissions', status: 'error', duration: 3000 });
     }
@@ -166,7 +168,8 @@ function Users() {
     try {
       await roleService.deleteRole(roleToDelete.id);
       toast({ title: 'Role deleted', status: 'success', duration: 3000 });
-      loadRoles(); closeRoleDelete();
+      loadRoles(); 
+      closeRoleDelete();
     } catch {
       toast({ title: 'Error deleting role', status: 'error', duration: 3000 });
     }
@@ -199,18 +202,20 @@ function Users() {
     <Box p={8}>
       <Card variant="outline" bg={bgColor} border="1px solid" borderColor="#304945" overflow="hidden">
         <Box px={6} py={4}>
-          <PageHeader
-            title="Users"
-            description="Manage system users and roles"
-            buttonLabel="Add User"
-            buttonIcon={PlusIcon}
-            onButtonClick={handleAddUser}
-          />
-          <VStack spacing={3} mb={4} align="start">
-            <Button leftIcon={<KeyIcon className="h-5 w-5" />} onClick={openRoles} colorScheme="blue">
-              Roles
-            </Button>
-          </VStack>
+          <Flex justify="space-between" align="center" mb={4}>
+            <Text fontSize="2xl" fontWeight="bold">Users</Text>
+            <HStack spacing={3}>
+              <Button leftIcon={<PlusIcon className="h-5 w-5" />} onClick={handleAddUser} colorScheme="blue">
+                Add User
+              </Button>
+              <Button leftIcon={<KeyIcon className="h-5 w-5" />} onClick={openRoles} colorScheme="blue">
+                Roles
+              </Button>
+            </HStack>
+          </Flex>
+          <Text color={textColor} fontSize="sm" mb={4}>
+            Manage system users and roles
+          </Text>
 
           {/* filters */}
           <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
@@ -351,7 +356,45 @@ function Users() {
               ) : (
                 filteredUsers.map(u => (
                   <Card key={u.id} bg={bgColor} border="1px solid" borderColor="#304945" w="100%">
-                    {/* ... mobile card content unchanged ... */}
+                    <Box p={4}>
+                      <HStack justify="space-between" mb={2}>
+                        <HStack spacing={3}>
+                          <Box bg={userIconBg} p={2} rounded="lg" color="vrv.500">
+                            <UserCircleIcon className="h-5 w-5" />
+                          </Box>
+                          <Box>
+                            <Text fontWeight="medium">{u.username}</Text>
+                            <Text fontSize="sm" color={textColor}>{u.email}</Text>
+                          </Box>
+                        </HStack>
+                        <HStack spacing={2}>
+                          <IconButton
+                            icon={<PencilSquareIcon className="h-4 w-4" />}
+                            variant="ghost"
+                            colorScheme="vrv"
+                            size="sm"
+                            onClick={() => handleEditUser(u)}
+                          />
+                          <IconButton
+                            icon={<TrashIcon className="h-4 w-4" />}
+                            variant="ghost"
+                            colorScheme="red"
+                            size="sm"
+                            onClick={() => handleDeleteClick(u)}
+                          />
+                        </HStack>
+                      </HStack>
+                      <Divider />
+                      <VStack align="start" spacing={2} mt={2}>
+                        <Text fontSize="sm"><strong>ID:</strong> {u.UserID}</Text>
+                        <HStack>
+                          <Badge colorScheme={getRoleBadgeColor(u.Role?.name)}>{u.Role?.name || 'User'}</Badge>
+                          <Badge colorScheme={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>
+                        </HStack>
+                        <Text fontSize="sm"><strong>Created:</strong> {formatDate(u.createdAt)}</Text>
+                        <Text fontSize="sm"><strong>Updated:</strong> {formatDate(u.updatedAt)}</Text>
+                      </VStack>
+                    </Box>
                   </Card>
                 ))
               )}
@@ -374,9 +417,14 @@ function Users() {
         </Box>
       </Modal>
 
-      {/* Roles Modal (full width) */}
-      <Modal isOpen={isRolesOpen} onClose={closeRoles} title="Manage Roles" size="full">
+      {/* Roles Modal */}
+      <Modal isOpen={isRolesOpen} onClose={closeRoles} title="Manage Roles" size="6xl" maxW="90vw">
         <Box>
+          <Flex justify="flex-end" mb={4}>
+            <Button leftIcon={<PlusIcon className="h-5 w-5" />} onClick={handleAddRole}>
+              Add Role
+            </Button>
+          </Flex>
           <Box overflowX="auto">
             <Table>
               <Thead bg={headerBg}>
@@ -466,9 +514,6 @@ function Users() {
               </Tbody>
             </Table>
           </Box>
-          <Button leftIcon={<PlusIcon className="h-5 w-5" />} onClick={handleAddRole} mt={4}>
-            Add Role
-          </Button>
         </Box>
       </Modal>
 
