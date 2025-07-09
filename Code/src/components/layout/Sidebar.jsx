@@ -60,21 +60,21 @@ function Sidebar() {
   const secondaryTextColor = useColorModeValue('gray.100', 'gray.400')
 
   const allNavigation = [
-    { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'Manager', 'Employee'] },
+    { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user'] },
     { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin'] },
-    { name: 'StudentHouseTracking', href: '/departments', icon: BuildingOfficeIcon, roles: ['admin', 'Manager'] },
-    { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'Manager'] },
-    { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'Manager'] },
-    { name: 'Analytics', href: '/analytics', icon: ChartBarIcon, roles: ['admin', 'Manager'] },
-    { name: 'Calendar', href: '/calendar', icon: CalendarIcon, roles: ['admin', 'Manager', 'Employee'] },
-    { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin', 'Manager'] },
-    { name: 'Profile', href: '/profile', icon: UserIcon, roles: ['admin', 'Manager', 'Employee'] },
+    { name: 'StudentHouseTracking', href: '/departments', icon: BuildingOfficeIcon, roles: ['admin', 'RC'] },
+    { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'RC'] },
+    { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'RC'] },
+    { name: 'Analytics', href: '/analytics', icon: ChartBarIcon, roles: ['admin', 'RC'] },
+    { name: 'Calendar', href: '/calendar', icon: CalendarIcon, roles: ['admin', 'RC'] },
+    { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
+    { name: 'Profile', href: '/profile', icon: UserIcon, roles: ['admin', 'RC', 'user'] },
   ]
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
   
   const secondaryNavigation = [
-    { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin', 'Manager', 'Employee'] },
-    { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'Manager', 'Employee'] },
+    { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin', 'RC', 'user'] },
+    { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
   ].filter(item => item.roles.includes(user?.role))
 
   const SidebarContent = ({ onClose: onDrawerClose = () => {} }) => (

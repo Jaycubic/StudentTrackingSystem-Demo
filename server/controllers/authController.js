@@ -33,7 +33,7 @@ const generateVerificationCode = () => {
 const sendVerificationEmail = async (email, code) => {
   try {
     await transporter.sendMail({
-      from: '"VRV Security" <jofreyjohnmrutu01@gmail.com>',
+      from: '"FLAME STS" <jofreyjohnmrutu01@gmail.com>',
       to: email,
       subject: 'Your Verification Code',
       html: `
