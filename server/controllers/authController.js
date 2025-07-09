@@ -354,60 +354,60 @@ const authController = {
     }
   },
 
-  async googleCallback(req, res) {
-    const { code, state } = req.query;
-    if (!code) {
-      return res.status(400).json({ message: 'Missing code in callback' });
+async googleCallback(req, res) {
+  const { code, state } = req.query;
+  if (!code) {
+    return res.status(400).json({ message: 'Missing code in callback' });
+  }
+
+  try {
+    const { email } = JSON.parse(state);
+    const { tokens } = await oAuth2Client.getToken(code);
+    oAuth2Client.setCredentials(tokens);
+    const oauth2 = google.oauth2({ version: 'v2', auth: oAuth2Client });
+    const userInfo = await oauth2.userinfo.get();
+    const googleEmail = userInfo.data.email;
+
+    if (googleEmail !== email) {
+      return res.status(401).json({ message: 'Email mismatch' });
     }
 
-    try {
-      const { email } = JSON.parse(state);
-      const { tokens } = await oAuth2Client.getToken(code);
-      oAuth2Client.setCredentials(tokens);
-      const oauth2 = google.oauth2({ version: 'v2', auth: oAuth2Client });
-      const mostly = await oauth2.userinfo.get();
-      const googleEmail = userInfo.data.email;
-
-      if (googleEmail !== email) {
-        return res.status(401).json({ message: 'Email mismatch' });
-      }
-
-      const user = await User.findOne({ where: { email }, include: [{ model: Role }] });
-      if (!user) {
-        return res.status(404).json({ message: 'Email not found. Please contact administrators for registration' });
-      }
-
-      if (user.Role.name === 'admin') {
-        return res.status(403).json({ message: 'Admins cannot use Google Sign-In' });
-      }
-
-      await user.update({
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token || null,
-        expiry_date: tokens.expiry_date ? new Date(tokens.expiry_date) : null
-      });
-
-      if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not set');
-        return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
-      }
-
-      const token = jwt.sign(
-        { userId: user.id, role: user.Role.name },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
-      );
-
-      const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
-      return res.redirect(
-        302,
-        `${frontendUrl}/oauth2/redirect?token=${encodeURIComponent(token)}`
-      );
-    } catch (error) {
-      console.error('Google callback error:', error);
-      res.status(500).json({ message: 'Error in Google callback', error: error.message });
+    const user = await User.findOne({ where: { email }, include: [{ model: Role }] });
+    if (!user) {
+      return res.status(404).json({ message: 'Email not found. Please contact administrators for registration' });
     }
-  },
+
+    if (user.Role.name === 'admin') {
+      return res.status(403).json({ message: 'Admins cannot use Google Sign-In' });
+    }
+
+    await user.update({
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token || null,
+      expiry_date: tokens.expiry_date ? new Date(tokens.expiry_date) : null
+    });
+
+    if (!process.env.JWT_SECRET) {
+      console.error('JWT_SECRET is not set');
+      return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
+    }
+
+    const token = jwt.sign(
+      { userId: user.id, role: user.Role.name },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
+    return res.redirect(
+      302,
+      `${frontendUrl}/oauth2/redirect?token=${encodeURIComponent(token)}`
+    );
+  } catch (error) {
+    console.error('Google callback error:', error);
+    res.status(500).json({ message: 'Error in Google callback', error: error.message });
+  }
+},
 
   async logout(req, res) {
     try {

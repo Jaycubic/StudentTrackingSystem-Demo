@@ -11,4 +11,7 @@ router.post('/resend-verification-code', authController.resendVerificationCode);
 router.post('/logout', validateToken, authController.logout);
 router.get('/profile', validateToken, authController.getProfile);
 
+// Add this line to handle Google OAuth callback
+router.get('/google/callback', authController.googleCallback);
+
 module.exports = router;
