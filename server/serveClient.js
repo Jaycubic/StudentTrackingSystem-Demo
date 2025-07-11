@@ -18,6 +18,7 @@ app.use(
 
 // Serve static files from the frontend 'dist' folder
 app.use(express.static(path.join(__dirname, '..', 'Code', 'dist')));
+app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 
 // Handle all other routes by serving index.html (for client-side routing)
 app.get('*', (req, res) => {

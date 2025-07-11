@@ -112,11 +112,11 @@ function StudentInfoTable() {
   }, [currentPage, filters.search, filters.batch, filters.gender]);
 
   // Handle student selection
-  const handleSelectStudent = (studentId) => {
+  const handleSelectStudent = (studentCvueNo) => {
     setSelectedStudents(prev =>
-      prev.includes(studentId)
-        ? prev.filter(id => id !== studentId)
-        : [...prev, studentId]
+      prev.includes(studentCvueNo)
+        ? prev.filter(id => id !== studentCvueNo)
+        : [...prev, studentCvueNo]
     );
   };
 
@@ -125,13 +125,13 @@ function StudentInfoTable() {
     if (selectedStudents.length === students.length) {
       setSelectedStudents([]);
     } else {
-      setSelectedStudents(students.map(s => s.id));
+      setSelectedStudents(students.map(s => s.StudentCvueNo).filter(id => id != null));
     }
   };
 
   // Handle select first 5
   const handleSelectFirstFive = () => {
-    const firstFiveIds = students.slice(0, 5).map(s => s.id);
+    const firstFiveIds = students.slice(0, 5).map(s => s.StudentCvueNo).filter(id => id != null);
     if (selectedStudents.length === firstFiveIds.length && firstFiveIds.every(id => selectedStudents.includes(id))) {
       setSelectedStudents([]);
     } else {
@@ -141,10 +141,31 @@ function StudentInfoTable() {
 
   // Handle PDF generation
   const handleGeneratePDF = async () => {
-    if (selectedStudents.length === 0) return;
+    if (selectedStudents.length === 0) {
+      toast({
+        title: 'Error',
+        description: 'No students selected',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    // Filter out null or invalid IDs
+    const validStudentIds = selectedStudents.filter(id => id != null && !isNaN(parseInt(id, 10)));
+    if (validStudentIds.length === 0) {
+      toast({
+        title: 'Error',
+        description: 'No valid student IDs selected',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
     setIsGenerating(true);
     try {
-      const response = await idCardService.generatePDF(selectedStudents);
+      const response = await idCardService.generatePDF(validStudentIds);
       setPdfPath(response.path);
       toast({
         title: 'PDF Generated',
@@ -195,7 +216,7 @@ function StudentInfoTable() {
     });
   };
 
-  // Modal handlers (unchanged)
+  // Modal handlers
   const handleModalOpen = async (student) => {
     setModalStudent(student);
     setPhotoError(false);
@@ -393,14 +414,15 @@ function StudentInfoTable() {
                 ) : (
                   students.map(student => (
                     <Tr
-                      key={student.id}
+                      key={student.StudentCvueNo || student.id}
                       _hover={{ bg: 'gray.50' }}
-                      bg={completedStudents.includes(student.id) ? 'green.50' : 'inherit'}
+                      bg={completedStudents.includes(student.StudentCvueNo) ? 'green.50' : 'inherit'}
                     >
                       <Td borderColor={borderColor}>
                         <Checkbox
-                          isChecked={selectedStudents.includes(student.id)}
-                          onChange={() => handleSelectStudent(student.id)}
+                          isChecked={selectedStudents.includes(student.StudentCvueNo)}
+                          onChange={() => handleSelectStudent(student.StudentCvueNo)}
+                          isDisabled={student.StudentCvueNo == null}
                         />
                       </Td>
                       <Td borderColor={borderColor}>
@@ -507,7 +529,7 @@ function StudentInfoTable() {
                 </Box>
                 <VStack align="start" spacing={2}>
                   <Text fontWeight="bold" color="teal.500">{modalStudent.StudentName}</Text>
-                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo}</Text>
+                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
                   <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
                   <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
                   <Text color={textColor}>House: {modalStudent.House || 'N/A'}</Text>

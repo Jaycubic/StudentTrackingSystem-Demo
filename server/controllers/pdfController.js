@@ -27,20 +27,20 @@ const NAME_POS = { x: 10, y: 200 };
 const BATCH_POS = { x: 10, y: 180 };
 const DOB_POS = { x: 10, y: 160 };
 
-// Fetch students by IDs for PDF
-const getStudentsByIdsForPDF = async (studentIds) => {
+// Fetch students by StudentCvueNo for PDF
+const getStudentsByIdsForPDF = async (studentCvueNos) => {
   try {
-    console.log('Fetching students for IDs:', studentIds); // Debug log
-    const cachedKey = `studentsForPDF:ids:${studentIds.join(',')}`;
+    console.log('Fetching students for StudentCvueNo:', studentCvueNos); // Debug log
+    const cachedKey = `studentsForPDF:cvue:${studentCvueNos.join(',')}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
-      console.log(`Serving students for IDs from Redis cache`);
+      console.log(`Serving students for StudentCvueNo from Redis cache`);
       return JSON.parse(cachedData);
     }
 
     const students = await StudentData.findAll({
       attributes: ['StudentName', 'Batch', 'DOB', 'Photo'],
-      where: { id: studentIds },
+      where: { StudentCvueNo: studentCvueNos },
       raw: true,
     });
 
@@ -156,25 +156,25 @@ const generateStudentIDs = async (students) => {
   }
 };
 
-// Updated API endpoint to trigger PDF generation by student IDs
+// Updated API endpoint to trigger PDF generation by StudentCvueNo
 const triggerPDFGeneration = async (req, res) => {
   try {
     const { studentIds } = req.body;
-    console.log('Received studentIds:', studentIds); // Debug log
+    console.log('Received studentIds (StudentCvueNo):', studentIds); // Debug log
     if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
       return res.status(400).json({ message: 'Student IDs are required and must be an array' });
     }
 
     // Ensure IDs are integers
-    const parsedStudentIds = studentIds.map(id => parseInt(id, 10));
-    if (parsedStudentIds.some(id => isNaN(id))) {
+    const parsedStudentCvueNos = studentIds.map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+    if (parsedStudentCvueNos.length === 0) {
       return res.status(400).json({ message: 'All student IDs must be valid numbers' });
     }
 
-    const students = await getStudentsByIdsForPDF(parsedStudentIds);
+    const students = await getStudentsByIdsForPDF(parsedStudentCvueNos);
     console.log('Students fetched:', students); // Debug log
     if (students.length === 0) {
-      return res.status(404).json({ message: 'No students found for the provided IDs' });
+      return res.status(404).json({ message: 'No students found for the provided StudentCvueNo values' });
     }
     const pdfPath = await generateStudentIDs(students);
     res.json({ message: 'PDF generated successfully', path: pdfPath });
