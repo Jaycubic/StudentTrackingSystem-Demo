@@ -78,35 +78,35 @@ function StudentInfoTable() {
   }, []);
 
   // Fetch data with all filters
-    useEffect(() => {
-      const fetchData = async () => {
-        setIsLoading(true);
-        try {
-          const [studentsData, total] = await Promise.all([
-            studentInfoService.getStudents(currentPage, filters),
-            studentInfoService.getTotalCount(filters),
-          ]);
-  
-          setStudents(studentsData);
-          setTotalCount(total);
-          setTotalPages(Math.ceil(total / 100));
-  
-          // Fetch batches only once
-          if (batches.length === 0) {
-            const batchesData = await studentInfoService.getBatches();
-            setBatches(batchesData);
-          }
-        } catch (error) {
-          toast({
-            title: 'Error loading data',
-            description: error.message,
-            status: 'error',
-            duration: 3000,
-          });
-        } finally {
-          setIsLoading(false);
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const [studentsData, total] = await Promise.all([
+          studentInfoService.getStudents(currentPage, filters),
+          studentInfoService.getTotalCount(filters),
+        ]);
+
+        setStudents(studentsData);
+        setTotalCount(total);
+        setTotalPages(Math.ceil(total / 100));
+
+        // Fetch batches only once
+        if (batches.length === 0) {
+          const batchesData = await studentInfoService.getBatches();
+          setBatches(batchesData);
         }
-      };
+      } catch (error) {
+        toast({
+          title: 'Error loading data',
+          description: error.message,
+          status: 'error',
+          duration: 3000,
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
     fetchData();
   }, [currentPage, filters.search, filters.batch, filters.gender]);
@@ -126,6 +126,16 @@ function StudentInfoTable() {
       setSelectedStudents([]);
     } else {
       setSelectedStudents(students.map(s => s.id));
+    }
+  };
+
+  // Handle select first 5
+  const handleSelectFirstFive = () => {
+    const firstFiveIds = students.slice(0, 5).map(s => s.id);
+    if (selectedStudents.length === firstFiveIds.length && firstFiveIds.every(id => selectedStudents.includes(id))) {
+      setSelectedStudents([]);
+    } else {
+      setSelectedStudents(firstFiveIds);
     }
   };
 
@@ -346,10 +356,18 @@ function StudentInfoTable() {
               <Thead position="sticky" top={0} zIndex={1}>
                 <Tr bg={gradientBg}>
                   <Th color="white" borderColor="white">
-                    <Checkbox
-                      isChecked={selectedStudents.length === students.length && students.length > 0}
-                      onChange={handleSelectAll}
-                    />
+                    <HStack spacing={2}>
+                      <Checkbox
+                        isChecked={selectedStudents.length === students.length && students.length > 0}
+                        onChange={handleSelectAll}
+                      />
+                      <Button size="xs" onClick={handleSelectAll} colorScheme="whiteAlpha">
+                        All
+                      </Button>
+                      <Button size="xs" onClick={handleSelectFirstFive} colorScheme="whiteAlpha">
+                        First 5
+                      </Button>
+                    </HStack>
                   </Th>
                   <Th color="white" borderColor="white">Student ID</Th>
                   <Th color="white" borderColor="white">Student Info</Th>
@@ -404,7 +422,7 @@ function StudentInfoTable() {
                         <Text fontSize="sm" color={textColor}>{student.Batch || 'N/A'}</Text>
                       </Td>
                       <Td borderColor={borderColor}>
-                        <Text fontSize="sm" color={textColor}>{formatDate(student.DOB)}</ Text>
+                        <Text fontSize="sm" color={textColor}>{formatDate(student.DOB)}</Text>
                       </Td>
                       <Td borderColor={borderColor}>
                         <Text fontSize="sm" color={textColor}>{student.House || 'N/A'}</Text>

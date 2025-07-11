@@ -30,6 +30,7 @@ const DOB_POS = { x: 10, y: 160 };
 // Fetch students by IDs for PDF
 const getStudentsByIdsForPDF = async (studentIds) => {
   try {
+    console.log('Fetching students for IDs:', studentIds); // Debug log
     const cachedKey = `studentsForPDF:ids:${studentIds.join(',')}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
@@ -43,12 +44,21 @@ const getStudentsByIdsForPDF = async (studentIds) => {
       raw: true,
     });
 
+    console.log('Database query returned students:', students); // Debug log
+
     const formattedStudents = students.map(student => ({
       ...student,
       Batch: student.Batch ? student.Batch.slice(0, 2) : 'NA',
     }));
 
-    await redisClient.setEx(cachedKey, 600, JSON.stringify(formattedStudents));
+    // Only cache if students are found
+    if (formattedStudents.length > 0) {
+      await redisClient.setEx(cachedKey, 600, JSON.stringify(formattedStudents));
+      console.log('Cached students for key:', cachedKey);
+    } else {
+      console.log('No students found, skipping cache');
+    }
+
     return formattedStudents;
   } catch (error) {
     console.error('Error in getStudentsByIdsForPDF:', error);
@@ -150,10 +160,19 @@ const generateStudentIDs = async (students) => {
 const triggerPDFGeneration = async (req, res) => {
   try {
     const { studentIds } = req.body;
+    console.log('Received studentIds:', studentIds); // Debug log
     if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
       return res.status(400).json({ message: 'Student IDs are required and must be an array' });
     }
-    const students = await getStudentsByIdsForPDF(studentIds);
+
+    // Ensure IDs are integers
+    const parsedStudentIds = studentIds.map(id => parseInt(id, 10));
+    if (parsedStudentIds.some(id => isNaN(id))) {
+      return res.status(400).json({ message: 'All student IDs must be valid numbers' });
+    }
+
+    const students = await getStudentsByIdsForPDF(parsedStudentIds);
+    console.log('Students fetched:', students); // Debug log
     if (students.length === 0) {
       return res.status(404).json({ message: 'No students found for the provided IDs' });
     }
