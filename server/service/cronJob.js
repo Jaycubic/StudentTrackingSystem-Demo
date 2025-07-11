@@ -1,11 +1,11 @@
-const cron = require('node-cron');
-const { getStudentsForPDF, generateStudentIDs } = require('./pdfController');
+const { getStudentsForPDF, generateStudentIDs } = require('../controllers/pdfController');
 const StudentData = require("../models/StudentData");
+const sequelize = require("../config/database");
 
-// Schedule to run every day at midnight for massive batch generation
-cron.schedule('0 0 * * *', async () => {
+// Function to generate PDFs for all batches on demand
+const generateAllBatchPDFs = async () => {
   try {
-    console.log('Starting nightly PDF generation...');
+    console.log('Starting on-demand PDF generation for all batches...');
     const batches = await StudentData.findAll({
       attributes: [[sequelize.fn('DISTINCT', sequelize.col('Batch')), 'Batch']],
       raw: true,
@@ -18,13 +18,15 @@ cron.schedule('0 0 * * *', async () => {
         console.log(`Generated PDF for batch ${Batch} at ${pdfPath}`);
       }
     }
-    console.log('Nightly PDF generation completed.');
+    console.log('On-demand PDF generation completed.');
+    return true;
   } catch (error) {
-    console.error('Error in cron job:', error);
+    console.error('Error in generateAllBatchPDFs:', error);
+    throw error;
   }
-});
+};
 
-// Optional: Immediate generation for testing
+// For testing purposes
 const runImmediateGeneration = async () => {
   try {
     const students = await getStudentsForPDF('UGLE2024'); // Example batch
@@ -37,7 +39,4 @@ const runImmediateGeneration = async () => {
   }
 };
 
-// Uncomment to test immediately
-// runImmediateGeneration();
-
-module.exports = { runImmediateGeneration };
+module.exports = { generateAllBatchPDFs, runImmediateGeneration };

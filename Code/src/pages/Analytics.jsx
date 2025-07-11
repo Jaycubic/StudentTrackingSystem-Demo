@@ -1,257 +1,511 @@
-/* eslint-disable no-case-declarations */
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react';
 import {
   Box,
+  Table,
+  Thead,
+  Tbody,
+  Tr,
+  Th,
+  Td,
+  IconButton,
+  VStack,
+  Flex,
+  Text,
   Card,
+  useToast,
   useColorModeValue,
+  Input,
+  InputGroup,
+  InputLeftElement,
+  Stack,
   Select,
-  CardBody,
-  SimpleGrid,
-  Heading,
-} from '@chakra-ui/react'
+  Spinner,
+  Tooltip,
+  HStack,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalCloseButton,
+  ModalBody,
+  ModalFooter,
+  Button,
+  Image,
+  Icon,
+  Checkbox,
+} from '@chakra-ui/react';
 import {
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  Legend,
-  Cell,
-  ResponsiveContainer,
-} from 'recharts'
-import PageHeader from '../components/layout/PageHeader'
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MagnifyingGlassIcon,
+  UserIcon,
+  CameraIcon,
+  ArrowDownTrayIcon,
+} from '@heroicons/react/24/outline';
+import studentInfoService from '../services/studentInfoService';
+import idCardService from '../services/idCardService';
+import { format } from 'date-fns';
 
-// Activity data for the area chart
-const activityData = [
-  { name: 'Mon', Admin: 4, Manager: 8, Employee: 15 },
-  { name: 'Tue', Admin: 3, Manager: 10, Employee: 18 },
-  { name: 'Wed', Admin: 5, Manager: 7, Employee: 12 },
-  { name: 'Thu', Admin: 6, Manager: 9, Employee: 16 },
-  { name: 'Fri', Admin: 4, Manager: 11, Employee: 14 },
-  { name: 'Sat', Admin: 2, Manager: 5, Employee: 8 },
-  { name: 'Sun', Admin: 1, Manager: 4, Employee: 6 },
-]
+function StudentInfoTable() {
+  const [students, setStudents] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [batches, setBatches] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [filters, setFilters] = useState({ search: '', batch: '', gender: '' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalStudent, setModalStudent] = useState(null);
+  const [photoError, setPhotoError] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState(null);
+  const [selectedStudents, setSelectedStudents] = useState([]);
+  const [completedStudents, setCompletedStudents] = useState([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [pdfPath, setPdfPath] = useState(null);
 
-// Role distribution data for pie chart
-const roleDistributionData = [
-  { name: 'Admin', value: 3, color: '#9F7AEA' },
-  { name: 'Manager', value: 8, color: '#4299E1' },
-  { name: 'Employee', value: 24, color: '#48BB78' },
-]
+  const toast = useToast();
+  const fileInputRef = useRef(null);
 
-// Permission usage data for bar chart
-const permissionUsageData = [
-  { name: 'Users View', count: 35 },
-  { name: 'Users Edit', count: 28 },
-  { name: 'Roles View', count: 20 },
-  { name: 'Roles Edit', count: 15 },
-  { name: 'Reports', count: 42 },
-]
+  const bgColor = useColorModeValue('white', 'gray.800');
+  const textColor = useColorModeValue('gray.600', 'gray.300');
+  const borderColor = useColorModeValue('gray.200', 'gray.600');
+  const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
-// Login trends data for line chart
-const loginTrendsData = [
-  { date: '1/11', logins: 23 },
-  { date: '2/11', logins: 28 },
-  { date: '3/11', logins: 25 },
-  { date: '4/11', logins: 35 },
-  { date: '5/11', logins: 30 },
-  { date: '6/11', logins: 28 },
-  { date: '7/11', logins: 32 },
-]
+  // Load completed students from local storage
+  useEffect(() => {
+    const completed = JSON.parse(localStorage.getItem('completedStudents')) || [];
+    setCompletedStudents(completed);
+  }, []);
 
-// Create data sets for different time ranges
-const generateDataForRange = (range) => {
-  switch (range) {
-    case '24h':
-      return {
-        activity: activityData.slice(-1),
-        logins: loginTrendsData.slice(-1),
-        permissions: permissionUsageData.map(item => ({
-          ...item,
-          count: Math.floor(item.count * 0.2)
-        }))
+  // Fetch data with all filters
+    useEffect(() => {
+      const fetchData = async () => {
+        setIsLoading(true);
+        try {
+          const [studentsData, total] = await Promise.all([
+            studentInfoService.getStudents(currentPage, filters),
+            studentInfoService.getTotalCount(filters),
+          ]);
+  
+          setStudents(studentsData);
+          setTotalCount(total);
+          setTotalPages(Math.ceil(total / 100));
+  
+          // Fetch batches only once
+          if (batches.length === 0) {
+            const batchesData = await studentInfoService.getBatches();
+            setBatches(batchesData);
+          }
+        } catch (error) {
+          toast({
+            title: 'Error loading data',
+            description: error.message,
+            status: 'error',
+            duration: 3000,
+          });
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+    fetchData();
+  }, [currentPage, filters.search, filters.batch, filters.gender]);
+
+  // Handle student selection
+  const handleSelectStudent = (studentId) => {
+    setSelectedStudents(prev =>
+      prev.includes(studentId)
+        ? prev.filter(id => id !== studentId)
+        : [...prev, studentId]
+    );
+  };
+
+  // Handle select all
+  const handleSelectAll = () => {
+    if (selectedStudents.length === students.length) {
+      setSelectedStudents([]);
+    } else {
+      setSelectedStudents(students.map(s => s.id));
+    }
+  };
+
+  // Handle PDF generation
+  const handleGeneratePDF = async () => {
+    if (selectedStudents.length === 0) return;
+    setIsGenerating(true);
+    try {
+      const response = await idCardService.generatePDF(selectedStudents);
+      setPdfPath(response.path);
+      toast({
+        title: 'PDF Generated',
+        description: 'The student ID cards have been generated successfully',
+        status: 'success',
+        duration: 3000,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Handle PDF preview/download
+  const handlePreviewPDF = () => {
+    if (pdfPath) {
+      window.open(`https://studenttracking.in:5173${pdfPath}`, '_blank');
+    }
+  };
+
+  const handleDownloadPDF = () => {
+    if (pdfPath) {
+      const link = document.createElement('a');
+      link.href = `https://studenttracking.in:5173${pdfPath}`;
+      link.download = 'student_ids.pdf';
+      link.click();
+    }
+  };
+
+  // Handle mark complete
+  const handleMarkComplete = () => {
+    const newCompleted = [...new Set([...completedStudents, ...selectedStudents])];
+    localStorage.setItem('completedStudents', JSON.stringify(newCompleted));
+    setCompletedStudents(newCompleted);
+    setSelectedStudents([]);
+    setPdfPath(null); // Reset PDF path after marking complete
+    toast({
+      title: 'Marked as Complete',
+      description: `${selectedStudents.length} students marked as complete`,
+      status: 'success',
+      duration: 2000,
+    });
+  };
+
+  // Modal handlers (unchanged)
+  const handleModalOpen = async (student) => {
+    setModalStudent(student);
+    setPhotoError(false);
+    setPhotoUrl(null);
+    try {
+      if (student.Photo) {
+        const url = await studentInfoService.getStudentPhoto(student.Photo);
+        setPhotoUrl(url);
       }
-    case '7d':
-      return {
-        activity: activityData,
-        logins: loginTrendsData,
-        permissions: permissionUsageData
-      }
-    case '30d':
-      return {
-        activity: [...activityData, ...activityData.slice(0, 2)],
-        logins: [...loginTrendsData, ...loginTrendsData.slice(0, 2)].map((item, index) => ({
-          ...item,
-          date: `${index + 1}/11`,
-          logins: item.logins * 1.2
-        })),
-        permissions: permissionUsageData.map(item => ({
-          ...item,
-          count: Math.floor(item.count * 2.5)
-        }))
-      }
-    case '90d':
-      return {
-        activity: [...activityData, ...activityData, ...activityData].map(item => ({
-          ...item,
-          Admin: item.Admin * 1.5,
-          Manager: item.Manager * 1.5,
-          Employee: item.Employee * 1.5
-        })),
-        logins: [...loginTrendsData, ...loginTrendsData, ...loginTrendsData].map((item, index) => ({
-          ...item,
-          date: `${index + 1}/11`,
-          logins: item.logins * 1.8
-        })),
-        permissions: permissionUsageData.map(item => ({
-          ...item,
-          count: Math.floor(item.count * 4)
-        }))
-      }
-    default:
-      return {
-        activity: activityData,
-        logins: loginTrendsData,
-        permissions: permissionUsageData
-      }
-  }
-}
+    } catch (error) {
+      setPhotoError(true);
+    }
+    setIsModalOpen(true);
+  };
 
-function Analytics() {
-  const [timeRange, setTimeRange] = useState('7d')
-  const bgColor = useColorModeValue('white', 'gray.800')
-  const borderColor = useColorModeValue('gray.200', 'gray.700')
-  const tooltipBg = useColorModeValue('white', 'gray.700')
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setModalStudent(null);
+    setPhotoError(false);
+    setPhotoUrl(null);
+  };
 
-  // Get filtered data based on time range
-  const filteredData = generateDataForRange(timeRange)
+  const handlePhotoUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file || file.size > 1024 * 1024) {
+      toast({
+        title: 'Error',
+        description: 'Image size should be less than 1MB',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+    try {
+      await studentInfoService.uploadStudentPhoto(modalStudent.Photo, file);
+      const newPhotoUrl = await studentInfoService.getStudentPhoto(modalStudent.Photo);
+      setPhotoUrl(newPhotoUrl);
+      setPhotoError(false);
+      toast({
+        title: 'Success',
+        description: 'Photo uploaded successfully',
+        status: 'success',
+        duration: 2000,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
 
-  const handleTimeRangeChange = (e) => {
-    setTimeRange(e.target.value)
-  }
+  const triggerFileInput = () => fileInputRef.current.click();
+
+  const formatDate = date => {
+    try {
+      return format(new Date(date), 'MMM dd, yyyy');
+    } catch {
+      return 'N/A';
+    }
+  };
 
   return (
     <Box p={8}>
-      <Card variant="outline" bg={bgColor} border="1px solid" borderColor="#304945" overflow="hidden">
+      {isGenerating && (
+        <Modal isOpen={isGenerating} isCentered closeOnOverlayClick={false}>
+          <ModalOverlay bg="rgba(0, 0, 0, 0.6)" />
+          <ModalContent bg="transparent" boxShadow="none">
+            <ModalBody textAlign="center">
+              <Spinner size="xl" color="white" />
+              <Text color="white" mt={4}>Generating IDs, please wait...</Text>
+            </ModalBody>
+          </ModalContent>
+        </Modal>
+      )}
+      <Card variant="outline" bg={bgColor} overflow="hidden">
         <Box px={6} py={4}>
-          <PageHeader
-            title="Analytics Dashboard"
-            description="Overview of system usage and trends"
-          />
-          
-          <Select
-            size="sm"
-            w="150px"
-            value={timeRange}
-            onChange={handleTimeRangeChange}
-            borderColor={borderColor}
-            bg={bgColor}
-            mb={6}
-          >
-            <option value="24h">Last 24 hours</option>
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-          </Select>
+          <Flex justify="space-between" align="center" mb={4}>
+            <Box>
+              <Text fontSize="2xl" fontWeight="bold" color="gray.700">
+                Student Information
+              </Text>
+              <Text color={textColor} fontSize="sm">
+                Manage student records and generate ID cards
+              </Text>
+            </Box>
+            <HStack>
+              <Button
+                colorScheme="blue"
+                onClick={handleGeneratePDF}
+                isDisabled={selectedStudents.length === 0}
+              >
+                Generate PDF
+              </Button>
+              {pdfPath && (
+                <>
+                  <Button colorScheme="teal" onClick={handlePreviewPDF}>
+                    Preview
+                  </Button>
+                  <IconButton
+                    icon={<ArrowDownTrayIcon className="h-5 w-5" />}
+                    colorScheme="green"
+                    onClick={handleDownloadPDF}
+                    aria-label="Download PDF"
+                  />
+                </>
+              )}
+              <Button
+                colorScheme="green"
+                onClick={handleMarkComplete}
+                isDisabled={selectedStudents.length === 0}
+              >
+                Mark Complete
+              </Button>
+            </HStack>
+          </Flex>
 
-          <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={8}>
-            {/* User Activity Chart */}
-            <Card bg={bgColor} border="1px solid" borderColor="#304945">
-              <CardBody>
-                <Heading size="md" mb={4}>User Activity</Heading>
-                <Box h="300px">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={activityData}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="name" />
-                      <YAxis />
-                      <RechartsTooltip contentStyle={{ backgroundColor: tooltipBg }} />
-                      <Legend />
-                      <Area type="monotone" dataKey="Admin" stackId="1" stroke="#9F7AEA" fill="#9F7AEA" />
-                      <Area type="monotone" dataKey="Manager" stackId="1" stroke="#4299E1" fill="#4299E1" />
-                      <Area type="monotone" dataKey="Employee" stackId="1" stroke="#48BB78" fill="#48BB78" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </Box>
-              </CardBody>
-            </Card>
+          <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
+            <InputGroup maxW={{ md: '300px' }}>
+              <InputLeftElement pointerEvents="none">
+                <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
+              </InputLeftElement>
+              <Input
+                placeholder="Search students..."
+                value={filters.search}
+                onChange={e => setFilters({ ...filters, search: e.target.value })}
+              />
+            </InputGroup>
+            <Select
+              placeholder="Filter by Batch"
+              value={filters.batch}
+              onChange={e => setFilters({ ...filters, batch: e.target.value })}
+              maxW={{ md: '200px' }}
+            >
+              {batches.map(batch => (
+                <option key={batch} value={batch}>{batch}</option>
+              ))}
+            </Select>
+            <Select
+              placeholder="Filter by Gender"
+              value={filters.gender}
+              onChange={e => setFilters({ ...filters, gender: e.target.value })}
+              maxW={{ md: '200px' }}
+            >
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </Select>
+          </Stack>
 
-            {/* Role Distribution Chart */}
-            <Card bg={bgColor} border="1px solid" borderColor="#304945">
-              <CardBody>
-                <Heading size="md" mb={4}>Role Distribution</Heading>
-                <Box h="300px">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={roleDistributionData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        fill="#8884d8"
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {roleDistributionData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip contentStyle={{ backgroundColor: tooltipBg }} />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </Box>
-              </CardBody>
-            </Card>
+          <Text color={textColor} fontSize="sm" mb={4}>
+            Showing {students.length} of {totalCount} students
+          </Text>
 
-            {/* Permission Usage Chart */}
-            <Card bg={bgColor} border="1px solid" borderColor="#304945">
-              <CardBody>
-                <Heading size="md" mb={4}>Permission Usage</Heading>
-                <Box h="300px">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={filteredData.permissions}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="name" />
-                      <YAxis />
-                      <RechartsTooltip contentStyle={{ backgroundColor: tooltipBg }} />
-                      <Bar dataKey="count" fill="#304945" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </Box>
-              </CardBody>
-            </Card>
+          <Box overflowX="auto" maxHeight="calc(100vh - 300px)">
+            <Table>
+              <Thead position="sticky" top={0} zIndex={1}>
+                <Tr bg={gradientBg}>
+                  <Th color="white" borderColor="white">
+                    <Checkbox
+                      isChecked={selectedStudents.length === students.length && students.length > 0}
+                      onChange={handleSelectAll}
+                    />
+                  </Th>
+                  <Th color="white" borderColor="white">Student ID</Th>
+                  <Th color="white" borderColor="white">Student Info</Th>
+                  <Th color="white" borderColor="white">Batch</Th>
+                  <Th color="white" borderColor="white">DOB</Th>
+                  <Th color="white" borderColor="white">House</Th>
+                  <Th color="white" borderColor="white">Actions</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {isLoading ? (
+                  <Tr>
+                    <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
+                      <Spinner size="sm" mr={2} /> Loading...
+                    </Td>
+                  </Tr>
+                ) : students.length === 0 ? (
+                  <Tr>
+                    <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
+                      No students found
+                    </Td>
+                  </Tr>
+                ) : (
+                  students.map(student => (
+                    <Tr
+                      key={student.id}
+                      _hover={{ bg: 'gray.50' }}
+                      bg={completedStudents.includes(student.id) ? 'green.50' : 'inherit'}
+                    >
+                      <Td borderColor={borderColor}>
+                        <Checkbox
+                          isChecked={selectedStudents.includes(student.id)}
+                          onChange={() => handleSelectStudent(student.id)}
+                        />
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <Text fontFamily="mono" fontSize="sm" color={textColor}>
+                          {student.StudentCvueNo || 'N/A'}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <VStack align="start" spacing={1}>
+                          <Text fontWeight="medium">{student.StudentName}</Text>
+                          <HStack spacing={2}>
+                            <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
+                            <Text>-</Text>
+                            <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
+                          </HStack>
+                        </VStack>
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>{student.Batch || 'N/A'}</Text>
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>{formatDate(student.DOB)}</ Text>
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>{student.House || 'N/A'}</Text>
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <Tooltip label="View details" hasArrow>
+                          <IconButton
+                            icon={<UserIcon className="h-4 w-4" />}
+                            variant="ghost"
+                            colorScheme="green"
+                            size="sm"
+                            onClick={() => handleModalOpen(student)}
+                          />
+                        </Tooltip>
+                      </Td>
+                    </Tr>
+                  ))
+                )}
+              </Tbody>
+            </Table>
+          </Box>
 
-            {/* Login Trends Chart */}
-            <Card bg={bgColor} border="1px solid" borderColor="#304945">
-              <CardBody>
-                <Heading size="md" mb={4}>Login Trends</Heading>
-                <Box h="300px">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={filteredData.logins}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" />
-                      <YAxis />
-                      <RechartsTooltip contentStyle={{ backgroundColor: tooltipBg }} />
-                      <Line type="monotone" dataKey="logins" stroke="#304945" strokeWidth={2} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </Box>
-              </CardBody>
-            </Card>
-          </SimpleGrid>
+          <Flex justify="space-between" mt={4}>
+            <Button
+              leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
+              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+              isDisabled={currentPage === 1}
+            >
+              Previous
+            </Button>
+            <Text>Page {currentPage} of {totalPages}</Text>
+            <Button
+              rightIcon={<ChevronRightIcon className="h-5 w-5" />}
+              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+              isDisabled={currentPage === totalPages}
+            >
+              Next
+            </Button>
+          </Flex>
         </Box>
       </Card>
+
+      {/* Student Details Modal */}
+      <Modal isOpen={isModalOpen} onClose={handleModalClose}>
+        <ModalOverlay />
+        <ModalContent maxWidth="450px">
+          <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
+            Student Details
+          </ModalHeader>
+          <ModalCloseButton color="white" />
+          <ModalBody>
+            {modalStudent && (
+              <Flex direction={{ base: 'column', md: 'row' }} align="center">
+                <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }} mt={{ md: 2 }}>
+                  {photoUrl && !photoError ? (
+                    <Image
+                      src={photoUrl}
+                      alt="Student Photo"
+                      boxSize="150px"
+                      objectFit="cover"
+                      borderRadius="md"
+                      onError={() => setPhotoError(true)}
+                    />
+                  ) : (
+                    <Box boxSize="150px" display="flex" alignItems="center" justifyContent="center" bg="gray.100" borderRadius="md">
+                      <Icon as={UserIcon} w={16} h={16} color="gray.400" />
+                    </Box>
+                  )}
+                  <IconButton
+                    icon={<CameraIcon className="h-4 w-4" />}
+                    onClick={triggerFileInput}
+                    aria-label="Upload photo"
+                    mt={2}
+                  />
+                  <Input
+                    type="file"
+                    accept=".jpg,.jpeg"
+                    ref={fileInputRef}
+                    onChange={handlePhotoUpload}
+                    style={{ display: 'none' }}
+                  />
+                </Box>
+                <VStack align="start" spacing={2}>
+                  <Text fontWeight="bold" color="teal.500">{modalStudent.StudentName}</Text>
+                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo}</Text>
+                  <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
+                  <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
+                  <Text color={textColor}>House: {modalStudent.House || 'N/A'}</Text>
+                </VStack>
+              </Flex>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" onClick={handleModalClose}>
+              Close
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
-  )
+  );
 }
 
-export default Analytics 
+export default StudentInfoTable;

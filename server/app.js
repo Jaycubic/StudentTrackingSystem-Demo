@@ -55,7 +55,7 @@ app.use('/api/departments', departmentRoutes);
 app.use('/api/locations',locationRoutes);
 app.use('/api/organizations', organizationRoutes); 
 app.use("/students", StudentRoute);
-app.use("/generate", pdfRoute);
+app.use("/api/pdf", pdfRoute);
 app.use(EmployeeRoute);
 
 // Error handling middleware

@@ -5,7 +5,6 @@ const sharp = require('sharp');
 const StudentData = require("../models/StudentData");
 const sequelize = require("../config/database");
 const redis = require('redis');
-const { QueryTypes } = require("sequelize");
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
@@ -15,7 +14,7 @@ const redisClient = redis.createClient({
 redisClient.on('error', (err) => console.error('Redis Client Error:', err));
 redisClient.connect();
 
-// Constants for positioning (assumed from Size.pdf, adjust as per actual specs)
+// Positioning constants (assumed from Size.pdf)
 const ID_POSITIONS = [
   { x: 50, y: 700, width: 200, height: 300 },
   { x: 300, y: 700, width: 200, height: 300 },
@@ -23,24 +22,24 @@ const ID_POSITIONS = [
   { x: 50, y: 350, width: 200, height: 300 },
   { x: 300, y: 350, width: 200, height: 300 },
 ];
-const PHOTO_POS = { x: 10, y: 250, width: 100, height: 100 }; // Relative to ID position
+const PHOTO_POS = { x: 10, y: 250, width: 100, height: 100 };
 const NAME_POS = { x: 10, y: 200 };
 const BATCH_POS = { x: 10, y: 180 };
 const DOB_POS = { x: 10, y: 160 };
 
-// Fetch student info (similar to getStudentInfo)
-const getStudentsForPDF = async (batch) => {
+// Fetch students by IDs for PDF
+const getStudentsByIdsForPDF = async (studentIds) => {
   try {
-    const cachedKey = `studentsForPDF:batch:${batch}`;
+    const cachedKey = `studentsForPDF:ids:${studentIds.join(',')}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
-      console.log(`Serving students for batch ${batch} from Redis cache`);
+      console.log(`Serving students for IDs from Redis cache`);
       return JSON.parse(cachedData);
     }
 
     const students = await StudentData.findAll({
       attributes: ['StudentName', 'Batch', 'DOB', 'Photo'],
-      where: { Batch: batch },
+      where: { id: studentIds },
       raw: true,
     });
 
@@ -52,12 +51,12 @@ const getStudentsForPDF = async (batch) => {
     await redisClient.setEx(cachedKey, 600, JSON.stringify(formattedStudents));
     return formattedStudents;
   } catch (error) {
-    console.error('Error in getStudentsForPDF:', error);
+    console.error('Error in getStudentsByIdsForPDF:', error);
     throw error;
   }
 };
 
-// Fetch student photo (similar to getStudentPhoto)
+// Fetch student photo
 const getStudentPhotoPath = async (photoId) => {
   try {
     const photoDir = '/opt/View/StudentTrackingSystem/server/Photos';
@@ -71,7 +70,7 @@ const getStudentPhotoPath = async (photoId) => {
         // File not found, try next extension
       }
     }
-    return null; // No photo found
+    return null;
   } catch (error) {
     console.error('Error in getStudentPhotoPath:', error);
     throw error;
@@ -98,21 +97,20 @@ const generateStudentIDs = async (students) => {
         const student = pageStudents[i];
         const idPosition = ID_POSITIONS[i];
 
-        // Add photo
-        const photoPath = await getStudentPhotoPath(student.Photo);
-        if (photoPath) {
-          const photoBuffer = await sharp(photoPath)
-            .resize(PHOTO_POS.width, PHOTO_POS.height)
-            .jpeg()
-            .toBuffer();
-          const photoImage = await pdfDoc.embedJpg(photoBuffer);
-          page.drawImage(photoImage, {
-            x: idPosition.x + PHOTO_POS.x,
-            y: idPosition.y + PHOTO_POS.y,
-            width: PHOTO_POS.width,
-            height: PHOTO_POS.height,
-          });
-        }
+        // Add photo with placeholder
+        const photoPath = await getStudentPhotoPath(student.Photo) || 
+          '/opt/View/StudentTrackingSystem/server/Photos/default-user.jpg';
+        const photoBuffer = await sharp(photoPath)
+          .resize(PHOTO_POS.width, PHOTO_POS.height)
+          .jpeg()
+          .toBuffer();
+        const photoImage = await pdfDoc.embedJpg(photoBuffer);
+        page.drawImage(photoImage, {
+          x: idPosition.x + PHOTO_POS.x,
+          y: idPosition.y + PHOTO_POS.y,
+          width: PHOTO_POS.width,
+          height: PHOTO_POS.height,
+        });
 
         // Add text
         page.drawText(student.StudentName || 'Unknown', {
@@ -137,7 +135,8 @@ const generateStudentIDs = async (students) => {
     }
 
     const pdfBytes = await pdfDoc.save();
-    const outputPath = path.join('/opt/View/StudentTrackingSystem/server/generated_pdfs', `student_ids_${Date.now()}.pdf`);
+    const outputPath = path.join('/opt/View/StudentTrackingSystem/server/generated_pdfs', 
+      `student_ids_${Date.now()}.pdf`);
     await fs.mkdir(path.dirname(outputPath), { recursive: true });
     await fs.writeFile(outputPath, pdfBytes);
     return outputPath;
@@ -147,16 +146,16 @@ const generateStudentIDs = async (students) => {
   }
 };
 
-// API endpoint to trigger PDF generation
+// Updated API endpoint to trigger PDF generation by student IDs
 const triggerPDFGeneration = async (req, res) => {
   try {
-    const { batch } = req.body;
-    if (!batch) {
-      return res.status(400).json({ message: 'Batch is required' });
+    const { studentIds } = req.body;
+    if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
+      return res.status(400).json({ message: 'Student IDs are required and must be an array' });
     }
-    const students = await getStudentsForPDF(batch);
+    const students = await getStudentsByIdsForPDF(studentIds);
     if (students.length === 0) {
-      return res.status(404).json({ message: 'No students found for this batch' });
+      return res.status(404).json({ message: 'No students found for the provided IDs' });
     }
     const pdfPath = await generateStudentIDs(students);
     res.json({ message: 'PDF generated successfully', path: pdfPath });
@@ -168,6 +167,5 @@ const triggerPDFGeneration = async (req, res) => {
 
 module.exports = {
   triggerPDFGeneration,
-  getStudentsForPDF, // Exported for cron job usage
-  generateStudentIDs, // Exported for cron job usage
+  generateStudentIDs,
 };
