@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Table,
@@ -62,10 +62,12 @@ function StudentInfoTable() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalStudent, setModalStudent] = useState(null);
   const [photoError, setPhotoError] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState(null);
 
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const displayMode = useBreakpointValue({ base: 'mobile', md: 'desktop' });
+  const fileInputRef = useRef(null);
 
   const bgColor = useColorModeValue('white', 'gray.800');
   const textColor = useColorModeValue('gray.600', 'gray.300');
@@ -149,9 +151,31 @@ function StudentInfoTable() {
   };
 
   // Handle modal open
-  const handleModalOpen = (student) => {
+  const handleModalOpen = async (student) => {
     setModalStudent(student);
     setPhotoError(false);
+    setPhotoUrl(null);
+    try {
+      if (student.Photo) {
+        const url = await studentInfoService.getStudentPhoto(student.Photo);
+        setPhotoUrl(url);
+      } else {
+        toast({
+          title: 'Info',
+          description: 'No Photo Available',
+          status: 'info',
+          duration: 3000,
+        });
+      }
+    } catch (error) {
+      setPhotoError(true);
+      toast({
+        title: 'Info',
+        description: 'No Photo Available',
+        status: 'info',
+        duration: 3000,
+      });
+    }
     setIsModalOpen(true);
   };
 
@@ -160,6 +184,48 @@ function StudentInfoTable() {
     setIsModalOpen(false);
     setModalStudent(null);
     setPhotoError(false);
+    setPhotoUrl(null);
+  };
+
+  // Handle photo upload
+  const handlePhotoUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (file.size > 1024 * 1024) {
+      toast({
+        title: 'Error',
+        description: 'Image size should be less than 1MB',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    try {
+      await studentInfoService.uploadStudentPhoto(modalStudent.Photo, file);
+      const newPhotoUrl = await studentInfoService.getStudentPhoto(modalStudent.Photo);
+      setPhotoUrl(newPhotoUrl);
+      setPhotoError(false);
+      toast({
+        title: 'Success',
+        description: 'Photo uploaded successfully',
+        status: 'success',
+        duration: 2000,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
+
+  // Trigger file input click
+  const triggerFileInput = () => {
+    fileInputRef.current.click();
   };
 
   // Format date
@@ -452,40 +518,49 @@ function StudentInfoTable() {
       {/* Student Details Modal */}
       <Modal isOpen={isModalOpen} onClose={handleModalClose}>
         <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Student Details</ModalHeader>
-          <ModalCloseButton />
+        <ModalContent maxWidth="450px">
+          <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
+            Student Details
+          </ModalHeader>
+          <ModalCloseButton color="white" />
           <ModalBody>
             {modalStudent && (
               <Flex direction={{ base: 'column', md: 'row' }} align="center">
-                <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }}>
-                  <Image
-                    src={modalStudent.Photo ? `/students/photos/${modalStudent.Photo}` : '/placeholder.svg?height=150&width=150'}
-                    alt="Student Photo"
-                    boxSize="150px"
-                    objectFit="cover"
-                    borderRadius="md"
-                    onError={() => setPhotoError(true)}
-                    onLoad={() => setPhotoError(false)}
-                  />
-                  {modalStudent.Photo && photoError && (
-                    <Text color="red.500" mt={2}>No Photo Available</Text>
+                <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }} mt={{ md: 2 }}>
+                  {photoUrl && !photoError ? (
+                    <Image
+                      src={photoUrl}
+                      alt="Student Photo"
+                      boxSize="150px"
+                      objectFit="cover"
+                      borderRadius="md"
+                      onError={() => setPhotoError(true)}
+                    />
+                  ) : (
+                    <Box boxSize="150px" display="flex" alignItems="center" justifyContent="center" bg="gray.100" borderRadius="md">
+                      <Icon as={UserIcon} w={16} h={16} color="gray.400" />
+                    </Box>
                   )}
                   <IconButton
                     icon={<CameraIcon className="h-4 w-4" />}
-                    variant="outline"
-                    colorScheme="blue"
-                    size="sm"
+                    onClick={triggerFileInput}
+                    aria-label="Upload photo"
                     mt={2}
-                    onClick={() => toast({ title: 'Upload photo', description: 'Feature coming soon', status: 'info' })}
+                  />
+                  <Input
+                    type="file"
+                    accept=".jpg,.jpeg"
+                    ref={fileInputRef}
+                    onChange={handlePhotoUpload}
+                    style={{ display: 'none' }}
                   />
                 </Box>
                 <VStack align="start" spacing={2}>
-                  <Text fontWeight="bold">{modalStudent.StudentName}</Text>
-                  <Text>Student ID: {modalStudent.StudentCvueNo}</Text>
-                  <Text>DOB: {formatDate(modalStudent.DOB)}</Text>
-                  <Text>Batch: {modalStudent.Batch}</Text>
-                  <Text>House: {modalStudent.House || 'N/A'}</Text>
+                  <Text fontWeight="bold" color="teal.500">{modalStudent.StudentName}</Text>
+                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo}</Text>
+                  <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
+                  <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
+                  <Text color={textColor}>House: {modalStudent.House || 'N/A'}</Text>
                 </VStack>
               </Flex>
             )}

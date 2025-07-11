@@ -22,7 +22,21 @@ const {
   getBatches,
   getRCNames,
   getStudentPhoto,
+  uploadStudentPhoto,
 } = require("../controllers/StudentController");
+
+const multer = require('multer');
+const upload = multer({
+  dest: '/opt/View/StudentTrackingSystem/server/Photos',
+  limits: { fileSize: 1024 * 1024 }, // 1MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/jpeg', 'image/jpg'];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error('Only .jpg and .jpeg files are allowed'));
+    }
+    cb(null, true);
+  }
+});
 
 // Count routes
 router.get("/total-count", getTotalStudentCount);
@@ -54,5 +68,8 @@ router.patch("/update-rc", updateMultipleRC);
 
 // Get student photo
 router.get("/photos/:photoId", getStudentPhoto);
+
+// Upload student photo
+router.post("/photos/:photoId", upload.single('photo'), uploadStudentPhoto);
 
 module.exports = router;

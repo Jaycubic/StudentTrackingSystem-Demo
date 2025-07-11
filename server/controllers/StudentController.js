@@ -5,6 +5,7 @@ const sequelize = require("../config/database");
 const redis = require('redis');
 const path = require('path');
 const fs = require('fs').promises;
+const multer = require('multer');
 require('dotenv').config();
 
 const redisClient = redis.createClient({
@@ -14,6 +15,19 @@ const redisClient = redis.createClient({
 
 redisClient.on('error', (err) => console.error('Redis Client Error:', err));
 redisClient.connect();
+
+// Multer configuration for photo upload
+const upload = multer({
+  dest: '/opt/View/StudentTrackingSystem/server/Photos',
+  limits: { fileSize: 1024 * 1024 }, // 1MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/jpeg', 'image/jpg'];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error('Only .jpg and .jpeg files are allowed'));
+    }
+    cb(null, true);
+  }
+});
 
 // Get total student count
 const getTotalStudentCount = async (req, res) => {
@@ -862,6 +876,26 @@ const getStudentPhoto = async (req, res) => {
   }
 };
 
+// Upload student photo
+const uploadStudentPhoto = async (req, res) => {
+  try {
+    const photoId = req.params.photoId;
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ message: 'No file uploaded' });
+    }
+
+    const newFileName = `${photoId}${path.extname(file.originalname)}`;
+    const newFilePath = path.join('/opt/View/StudentTrackingSystem/server/Photos', newFileName);
+
+    await fs.rename(file.path, newFilePath);
+    console.log(`Photo uploaded successfully: ${newFilePath}`);
+    res.json({ message: 'Photo uploaded successfully' });
+  } catch (error) {
+    console.error('Error in uploadStudentPhoto:', error);
+    res.status(500).json({ message: 'Failed to upload photo', error: error.message });
+  }
+};
 
 module.exports = {
   getTotalStudentCount,
@@ -885,4 +919,5 @@ module.exports = {
   getBatches,
   getRCNames,
   getStudentPhoto,
+  uploadStudentPhoto,
 };

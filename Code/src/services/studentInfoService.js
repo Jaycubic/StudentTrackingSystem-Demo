@@ -1,4 +1,3 @@
-// src/services/studentInfoService.js
 import axios from 'axios';
 
 const API_URL = 'https://studenttracking.in:5173/students';
@@ -61,6 +60,21 @@ const studentInfoService = {
       return URL.createObjectURL(response.data); // Convert blob to URL for frontend use
     } catch (error) {
       throw new Error(error.response?.data?.message || 'Failed to fetch student photo');
+    }
+  },
+
+  uploadStudentPhoto: async (photoId, file) => {
+    try {
+      const formData = new FormData();
+      formData.append('photo', file);
+      const response = await axios.post(`${API_URL}/photos/${photoId}`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      return response.data;
+    } catch (error) {
+      throw new Error(error.response?.data?.message || 'Failed to upload photo');
     }
   },
 };

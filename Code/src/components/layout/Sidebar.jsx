@@ -45,17 +45,17 @@ function Sidebar() {
 
   // Gradient palettes
   const bgGradient = useColorModeValue(
-    'linear(to-b, teal.400, blue.500)',
-    'linear(to-b, purple.700, pink.500)'
+    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)', // Reversed gradient for light mode
+    'linear(to-b, purple.700, pink.500)' // Dark mode unchanged
   )
-  const borderColor = useColorModeValue('teal.600', 'pink.600')
+  const borderColor = useColorModeValue('blue.800', 'pink.600') // Dark blue for light mode
   const activeItemBg = useColorModeValue(
-    'linear(to-r, teal.500, green.500)',
-    'linear(to-r, purple.600, pink.400)'
+    'linear(to-r, blue.500, blue.400)', // Blue gradient replacing teal/green
+    'linear(to-r, purple.600, pink.400)' // Dark mode unchanged
   )
   const hoverBg = useColorModeValue(
-    'linear(to-r, teal.300, green.300)',
-    'linear(to-r, purple.500, pink.300)'
+    'linear(to-r, blue.300, blue.200)', // Light blue gradient replacing teal/green
+    'linear(to-r, purple.500, pink.300)' // Dark mode unchanged
   )
   const secondaryTextColor = useColorModeValue('gray.100', 'gray.400')
 
@@ -140,43 +140,6 @@ function Sidebar() {
             ))}
           </Box>
         </VStack>
-
-        {/* User Info */}
-        <Box px="4" mt="6">
-          <Tooltip label={isCollapsed ? `${user?.username || 'Unknown User'}` : ''} placement="right">
-            <Flex
-              p="3"
-              rounded="xl"
-              bgGradient={activeItemBg}
-              align="center"
-              cursor="pointer"
-              _hover={{ bgGradient: hoverBg }}
-              transition="all 0.3s"
-            >
-              <Box
-                w="8"
-                h="8"
-                rounded="lg"
-                bgGradient={hoverBg}
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-                fontSize="sm"
-                fontWeight="bold"
-                transition="all 0.3s ease-in-out"
-                _hover={{ transform: "scale(1.05)" }}
-              >
-                {user?.name?.charAt(0) || '?'}
-              </Box>
-              {!isCollapsed && (
-                <Box ml="3" flex="1">
-                  <Text fontSize="sm" fontWeight="medium">{user?.username || 'Unknown'}</Text>
-                  <Text fontSize="xs" opacity="0.7">{user?.email || 'no@email.com'}</Text>
-                </Box>
-              )}
-            </Flex>
-          </Tooltip>
-        </Box>
       </Flex>
     </Box>
   )
