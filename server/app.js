@@ -16,7 +16,7 @@ const startCityRCCron = require("./service/cronCityRC");
 const startStudentDetailsCron = require("./service/cronStudentDetails");
 
 // Import your Socket setup
-const { setupSocket } = require('./socket');  // adjust path if needed
+const { setupSocket } = require('./socket');
 
 const EmployeeRoute = require("./routes/employeeRoutes.js");
 const authRoutes = require('./routes/authRoutes');
@@ -30,7 +30,7 @@ const pdfRoute = require("./routes/pdfRoutes.js");
 
 const app = express();
 
-// Load SSL certificates (same paths as frontend)
+// Load SSL certificates
 const sslOptions = {
   cert: fs.readFileSync('/opt/View/sslcertificates/studenttracking.crt'),
   ca: fs.readFileSync('/opt/View/sslcertificates/ca_bundle.crt'),
@@ -52,11 +52,13 @@ app.use('/api/auth', authRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/departments', departmentRoutes);
-app.use('/api/locations',locationRoutes);
-app.use('/api/organizations', organizationRoutes); 
+app.use('/api/locations', locationRoutes);
+app.use('/api/organizations', organizationRoutes);
 app.use("/students", StudentRoute);
 app.use("/api/pdf", pdfRoute);
 app.use(EmployeeRoute);
+// Serve generated PDFs statically
+app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -83,11 +85,32 @@ cacheGenderBatchData().then((updatedData) => {
   if (updatedData) {
     io.emit("updateData", updatedData);
   }
-}); // Run immediately on start
+});
 
 // Start other cron jobs
 startCityRCCron(io);
 startStudentDetailsCron(io);
+
+// Cleanup old PDFs at midnight every day
+const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
+cron.schedule('0 0 * * *', async () => {
+  try {
+    const files = await fs.promises.readdir(PDF_DIR);
+    const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const cutoffTime = todayMidnight.getTime();
+    for (const file of files) {
+      const filePath = path.join(PDF_DIR, file);
+      const stats = await fs.promises.stat(filePath);
+      if (stats.mtime.getTime() < cutoffTime) {
+        await fs.promises.unlink(filePath);
+        console.log(`Deleted old PDF: ${file}`);
+      }
+    }
+  } catch (error) {
+    console.error('Error cleaning up PDFs:', error);
+  }
+});
 
 let _server; // will hold our running server
 
