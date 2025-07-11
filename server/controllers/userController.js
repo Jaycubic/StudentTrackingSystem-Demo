@@ -36,18 +36,41 @@ const userController = {
         finalPassword = 'default_password'; // Consider security implications
       }
 
-      const user = await User.create({
+      const userData = {
         UserID: parseInt(employeeCode),
         username,
         email,
-        Department: department, // Save department
+        Department: department,
         password: finalPassword,
         isActive: true,
-        roleId: roleId, // Save roleId
+        roleId: roleId,
+      };
+
+      // Check if a user with the same email or UserID exists
+      const existingUser = await User.findOne({
+        where: {
+          [require('sequelize').Op.or]: [
+            { email: email },
+            { UserID: parseInt(employeeCode) }
+          ]
+        }
       });
+
+      if (existingUser) {
+        // Update existing user instead of creating a new one
+        await existingUser.update(userData);
+        return res.status(200).json({ message: 'User updated successfully', user: existingUser });
+      }
+
+      // Create new user if no match is found
+      const user = await User.create(userData);
 
       res.status(201).json({ message: 'User created successfully', user });
     } catch (error) {
+      if (error.name === 'SequelizeUniqueConstraintError') {
+        const field = error.errors[0].path;
+        return res.status(400).json({ message: `${field} already exists` });
+      }
       console.error('Error creating user:', error);
       res.status(500).json({ message: 'Error creating user', error: error.message });
     }
@@ -117,6 +140,11 @@ const userController = {
       });
       res.json({ message: 'User updated successfully' });
     } catch (error) {
+      if (error.name === 'SequelizeUniqueConstraintError') {
+        const field = error.errors[0].path;
+        return res.status(400).json({ message: `${field} already exists` });
+      }
+      console.error('Error updating user:', error);
       res.status(500).json({ message: 'Error updating user', error: error.message });
     }
   },
@@ -134,6 +162,22 @@ const userController = {
       res.status(500).json({ message: 'Error deleting user', error: error.message });
     }
   },
+
+  async getRCUsernames(req, res) {
+    try {
+      const rcRole = await Role.findOne({ where: { name: 'RC' } });
+      if (!rcRole) {
+        return res.status(404).json({ message: 'Role RC not found' });
+      }
+      const rcUsers = await User.findAll({
+        where: { roleId: rcRole.id },
+        attributes: ['username']
+      });
+      res.json(rcUsers.map(user => user.username));
+    } catch (error) {
+      res.status(500).json({ message: 'Error fetching RC usernames', error: error.message });
+    }
+  }
 };
 
 module.exports = userController;

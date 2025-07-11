@@ -102,6 +102,7 @@ function Users() {
   const handleAddUser = () => { setSelectedUser(null); openForm(); };
   const handleEditUser = user => { 
     setSelectedUser({
+      id: user.id,
       employeeCode: user.UserID.toString(),
       employeeName: user.username,
       department: user.Department,

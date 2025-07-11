@@ -67,7 +67,7 @@ function UserForm({ user, onSubmit, onCancel }) {
                 employeeName: EmployeeName || '',
                 department: Batch || '',
                 email: Email || '',
-                username: `${(EmployeeName || '').replace(/\s+/g, '')}${(Batch || '').replace(/\s+/g, '')}`,
+                username: EmployeeName || '',
               }));
             }
           })
@@ -134,7 +134,7 @@ function UserForm({ user, onSubmit, onCancel }) {
         const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10));
         if (selectedRole && selectedRole.name.toLowerCase() === 'admin') {
           submitData.password = formData.password;
-          submitData.confirmPassword = formData.confirmPassword;
+          submitData.confirmPassword = formData.contactNumber;
         }
         console.log('Submitting data:', submitData);
         await userService.createUser(submitData);

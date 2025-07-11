@@ -84,6 +84,17 @@ class UserService {
       throw error;
     }
   }
+
+  async getRCUsernames() {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.get(`${API_URL}/rc-usernames`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching RC usernames:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 }
 
 export const userService = new UserService();

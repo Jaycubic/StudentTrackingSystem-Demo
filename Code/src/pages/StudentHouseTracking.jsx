@@ -50,11 +50,13 @@ import {
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import studentHouseTrackingService from '../services/studentHouseTrackingService';
+import { userService } from '../services/userService';
 
 function StudentHouseTracking() {
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [rcNames, setRcNames] = useState([]);
+  const [editRcNames, setEditRcNames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({ RCName: '', HousingBlock: '', Status: '' });
@@ -114,6 +116,23 @@ function StudentHouseTracking() {
       }
     };
     fetchRcNames();
+  }, []);
+
+  useEffect(() => {
+    const fetchEditRcNames = async () => {
+      try {
+        const rcNamesData = await userService.getRCUsernames();
+        setEditRcNames(rcNamesData);
+      } catch (error) {
+        toast({
+          title: 'Error loading RC names for edit',
+          description: error.message,
+          status: 'error',
+          duration: 3000,
+        });
+      }
+    };
+    fetchEditRcNames();
   }, []);
 
   const handleEditClick = (student) => {
@@ -403,11 +422,15 @@ function StudentHouseTracking() {
                 <Text fontWeight="bold">{selectedStudent.StudentName}</Text>
                 <FormControl>
                   <FormLabel>RC Name</FormLabel>
-                  <Input
+                  <Select
                     value={editForm.RCName}
                     onChange={e => setEditForm({ ...editForm, RCName: e.target.value })}
-                    placeholder="Enter RC Name"
-                  />
+                    placeholder="Select RC Name"
+                  >
+                    {editRcNames.map(rcName => (
+                      <option key={rcName} value={rcName}>{rcName}</option>
+                    ))}
+                  </Select>
                 </FormControl>
                 <FormControl>
                   <FormLabel>Housing Block</FormLabel>
@@ -419,11 +442,14 @@ function StudentHouseTracking() {
                 </FormControl>
                 <FormControl>
                   <FormLabel>Status</FormLabel>
-                  <Input
+                  <Select
                     value={editForm.Status}
                     onChange={e => setEditForm({ ...editForm, Status: e.target.value })}
-                    placeholder="Enter Status"
-                  />
+                    placeholder="Select Status"
+                  >
+                    <option value="Housing">Housing</option>
+                    <option value="Housing Not Required">Housing Not Required</option>
+                  </Select>
                 </FormControl>
               </VStack>
             )}

@@ -19,8 +19,8 @@ const transporter = nodemailer.createTransport({
   port: 587,
   secure: false,
   auth: {
-    user: process.env.EMAIL_USER || 'jofreyjohnmrutu01@gmail.com',
-    pass: process.env.EMAIL_PASS || 'gpgb shae oafd oprq',
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
   },
 });
 
@@ -33,7 +33,7 @@ const generateVerificationCode = () => {
 const sendVerificationEmail = async (email, code) => {
   try {
     await transporter.sendMail({
-      from: '"FLAME STS" <jofreyjohnmrutu01@gmail.com>',
+      from: `"FLAME STS" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: 'Your Verification Code',
       html: `
