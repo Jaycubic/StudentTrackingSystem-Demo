@@ -26,6 +26,7 @@ const StudentRoute = require("./routes/studentRoutes.js");
 const departmentRoutes = require("./routes/departmentRoutes.js");
 const locationRoutes = require("./routes/locationRoutes.js");
 const organizationRoutes = require("./routes/organizationRoutes.js");
+const pdfRoute = require("./routes/pdfRoutes.js");
 
 const app = express();
 
@@ -54,6 +55,7 @@ app.use('/api/departments', departmentRoutes);
 app.use('/api/locations',locationRoutes);
 app.use('/api/organizations', organizationRoutes); 
 app.use("/students", StudentRoute);
+app.use("/generate", pdfRoute);
 app.use(EmployeeRoute);
 
 // Error handling middleware
