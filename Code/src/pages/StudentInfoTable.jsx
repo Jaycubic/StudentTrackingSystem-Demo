@@ -61,6 +61,7 @@ function StudentInfoTable() {
   const [totalPages, setTotalPages] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalStudent, setModalStudent] = useState(null);
+  const [photoError, setPhotoError] = useState(false);
 
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -150,6 +151,7 @@ function StudentInfoTable() {
   // Handle modal open
   const handleModalOpen = (student) => {
     setModalStudent(student);
+    setPhotoError(false);
     setIsModalOpen(true);
   };
 
@@ -157,6 +159,7 @@ function StudentInfoTable() {
   const handleModalClose = () => {
     setIsModalOpen(false);
     setModalStudent(null);
+    setPhotoError(false);
   };
 
   // Format date
@@ -457,12 +460,17 @@ function StudentInfoTable() {
               <Flex direction={{ base: 'column', md: 'row' }} align="center">
                 <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }}>
                   <Image
-                    src={modalStudent.Photo || '/placeholder.svg?height=150&width=150'}
+                    src={modalStudent.Photo ? `/students/photos/${modalStudent.Photo}` : '/placeholder.svg?height=150&width=150'}
                     alt="Student Photo"
                     boxSize="150px"
                     objectFit="cover"
                     borderRadius="md"
+                    onError={() => setPhotoError(true)}
+                    onLoad={() => setPhotoError(false)}
                   />
+                  {modalStudent.Photo && photoError && (
+                    <Text color="red.500" mt={2}>No Photo Available</Text>
+                  )}
                   <IconButton
                     icon={<CameraIcon className="h-4 w-4" />}
                     variant="outline"

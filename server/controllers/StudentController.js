@@ -3,6 +3,8 @@ const StudentData = require("../models/StudentData");
 const { Sequelize, QueryTypes } = require("sequelize");
 const sequelize = require("../config/database");
 const redis = require('redis');
+const path = require('path');
+const fs = require('fs').promises;
 require('dotenv').config();
 
 const redisClient = redis.createClient({
@@ -836,6 +838,31 @@ const getRCNames = async (req, res) => {
   }
 };
 
+// Get student photo based on Photo column
+const getStudentPhoto = async (req, res) => {
+  try {
+    const photoId = req.params.photoId;
+    const photoDir = '/opt/View/StudentTrackingSystem/server/Photos';
+    const extensions = ['.jpg', '.jpeg', '.png'];
+
+    for (const ext of extensions) {
+      const filePath = path.join(photoDir, `${photoId}${ext}`);
+      try {
+        await fs.access(filePath);
+        return res.sendFile(filePath);
+      } catch (error) {
+        // File not found, try next extension
+      }
+    }
+
+    res.status(404).json({ message: 'No Photo available' });
+  } catch (error) {
+    console.error('Error in getStudentPhoto:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+
 module.exports = {
   getTotalStudentCount,
   getGenderBatchCount,
@@ -857,4 +884,5 @@ module.exports = {
   getTrackingInfo,
   getBatches,
   getRCNames,
+  getStudentPhoto,
 };

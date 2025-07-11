@@ -1,6 +1,5 @@
 const express = require("express");
 const router = express.Router();
-
 const {
   getTotalStudentCount,
   getGenderBatchCount,
@@ -22,6 +21,7 @@ const {
   getTrackingInfo,
   getBatches,
   getRCNames,
+  getStudentPhoto,
 } = require("../controllers/StudentController");
 
 // Count routes
@@ -51,5 +51,8 @@ router.delete("/:id", deleteStudent);
 
 // Update multiple RC Names
 router.patch("/update-rc", updateMultipleRC);
+
+// Get student photo
+router.get("/photos/:photoId", getStudentPhoto);
 
 module.exports = router;

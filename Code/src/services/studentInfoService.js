@@ -52,6 +52,17 @@ const studentInfoService = {
       throw new Error(error.response?.data?.message || 'Failed to update student');
     }
   },
+
+  getStudentPhoto: async (photoId) => {
+    try {
+      const response = await axios.get(`${API_URL}/photos/${photoId}`, {
+        responseType: 'blob' // Expecting an image file
+      });
+      return URL.createObjectURL(response.data); // Convert blob to URL for frontend use
+    } catch (error) {
+      throw new Error(error.response?.data?.message || 'Failed to fetch student photo');
+    }
+  },
 };
 
 export default studentInfoService;
