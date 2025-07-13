@@ -61,12 +61,12 @@ function Sidebar() {
 
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user'] },
-    { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin'] },
+    { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin', 'RC'] },
     { name: 'StudentHouseTracking', href: '/departments', icon: BuildingOfficeIcon, roles: ['admin', 'RC'] },
     { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'RC'] },
     { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'RC'] },
-    { name: 'Analytics', href: '/analytics', icon: ChartBarIcon, roles: ['admin', 'RC'] },
-    { name: 'Calendar', href: '/calendar', icon: CalendarIcon, roles: ['admin', 'RC'] },
+    { name: 'IDcard generation', href: '/analytics', icon: ChartBarIcon, roles: ['admin'] },
+    { name: 'Queue Management', href: '/calendar', icon: CalendarIcon, roles: ['admin'] },
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
     { name: 'Profile', href: '/profile', icon: UserIcon, roles: ['admin', 'RC', 'user'] },
   ]
