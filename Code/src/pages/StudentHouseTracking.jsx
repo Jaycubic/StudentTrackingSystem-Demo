@@ -41,6 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogBody,
   AlertDialogFooter,
+  Icon,
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
@@ -48,9 +49,12 @@ import {
   PencilSquareIcon,
   TrashIcon,
   MagnifyingGlassIcon,
+  KeyIcon,
 } from '@heroicons/react/24/outline';
 import studentHouseTrackingService from '../services/studentHouseTrackingService';
 import { userService } from '../services/userService';
+import { authService } from '../services/authService';
+import keyService from '../services/keyService';
 
 function StudentHouseTracking() {
   const [students, setStudents] = useState([]);
@@ -60,14 +64,26 @@ function StudentHouseTracking() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({ RCName: '', HousingBlock: '', Status: '' });
-  const [filters, setFilters] = useState({ search: '', rcName: '', inout: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [deleteStudentId, setDeleteStudentId] = useState(null);
+  const [keyActionStudent, setKeyActionStudent] = useState(null);
+  const [keyStatus, setKeyStatus] = useState(null);
+
+  const currentUser = authService.getCurrentUser();
+  const isRC = currentUser && currentUser.role === 'RC';
+  const userRcName = isRC ? currentUser.username : null;
+
+  const [filters, setFilters] = useState({
+    search: '',
+    rcName: isRC ? userRcName : '',
+    inout: ''
+  });
 
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { isOpen: isDeleteOpen, onOpen: onDeleteOpen, onClose: onDeleteClose } = useDisclosure();
+  const { isOpen: isKeyModalOpen, onOpen: onKeyModalOpen, onClose: onKeyModalClose } = useDisclosure();
   const cancelRef = useRef();
   const displayMode = useBreakpointValue({ base: 'mobile', md: 'desktop' });
 
@@ -196,6 +212,77 @@ function StudentHouseTracking() {
     }
   };
 
+  const handleKeyClick = async (student) => {
+    setKeyActionStudent(student);
+    try {
+      const status = await keyService.getKeyStatus(student.StudentCvueNo);
+      setKeyStatus(status);
+      onKeyModalOpen();
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
+
+  const handleIssueKey = async () => {
+    try {
+      toast({
+        title: 'Issuing Key',
+        description: 'Sending email and saving to database...',
+        status: 'info',
+        duration: null,
+        isClosable: false,
+        render: () => (
+          <Box color="white" p={3} bg="blue.500" borderRadius="md">
+            <Spinner size="sm" mr={2} />
+            Sending email and saving to database...
+          </Box>
+        ),
+      });
+      await keyService.issueKey(keyActionStudent.StudentCvueNo);
+      toast.closeAll();
+      toast({
+        title: 'Success',
+        description: 'Key issued and email sent successfully',
+        status: 'success',
+        duration: 2000,
+      });
+      onKeyModalClose();
+    } catch (error) {
+      toast.closeAll();
+      toast({
+        title: 'Error',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
+
+  const handleReturnKey = async () => {
+    try {
+      await keyService.returnKey(keyActionStudent.StudentCvueNo);
+      toast({
+        title: 'Success',
+        description: 'Key returned successfully',
+        status: 'success',
+        duration: 2000,
+      });
+      onKeyModalClose();
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
+
   const goToPreviousPage = () => {
     if (currentPage > 1) setCurrentPage(currentPage - 1);
   };
@@ -251,6 +338,7 @@ function StudentHouseTracking() {
               value={filters.rcName}
               onChange={e => setFilters({ ...filters, rcName: e.target.value })}
               maxW={{ md: '200px' }}
+              isDisabled={isRC}
             >
               {rcNames.map(rcName => (
                 <option key={rcName} value={rcName}>{rcName}</option>
@@ -351,6 +439,15 @@ function StudentHouseTracking() {
                                 }}
                               />
                             </Tooltip>
+                            <Tooltip label="Manage key" hasArrow>
+                              <IconButton
+                                icon={<KeyIcon className="h-4 w-4" />}
+                                variant="ghost"
+                                colorScheme="green"
+                                size="sm"
+                                onClick={() => handleKeyClick(student)}
+                              />
+                            </Tooltip>
                           </HStack>
                         </Td>
                       </Tr>
@@ -400,6 +497,13 @@ function StudentHouseTracking() {
                             setDeleteStudentId(student.id);
                             onDeleteOpen();
                           }}
+                        />
+                        <IconButton
+                          icon={<KeyIcon className="h-4 w-4" />}
+                          variant="outline"
+                          colorScheme="green"
+                          size="sm"
+                          onClick={() => handleKeyClick(student)}
                         />
                       </HStack>
                     </VStack>
@@ -489,6 +593,35 @@ function StudentHouseTracking() {
           </AlertDialogContent>
         </AlertDialogOverlay>
       </AlertDialog>
+
+      <Modal isOpen={isKeyModalOpen} onClose={onKeyModalClose}>
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Manage Key for {keyActionStudent?.StudentName}</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {keyStatus?.status === 'issued' ? (
+              <Text>You have already issued a key to this student on {new Date(keyStatus.issuedDate).toLocaleDateString()}. Would you like to return the key?</Text>
+            ) : (
+              <Text>Would you like to issue a key to this student?</Text>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="outline" mr={3} onClick={onKeyModalClose}>
+              Cancel
+            </Button>
+            {keyStatus?.status === 'issued' ? (
+              <Button colorScheme="red" onClick={handleReturnKey}>
+                Return Key
+              </Button>
+            ) : (
+              <Button colorScheme="green" onClick={handleIssueKey}>
+                Issue Key
+              </Button>
+            )}
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
   );
 }

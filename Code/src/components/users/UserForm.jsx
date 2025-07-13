@@ -103,8 +103,8 @@ function UserForm({ user, onSubmit, onCancel }) {
     }
     if (!formData.roleId) newErrors.roleId = 'Please select a role';
 
-    const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10));
-    if (selectedRole && selectedRole.name.toLowerCase() === 'admin') {
+    const selectedRoleName = roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase();
+    if (['admin', 'user'].includes(selectedRoleName) && !user) {
       if (!formData.password || formData.password.length <= 6) {
         newErrors.password = 'Password must be longer than 6 characters';
       }
@@ -131,12 +131,11 @@ function UserForm({ user, onSubmit, onCancel }) {
           email: formData.email,
           roleId: parseInt(formData.roleId, 10),
         };
-        const selectedRole = roles.find(role => role.id === parseInt(formData.roleId, 10));
-        if (selectedRole && selectedRole.name.toLowerCase() === 'admin') {
+        const selectedRoleName = roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase();
+        if (['admin', 'user'].includes(selectedRoleName)) {
           submitData.password = formData.password;
-          submitData.confirmPassword = formData.contactNumber;
         }
-        console.log('Submitting data:', submitData);
+       console.log('Submitting data:', submitData);
         await userService.createUser(submitData);
         onSubmit(submitData);
         toast({
@@ -144,12 +143,12 @@ function UserForm({ user, onSubmit, onCancel }) {
           description: 'User created successfully',
           status: 'success',
           duration: 3000,
-        });
+      });
       } catch (error) {
         console.error('Submission error:', error.response?.data);
         toast({
           title: 'Error',
-          description: error.response?.data?.message || 'Failed to create user',
+          description: error.response?.data?.message || (user ? 'Failed to update user' : 'Failed to create user'),
           status: 'error',
           duration: 3000,
         });
@@ -253,9 +252,9 @@ function UserForm({ user, onSubmit, onCancel }) {
           <FormErrorMessage>{errors.roleId}</FormErrorMessage>
         </FormControl>
 
-        {roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase() === 'admin' && (
+        {['admin', 'user'].includes(roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase()) && (
           <>
-            <FormControl isInvalid={!!errors.password} isRequired>
+            <FormControl isInvalid={!!errors.password} isRequired={!user}>
               <FormLabel>Password</FormLabel>
               <InputGroup>
                 <Input
@@ -277,7 +276,7 @@ function UserForm({ user, onSubmit, onCancel }) {
               <FormErrorMessage>{errors.password}</FormErrorMessage>
             </FormControl>
 
-            <FormControl isInvalid={!!errors.confirmPassword} isRequired>
+            <FormControl isInvalid={!!errors.confirmPassword} isRequired={!user}>
               <FormLabel>Confirm Password</FormLabel>
               <InputGroup>
                 <Input

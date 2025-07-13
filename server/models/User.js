@@ -29,6 +29,14 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  CounterId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'Counters',
+      key: 'id'
+    }
+  },
   password: {
     type: DataTypes.STRING,
     allowNull: false

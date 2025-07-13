@@ -22,11 +22,6 @@ import {
   ModalHeader,
   ModalBody,
   ModalCloseButton,
-  FormControl,
-  FormLabel,
-  Input,
-  Select,
-  FormErrorMessage,
 } from '@chakra-ui/react';
 import {
   PlusIcon,
@@ -37,172 +32,24 @@ import {
 import { departmentService } from '../services/departmentService';
 import { locationService } from '../services/locationService';
 import { organizationService } from '../services/organizationService';
+import { userService } from '../services/userService';
+import UserForm from '../components/users/UserForm';
+import AssignCounterForm from './AssignCounterForm';
 import { format } from 'date-fns';
-
-function AssignCounterForm({ onSubmit, onCancel }) {
-  const [formData, setFormData] = useState({
-    employeeCode: '',
-    employeeName: '',
-    department: '',
-    username: '',
-    email: '',
-  });
-  const [departments, setDepartments] = useState([]);
-  const [errors, setErrors] = useState({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const toast = useToast();
-
-  useEffect(() => {
-    const loadDepartments = async () => {
-      try {
-        const data = await departmentService.getDepartments();
-        setDepartments(data);
-      } catch (error) {
-        toast({
-          title: 'Error loading departments',
-          description: 'Could not load available departments',
-          status: 'error',
-          duration: 3000,
-        });
-      }
-    };
-    loadDepartments();
-  }, []);
-
-  const validateForm = () => {
-    const newErrors = {};
-    if (!formData.employeeCode.trim()) newErrors.employeeCode = 'Employee Code is required';
-    if (!formData.employeeName.trim()) newErrors.employeeName = 'Employee Name is required';
-    if (!formData.department) newErrors.department = 'Department is required';
-    if (!formData.username.trim()) newErrors.username = 'Username is required';
-    else if (formData.username.length < 2) newErrors.username = 'Username must be at least 2 characters';
-    if (!formData.email.trim()) newErrors.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = 'Please enter a valid email address';
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) setErrors(prev => ({ ...prev, [name]: undefined }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (validateForm()) {
-      setIsSubmitting(true);
-      try {
-        await onSubmit(formData);
-        toast({
-          title: 'Success',
-          description: 'Counter assigned successfully',
-          status: 'success',
-          duration: 3000,
-        });
-      } catch (error) {
-        toast({
-          title: 'Error',
-          description: error.response?.data?.message || 'Failed to assign counter',
-          status: 'error',
-          duration: 3000,
-        });
-      } finally {
-        setIsSubmitting(false);
-      }
-    } else {
-      toast({
-        title: 'Form Validation Error',
-        description: 'Please check the form for errors',
-        status: 'error',
-        duration: 3000,
-      });
-    }
-  };
-
-  return (
-    <VStack as="form" spacing={4} onSubmit={handleSubmit}>
-      <FormControl isInvalid={!!errors.employeeCode} isRequired>
-        <FormLabel>Employee Code</FormLabel>
-        <Input
-          name="employeeCode"
-          value={formData.employeeCode}
-          onChange={handleChange}
-          placeholder="Enter employee code"
-          onBlur={validateForm}
-        />
-        <FormErrorMessage>{errors.employeeCode}</FormErrorMessage>
-      </FormControl>
-      <FormControl isInvalid={!!errors.employeeName} isRequired>
-        <FormLabel>Employee Name</FormLabel>
-        <Input
-          name="employeeName"
-          value={formData.employeeName}
-          onChange={handleChange}
-          placeholder="Enter employee name"
-          onBlur={validateForm}
-        />
-        <FormErrorMessage>{errors.employeeName}</FormErrorMessage>
-      </FormControl>
-      <FormControl isInvalid={!!errors.department} isRequired>
-        <FormLabel>Department</FormLabel>
-        <Select
-          name="department"
-          value={formData.department}
-          onChange={handleChange}
-          placeholder="Select department"
-          onBlur={validateForm}
-        >
-          {departments.map(dept => (
-            <option key={dept.id} value={dept.departmentName}>{dept.departmentName}</option>
-          ))}
-        </Select>
-        <FormErrorMessage>{errors.department}</FormErrorMessage>
-      </FormControl>
-      <FormControl isInvalid={!!errors.username} isRequired>
-        <FormLabel>Username</FormLabel>
-        <Input
-          name="username"
-          value={formData.username}
-          onChange={handleChange}
-          placeholder="Enter username"
-          onBlur={validateForm}
-        />
-        <FormErrorMessage>{errors.username}</FormErrorMessage>
-      </FormControl>
-      <FormControl isInvalid={!!errors.email} isRequired>
-        <FormLabel>Email</FormLabel>
-        <Input
-          name="email"
-          type="email"
-          value={formData.email}
-          onChange={handleChange}
-          placeholder="Enter email address"
-          onBlur={validateForm}
-        />
-        <FormErrorMessage>{errors.email}</FormErrorMessage>
-      </FormControl>
-      <HStack spacing={3} justify="flex-end" pt={4}>
-        <Button variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button type="submit" colorScheme="blue" isLoading={isSubmitting}>Assign Counter</Button>
-      </HStack>
-    </VStack>
-  );
-}
 
 function Services() {
   const [departments, setDepartments] = useState([]);
   const [locations, setLocations] = useState([]);
   const [organizations, setOrganizations] = useState([]);
+  const [users, setUsers] = useState([]);
   const [selectedModal, setSelectedModal] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [assignedUsers, setAssignedUsers] = useState([
-    { id: 1, name: 'John Doe', counter: 'Counter 1', createdAt: new Date() },
-    { id: 2, name: 'Jane Smith', counter: 'Counter 2', createdAt: new Date() },
-  ]); // Sample data
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [userToDelete, setUserToDelete] = useState(null);
   const { isOpen: isModalOpen, onOpen: onModalOpen, onClose: onModalClose } = useDisclosure();
   const { isOpen: isAssignOpen, onOpen: onAssignOpen, onClose: onAssignClose } = useDisclosure();
+  const { isOpen: isUserFormOpen, onOpen: onUserFormOpen, onClose: onUserFormClose } = useDisclosure();
+  const { isOpen: isDeleteOpen, onOpen: openDelete, onClose: closeDelete } = useDisclosure();
   const toast = useToast();
   const bgColor = useColorModeValue('white', 'gray.800');
   const textColor = useColorModeValue('gray.600', 'gray.300');
@@ -211,6 +58,7 @@ function Services() {
 
   useEffect(() => {
     loadData();
+    loadUsers();
   }, []);
 
   const loadData = async () => {
@@ -226,6 +74,16 @@ function Services() {
     }
   };
 
+  const loadUsers = async () => {
+    try {
+      const allUsers = await userService.getUsers();
+      const userRoleUsers = allUsers.filter(u => u.Role?.name.toLowerCase() === 'user');
+      setUsers(userRoleUsers);
+    } catch {
+      toast({ title: 'Error loading users', status: 'error', duration: 3000 });
+    }
+  };
+
   const openModal = (type) => {
     setSelectedModal(type);
     onModalOpen();
@@ -233,11 +91,52 @@ function Services() {
 
   const handleAssignSubmit = async (data) => {
     try {
-      // Placeholder for backend call
-      setAssignedUsers(prev => [...prev, { id: prev.length + 1, name: data.employeeName, counter: `Counter ${prev.length + 1}`, createdAt: new Date() }]);
+      await userService.createUser(data);
+      loadUsers();
       onAssignClose();
     } catch {
       toast({ title: 'Error assigning counter', status: 'error', duration: 3000 });
+    }
+  };
+
+  const handleEditUser = (user) => {
+    setSelectedUser({
+      id: user.id,
+      employeeCode: user.UserID.toString(),
+      employeeName: user.username,
+      department: user.Department,
+      username: user.username,
+      email: user.email,
+      roleId: user.roleId,
+    });
+    onUserFormOpen();
+  };
+
+  const handleUserSubmit = async (data) => {
+    try {
+      if (selectedUser) {
+        await userService.updateUser(selectedUser.id, data);
+      }
+      loadUsers();
+      onUserFormClose();
+    } catch {
+      toast({ title: 'Error saving user', status: 'error', duration: 3000 });
+    }
+  };
+
+  const handleDeleteClick = (user) => {
+    setUserToDelete(user);
+    openDelete();
+  };
+
+  const handleDeleteConfirm = async () => {
+    try {
+      await userService.deleteUser(userToDelete.id);
+      toast({ title: 'User deleted', status: 'success', duration: 3000 });
+      loadUsers();
+      closeDelete();
+    } catch {
+      toast({ title: 'Error deleting user', status: 'error', duration: 3000 });
     }
   };
 
@@ -330,6 +229,9 @@ function Services() {
               <Button leftIcon={<UsersIcon className="h-5 w-5" />} onClick={() => openModal('department')} colorScheme="teal">
                 Department
               </Button>
+              <Button leftIcon={<PlusIcon className="h-5 w-5" />} onClick={onAssignOpen} colorScheme="blue">
+                Assign Counter
+              </Button>
             </HStack>
           </Flex>
           <Text color={textColor} fontSize="sm" mb={4}>
@@ -345,24 +247,31 @@ function Services() {
                 <Tr>
                   <Th borderColor={borderColor}>ID</Th>
                   <Th borderColor={borderColor}>Name</Th>
-                  <Th borderColor={borderColor}>Counter</Th>
-                  <Th borderColor={borderColor}>Created At</Th>
+                  <Th borderColor={borderColor}>Department</Th>
+                  <Th borderColor={borderColor}>Email</Th>
+                  <Th borderColor={borderColor}>Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
-                {assignedUsers.length === 0 ? (
+                {users.length === 0 ? (
                   <Tr>
-                    <Td colSpan={4} textAlign="center" py={8} borderColor={borderColor}>
+                    <Td colSpan={5} textAlign="center" py={8} borderColor={borderColor}>
                       No users assigned
                     </Td>
                   </Tr>
                 ) : (
-                  assignedUsers.map(user => (
+                  users.map(user => (
                     <Tr key={user.id}>
                       <Td borderColor={borderColor}>{user.id}</Td>
-                      <Td borderColor={borderColor}>{user.name}</Td>
-                      <Td borderColor={borderColor}>{user.counter}</Td>
-                      <Td borderColor={borderColor}>{formatDate(user.createdAt)}</Td>
+                      <Td borderColor={borderColor}>{user.username}</Td>
+                      <Td borderColor={borderColor}>{user.Department}</Td>
+                      <Td borderColor={borderColor}>{user.email}</Td>
+                      <Td borderColor={borderColor}>
+                        <HStack spacing={2}>
+                          <Button size="sm" onClick={() => handleEditUser(user)}>Edit</Button>
+                          <Button size="sm" colorScheme="red" onClick={() => handleDeleteClick(user)}>Delete</Button>
+                        </HStack>
+                      </Td>
                     </Tr>
                   ))
                 )}
@@ -382,7 +291,6 @@ function Services() {
               <Button leftIcon={<PlusIcon className="h-5 w-5" />} colorScheme="blue">
                 Add
               </Button>
-              <Button colorScheme="blue" onClick={onAssignOpen}>Assign Counter</Button>
             </HStack>
             {selectedModal && renderTable()}
           </ModalBody>
@@ -395,7 +303,35 @@ function Services() {
           <ModalHeader>Assign Counter</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
-            <AssignCounterForm onSubmit={handleAssignSubmit} onCancel={onAssignClose} />
+            <AssignCounterForm departments={departments} onSubmit={handleAssignSubmit} onCancel={onAssignClose} />
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={isUserFormOpen} onClose={onUserFormClose} title={selectedUser ? 'Edit User' : 'Add New User'}>
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>{selectedUser ? 'Edit User' : 'Add New User'}</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <UserForm user={selectedUser} onSubmit={handleUserSubmit} onCancel={onUserFormClose} />
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      <Modal isOpen={isDeleteOpen} onClose={closeDelete} title="Delete User">
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Delete User</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <Box>
+              <Text mb={4}>Are you sure you want to delete {userToDelete?.username}? This cannot be undone.</Text>
+              <HStack spacing={3} justify="flex-end">
+                <Button variant="outline" onClick={closeDelete}>Cancel</Button>
+                <Button colorScheme="red" onClick={handleDeleteConfirm}>Delete</Button>
+              </HStack>
+            </Box>
           </ModalBody>
         </ModalContent>
       </Modal>

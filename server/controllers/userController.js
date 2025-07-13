@@ -15,9 +15,9 @@ const userController = {
 
   async createUser(req, res) {
     try {
-      const { employeeCode, employeeName, department, username, email, roleId, password } = req.body;
+      const { employeeCode, employeeName, department, username, email, roleId, password, CounterId } = req.body;
 
-      if (!employeeCode || !username || !email || !roleId) {
+      if (!employeeCode || !username || !email || !roleId || !password) {
         return res.status(400).json({ message: 'Missing required fields' });
       }
 
@@ -26,27 +26,17 @@ const userController = {
         return res.status(400).json({ message: 'Invalid role ID' });
       }
 
-      let finalPassword;
-      if (role.name === 'admin') {
-        if (!password) {
-          return res.status(400).json({ message: 'Password is required for admin users' });
-        }
-        finalPassword = password;
-      } else {
-        finalPassword = 'default_password'; // Consider security implications
-      }
-
       const userData = {
         UserID: parseInt(employeeCode),
         username,
         email,
         Department: department,
-        password: finalPassword,
+        CounterId: role.name.toLowerCase() === 'user' ? (CounterId || null) : null,
+        password: password,
         isActive: true,
         roleId: roleId,
       };
 
-      // Check if a user with the same email or UserID exists
       const existingUser = await User.findOne({
         where: {
           [require('sequelize').Op.or]: [
@@ -57,12 +47,10 @@ const userController = {
       });
 
       if (existingUser) {
-        // Update existing user instead of creating a new one
         await existingUser.update(userData);
         return res.status(200).json({ message: 'User updated successfully', user: existingUser });
       }
 
-      // Create new user if no match is found
       const user = await User.create(userData);
 
       res.status(201).json({ message: 'User created successfully', user });
@@ -114,7 +102,7 @@ const userController = {
   async updateUser(req, res) {
     try {
       const { id } = req.params;
-      const { UserID, username, email, Department, isActive, roleId, password } = req.body;
+      const { UserID, username, email, Department, isActive, roleId, password, CounterId } = req.body;
       const user = await User.findByPk(id);
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
@@ -125,15 +113,12 @@ const userController = {
         return res.status(400).json({ message: 'Invalid role ID' });
       }
 
-      if (role.name === 'admin' && !password) {
-        return res.status(400).json({ message: 'Password is required for admin users' });
-      }
-
       await user.update({
         UserID: UserID || user.UserID,
         username: username || user.username,
         email: email || user.email,
         Department: Department || user.Department,
+        CounterId: role.name.toLowerCase() === 'user' ? (CounterId !== undefined ? CounterId : user.CounterId) : user.CounterId,
         isActive: isActive !== undefined ? isActive : user.isActive,
         roleId: roleId || user.roleId,
         password: password || user.password,

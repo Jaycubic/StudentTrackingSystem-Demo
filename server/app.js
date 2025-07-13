@@ -57,8 +57,10 @@ app.use('/api/organizations', organizationRoutes);
 app.use("/students", StudentRoute);
 app.use("/api/pdf", pdfRoute);
 app.use(EmployeeRoute);
+app.use("/keys", require("./routes/keyRoutes"));
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
+app.use('/api/counters', require('./routes/counterRoutes'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

@@ -32,6 +32,8 @@ import {
   AcademicCapIcon,
   MapPinIcon,
   UsersIcon,
+  IdentificationIcon, 
+  QueueListIcon, 
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
 import { useState } from 'react'
@@ -65,8 +67,8 @@ function Sidebar() {
     { name: 'StudentHouseTracking', href: '/departments', icon: BuildingOfficeIcon, roles: ['admin', 'RC'] },
     { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'RC'] },
     { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'RC'] },
-    { name: 'IDcard generation', href: '/analytics', icon: ChartBarIcon, roles: ['admin'] },
-    { name: 'Queue Management', href: '/calendar', icon: CalendarIcon, roles: ['admin'] },
+    { name: 'IDcard generation', href: '/analytics', icon: IdentificationIcon, roles: ['admin'] },
+    { name: 'Queue Management', href: '/calendar', icon: QueueListIcon, roles: ['admin'] },
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
     { name: 'Profile', href: '/profile', icon: UserIcon, roles: ['admin', 'RC', 'user'] },
   ]
