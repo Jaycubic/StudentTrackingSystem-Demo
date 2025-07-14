@@ -13,10 +13,19 @@ import {
   InputGroup,
   InputRightElement,
   IconButton,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalCloseButton,
+  Box,
+  Text,
 } from '@chakra-ui/react';
 import { roleService } from '../services/roleService';
 import { userService } from '../services/userService';
-import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
+import { counterService } from '../services/counterService';
+import { ViewIcon, ViewOffIcon, AddIcon } from '@chakra-ui/icons';
 
 function AssignCounterForm({ departments, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
@@ -34,6 +43,12 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCounterModalOpen, setIsCounterModalOpen] = useState(false);
+  const [counterFormData, setCounterFormData] = useState({
+    CounterName: '',
+    DepartmentName: '',
+  });
+  const [counterErrors, setCounterErrors] = useState({});
   const toast = useToast();
 
   useEffect(() => {
@@ -153,9 +168,82 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
     if (errors[name]) setErrors(prev => ({ ...prev, [name]: undefined }));
   };
 
+  const handleCounterModalOpen = () => {
+    setIsCounterModalOpen(true);
+  };
+
+  const handleCounterModalClose = () => {
+    setIsCounterModalOpen(false);
+    setCounterFormData({ CounterName: '', DepartmentName: '' });
+    setCounterErrors({});
+  };
+
+  const handleCounterChange = (e) => {
+    const { name, value } = e.target;
+    setCounterFormData(prev => ({ ...prev, [name]: value }));
+    if (counterErrors[name]) setCounterErrors(prev => ({ ...prev, [name]: undefined }));
+  };
+
+  const validateCounterForm = () => {
+    const newErrors = {};
+    if (!counterFormData.CounterName.trim()) newErrors.CounterName = 'Counter Name is required';
+    if (!counterFormData.DepartmentName) newErrors.DepartmentName = 'Department is required';
+    setCounterErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleCounterSubmit = async (e) => {
+    e.preventDefault();
+    if (validateCounterForm()) {
+      try {
+        await counterService.createCounter(counterFormData);
+        toast({
+          title: 'Success',
+          description: 'Counter created successfully',
+          status: 'success',
+          duration: 3000,
+        });
+        handleCounterModalClose();
+      } catch (error) {
+        if (error.response?.data?.message === 'Counter name already exists in this department') {
+          toast({
+            title: 'Duplicate Counter',
+            description: 'Counter name already exists in this department',
+            status: 'error',
+            duration: 3000,
+          });
+          } else {
+          toast({
+            title: 'Error',
+            description: 'Failed to create counter',
+            status: 'error',
+            duration: 3000,
+          });
+        }
+      }
+    } else {
+      toast({
+        title: 'Form Validation Error',
+        description: 'Please check the form for errors',
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit}>
       <VStack spacing={4} maxH="70vh" overflowY="auto">
+        <HStack justify="space-between" width="full">
+          <Text fontSize="xl" fontWeight="bold">Assign Counter</Text>
+          <Button
+            leftIcon={<AddIcon />}
+            colorScheme="teal"
+            onClick={handleCounterModalOpen}
+          >
+            Counters
+          </Button>
+        </HStack>
         <FormControl isInvalid={!!errors.employeeCode} isRequired>
           <FormLabel>Employee Code</FormLabel>
           <Input
@@ -274,6 +362,52 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
           </Button>
         </HStack>
       </VStack>
+
+      <Modal isOpen={isCounterModalOpen} onClose={handleCounterModalClose}>
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Add New Counter</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <form onSubmit={handleCounterSubmit}>
+              <VStack spacing={4}>
+                <FormControl isInvalid={!!counterErrors.CounterName} isRequired>
+                  <FormLabel>Counter Name</FormLabel>
+                  <Input
+                    name="CounterName"
+                    value={counterFormData.CounterName}
+                    onChange={handleCounterChange}
+                    placeholder="Enter counter name"
+                  />
+                  <FormErrorMessage>{counterErrors.CounterName}</FormErrorMessage>
+                </FormControl>
+                <FormControl isInvalid={!!counterErrors.DepartmentName} isRequired>
+                  <FormLabel>Department</FormLabel>
+                  <Select
+                    name="DepartmentName"
+                    value={counterFormData.DepartmentName}
+                    onChange={handleCounterChange}
+                    placeholder="Select department"
+                  >
+                    {departments.map(dept => (
+                      <option key={dept.id} value={dept.departmentName}>{dept.departmentName}</option>
+                    ))}
+                  </Select>
+                  <FormErrorMessage>{counterErrors.DepartmentName}</FormErrorMessage>
+                </FormControl>
+                <HStack spacing={3} width="full" justify="flex-end" pt={4}>
+                  <Button variant="outline" onClick={handleCounterModalClose}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" colorScheme="blue">
+                    Save
+                  </Button>
+                </HStack>
+              </VStack>
+            </form>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </form>
   );
 }

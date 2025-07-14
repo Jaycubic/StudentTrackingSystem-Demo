@@ -1,6 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const bcrypt = require('bcrypt');
+const ActivityTracker = require('./ActivityTracker');
 
 const User = sequelize.define('User', {
   id: {
@@ -87,6 +88,36 @@ const User = sequelize.define('User', {
 User.beforeCreate(async (user) => {
   if (user.password) {
     user.password = await bcrypt.hash(user.password, 10);
+  }
+});
+
+// Hooks for activity tracking
+User.afterCreate(async (user, options) => {
+  const performedBy = options.performedBy || user.id; // Fallback to self if not provided
+  await ActivityTracker.create({
+    performedBy,
+    activityType: 'user_added',
+    details: { userId: user.id, username: user.username }
+  });
+});
+
+User.afterDestroy(async (user, options) => {
+  const performedBy = options.performedBy || user.id;
+  await ActivityTracker.create({
+    performedBy,
+    activityType: 'user_deleted',
+    details: { userId: user.id, username: user.username }
+  });
+});
+
+User.afterUpdate(async (user, options) => {
+  const performedBy = options.performedBy || user.id;
+  if (user._previousDataValues.CounterId !== user.CounterId) {
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'user_counterid_updated',
+      details: { userId: user.id, oldCounterId: user._previousDataValues.CounterId, newCounterId: user.CounterId }
+    });
   }
 });
 

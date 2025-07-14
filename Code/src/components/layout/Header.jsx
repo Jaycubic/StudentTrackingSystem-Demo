@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Box,
   Flex,
@@ -26,62 +26,90 @@ import {
 import { BellIcon, MoonIcon, SunIcon, UserIcon, Cog6ToothIcon, ArrowLeftOnRectangleIcon } from '@heroicons/react/24/outline'
 import { useNavigate, Link } from 'react-router-dom'
 import { authService } from '../../services/authService'
+import notificationService from '../../services/notificationService'
 
 function Header() {
   const navigate = useNavigate()
   const user = authService.getCurrentUser()
   const { colorMode, toggleColorMode } = useColorMode()
   
-  // Gradient backgrounds for header
   const headerBg = useColorModeValue(
     'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
     'linear(to-r, purple.700, pink.500)'
   )
-  const borderColor = useColorModeValue('blue.800', 'pink.600') // Dark blue for light mode
+  const borderColor = useColorModeValue('blue.800', 'pink.600')
 
-  // Gradients for active, hover, and notification panels
   const activeItemBg = useColorModeValue(
-    'linear(to-r, blue.500, blue.400)', // Medium blue gradient
+    'linear(to-r, blue.500, blue.400)',
     'linear(to-r, purple.600, pink.400)'
   )
   const hoverBg = useColorModeValue(
-    'linear(to-r, blue.300, blue.200)', // Light blue gradient for hover
+    'linear(to-r, blue.300, blue.200)',
     'linear(to-r, purple.500, pink.300)'
   )
   const notificationBg = useColorModeValue('whiteAlpha.900', 'gray.800')
-  const unreadBg = useColorModeValue('blue.50', 'gray.700') // Light blue for unread notifications
-  const hoverBgColor = useColorModeValue('blue.100', 'gray.700') // Slightly darker light blue for hover
+  const unreadBg = useColorModeValue('blue.50', 'gray.700')
+  const hoverBgColor = useColorModeValue('blue.100', 'gray.700')
 
-  // Menu palette remains subtle with updated icon colors
   const menuBg = useColorModeValue('white', 'gray.800')
   const menuBorderColor = useColorModeValue('gray.200', 'gray.700')
   const menuItemBg = useColorModeValue('white', 'gray.800')
   const menuItemHoverBg = useColorModeValue('gray.50', 'gray.700')
   const menuTextColor = useColorModeValue('gray.700', 'gray.200')
-  const iconBg = useColorModeValue('blue.50', 'whiteAlpha.100') // Light blue background
-  const iconColor = useColorModeValue('blue.500', 'whiteAlpha.900') // Medium blue color
-  const markAllColor = useColorModeValue('blue.500', 'purple.500') // Blue for "Mark all as read"
+  const iconBg = useColorModeValue('blue.50', 'whiteAlpha.100')
+  const iconColor = useColorModeValue('blue.500', 'whiteAlpha.900')
+  const markAllColor = useColorModeValue('blue.500', 'purple.500')
 
-  // Logout handler
   const handleLogout = () => {
     authService.logout()
     navigate('/login')
   }
 
-  // Sample notifications
-  const [notifications, setNotifications] = useState([
-    { id: 1, title: 'New User Added', description: 'John Doe has been added to the system', time: '2 min ago', isRead: false, type: 'user' },
-    { id: 2, title: 'Role Updated', description: 'Manager role permissions have been modified', time: '1 hour ago', isRead: false, type: 'role' },
-    { id: 3, title: 'System Update', description: 'System maintenance scheduled for tomorrow', time: '2 hours ago', isRead: true, type: 'system' }
-  ])
+  const [notifications, setNotifications] = useState([])
+
+  const fetchNotifications = async () => {
+    try {
+      const data = await notificationService.getNotifications();
+      setNotifications(data);
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
 
   const unreadCount = notifications.filter(n => !n.isRead).length
 
-  const handleNotificationClick = id => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n))
-  }
-  const markAllAsRead = () => setNotifications(prev => prev.map(n => ({ ...n, isRead: true })))
-  const clearNotifications = () => setNotifications([])
+  const handleNotificationClick = async (id) => {
+    try {
+      await notificationService.markNotificationAsRead(id);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      const activityIds = notifications.map(n => n.id);
+      await notificationService.markAllAsRead(activityIds);
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch (error) {
+      console.error('Error marking all as read:', error);
+    }
+  };
+
+  const clearNotifications = async () => {
+    try {
+      const activityIds = notifications.map(n => n.id);
+      await notificationService.clearAll(activityIds);
+      setNotifications([]);
+    } catch (error) {
+      console.error('Error clearing notifications:', error);
+    }
+  };
 
   return (
     <Box bgGradient={headerBg} px={4} borderBottom="4px solid" borderColor={borderColor}>
@@ -117,7 +145,6 @@ function Header() {
             />
           </Tooltip>
 
-          {/* Notification Bell */}
           <Box position="relative">
             <Popover>
               <PopoverTrigger>
@@ -129,6 +156,7 @@ function Header() {
                     aria-label="Notifications"
                     color="white"
                     _hover={{ bgGradient: hoverBg }}
+                    onClick={fetchNotifications}
                   />
                   {unreadCount > 0 && (
                     <Circle size="5" bg="red.500" color="white" position="absolute" top={0} right={0} transform="translate(25%, -25%)" fontSize="xs" fontWeight="bold">
@@ -168,7 +196,7 @@ function Header() {
                         >
                           <Text fontWeight="medium" fontSize="sm">{notification.title}</Text>
                           <Text fontSize="sm" color="gray.500" mt={1}>{notification.description}</Text>
-                          <Text fontSize="xs" color="gray.400" mt={1}>{notification.time}</Text>
+                          <Text fontSize="xs" color="gray.400" mt={1}>{new Date(notification.time).toLocaleString()}</Text>
                         </Box>
                       ))
                     )}
@@ -180,7 +208,6 @@ function Header() {
 
           <Box w="1px" h="8" bg={borderColor} opacity="0.3" display={{ base: 'none', md: 'block' }} />
 
-          {/* User menu */}
           <Menu>
             <MenuButton as={Flex} bgGradient={activeItemBg} p={{ base: "1", md: "2" }} rounded="lg" align="center" cursor="pointer" _hover={{ bgGradient: hoverBg }} transition="all 0.2s">
               <Flex align="center" minW={{ base: "auto", md: "200px" }}>

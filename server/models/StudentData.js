@@ -1,5 +1,6 @@
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
+const ActivityTracker = require('./ActivityTracker');
 
 const StudentData = sequelize.define(
   "StudentData",
@@ -124,5 +125,28 @@ const StudentData = sequelize.define(
     timestamps: false,
   }
 );
+
+// Hooks for activity tracking
+StudentData.afterCreate(async (student, options) => {
+  const performedBy = options.performedBy; // Must be provided via options
+  if (performedBy) {
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'student_added',
+      details: { studentId: student.id }
+    });
+  }
+});
+
+StudentData.afterDestroy(async (student, options) => {
+  const performedBy = options.performedBy;
+  if (performedBy) {
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'student_deleted',
+      details: { studentId: student.id }
+    });
+  }
+});
 
 module.exports = StudentData;

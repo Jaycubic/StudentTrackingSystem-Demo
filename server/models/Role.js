@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
+const ActivityTracker = require('./ActivityTracker');
 
 const Role = sequelize.define('Role', {
   id: {
@@ -22,4 +23,29 @@ const Role = sequelize.define('Role', {
   }
 });
 
-module.exports = Role; 
+// Hooks for activity tracking
+Role.afterCreate(async (role, options) => {
+  const performedBy = options.performedBy;
+  if (performedBy) {
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'role_added',
+      details: { roleName: role.name }
+    });
+  }
+});
+
+Role.afterDestroy///
+
+(async (role, options) => {
+  const performedBy = options.performedBy;
+  if (performedBy) {
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'role_deleted',
+      details: { roleName: role.name }
+    });
+  }
+});
+
+module.exports = Role;
