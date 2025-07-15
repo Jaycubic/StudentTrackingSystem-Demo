@@ -7,6 +7,7 @@ const Role = require('./Role');
 const Setting = require('./Setting');
 const ActivityTracker = require('./ActivityTracker');
 const UserNotificationStatus = require('./UserNotificationStatus');
+const Counter = require('./counter');
 
 const models = {
   Organization,
@@ -16,7 +17,8 @@ const models = {
   Role,
   Setting,
   ActivityTracker,
-  UserNotificationStatus
+  UserNotificationStatus,
+  Counter
 };
 
 Object.values(models).forEach(model => {
@@ -33,5 +35,8 @@ User.hasMany(UserNotificationStatus, { foreignKey: 'userId' });
 ActivityTracker.hasMany(UserNotificationStatus, { foreignKey: 'activityId' });
 UserNotificationStatus.belongsTo(User, { foreignKey: 'userId' });
 UserNotificationStatus.belongsTo(ActivityTracker, { foreignKey: 'activityId' });
+
+Counter.belongsTo(Department, { foreignKey: 'DepartmentName', targetKey: 'departmentName' });
+Department.hasMany(Counter, { foreignKey: 'DepartmentName', sourceKey: 'departmentName' });
 
 module.exports = models;

@@ -38,6 +38,8 @@ import {
   MagnifyingGlassIcon,
   KeyIcon,
   ShieldCheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from '@heroicons/react/24/outline';
 import { userService } from '../services/userService';
 import { roleService } from '../services/roleService';
@@ -45,7 +47,7 @@ import Modal from '../components/common/Modal';
 import UserForm from '../components/users/UserForm';
 import RoleForm from '../components/roles/RoleForm';
 import RolePermissions from '../components/roles/RolePermissions';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format } from 'date-fns';
 
 function Users() {
   const [users, setUsers] = useState([]);
@@ -55,6 +57,8 @@ function Users() {
   const [userToDelete, setUserToDelete] = useState(null);
   const [selectedRole, setSelectedRole] = useState(null);
   const [roleToDelete, setRoleToDelete] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
 
   const { isOpen: isFormOpen, onOpen: openForm, onClose: closeForm } = useDisclosure();
   const { isOpen: isDeleteOpen, onOpen: openDelete, onClose: closeDelete } = useDisclosure();
@@ -70,6 +74,7 @@ function Users() {
   const headerBg = useColorModeValue('gray.50', 'gray.700');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const userIconBg = useColorModeValue('vrv.100', 'vrv.900');
+  const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
   const [filters, setFilters] = useState({ search: '', role: '', status: '' });
   const statuses = ['Active', 'Inactive'];
@@ -100,7 +105,7 @@ function Users() {
   };
 
   const handleAddUser = () => { setSelectedUser(null); openForm(); };
-  const handleEditUser = user => { 
+  const handleEditUser = user => {
     setSelectedUser({
       id: user.id,
       employeeCode: user.UserID.toString(),
@@ -109,8 +114,8 @@ function Users() {
       username: user.username,
       email: user.email,
       roleId: user.roleId,
-    }); 
-    openForm(); 
+    });
+    openForm();
   };
   const handleDeleteClick = user => { setUserToDelete(user); openDelete(); };
   const handleAddRole = () => { setSelectedRole(null); openRoleForm(); };
@@ -123,7 +128,7 @@ function Users() {
       selectedUser
         ? await userService.updateUser(selectedUser.id, data)
         : await userService.createUser(data);
-      loadUsers(); 
+      loadUsers();
       closeForm();
     } catch {
       // Error toast moved to UserForm.jsx
@@ -134,7 +139,7 @@ function Users() {
     try {
       await userService.deleteUser(userToDelete.id);
       toast({ title: 'User deleted', status: 'success', duration: 3000 });
-      loadUsers(); 
+      loadUsers();
       closeDelete();
     } catch {
       toast({ title: 'Error deleting user', status: 'error', duration: 3000 });
@@ -147,7 +152,7 @@ function Users() {
         ? await roleService.updateRole(selectedRole.id, data)
         : await roleService.createRole(data);
       toast({ title: selectedRole ? 'Role updated' : 'Role created', status: 'success', duration: 3000 });
-      loadRoles(); 
+      loadRoles();
       closeRoleForm();
     } catch {
       toast({ title: 'Error saving role', status: 'error', duration: 3000 });
@@ -158,7 +163,7 @@ function Users() {
     try {
       await roleService.updateRole(selectedRole.id, { ...selectedRole, permissions });
       toast({ title: 'Permissions updated', status: 'success', duration: 3000 });
-      loadRoles(); 
+      loadRoles();
       closePermissions();
     } catch {
       toast({ title: 'Error updating permissions', status: 'error', duration: 3000 });
@@ -169,7 +174,7 @@ function Users() {
     try {
       await roleService.deleteRole(roleToDelete.id);
       toast({ title: 'Role deleted', status: 'success', duration: 3000 });
-      loadRoles(); 
+      loadRoles();
       closeRoleDelete();
     } catch {
       toast({ title: 'Error deleting role', status: 'error', duration: 3000 });
@@ -189,6 +194,12 @@ function Users() {
       (filters.status === '' || (u.isActive ? 'Active' : 'Inactive') === filters.status)
     );
   });
+
+  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
+  const paginatedUsers = filteredUsers.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   const getRoleBadgeColor = name => {
     switch (name?.toLowerCase()) {
@@ -218,7 +229,6 @@ function Users() {
             Manage system users and roles
           </Text>
 
-          {/* filters */}
           <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
             <Tooltip label="Search by name, email, or ID" hasArrow>
               <InputGroup maxW={{ md: '300px' }}>
@@ -251,23 +261,22 @@ function Users() {
           </Stack>
 
           <Text color={textColor} fontSize="sm" mb={4}>
-            Showing {filteredUsers.length} of {users.length} users
+            Showing {paginatedUsers.length} of {filteredUsers.length} users
           </Text>
         </Box>
 
-        {/* users table/card */}
         <Box>
           {displayMode === 'desktop' ? (
-            <Box overflowX="auto">
+            <Box maxH="400px" overflowY="auto">
               <Table>
-                <Thead bg={headerBg}>
+                <Thead position="sticky" top={0} zIndex={1} bg={gradientBg}>
                   <Tr>
-                    <Th borderColor={borderColor}>User ID</Th>
-                    <Th borderColor={borderColor}>User Info</Th>
-                    <Th borderColor={borderColor}>Role & Status</Th>
-                    <Th borderColor={borderColor}>Created At</Th>
-                    <Th borderColor={borderColor}>Updated At</Th>
-                    <Th borderColor={borderColor}>Actions</Th>
+                    <Th color="white" borderColor="white">User ID</Th>
+                    <Th color="white" borderColor="white">User Info</Th>
+                    <Th color="white" borderColor="white">Role & Status</Th>
+                    <Th color="white" borderColor="white">Created At</Th>
+                    <Th color="white" borderColor="white">Updated At</Th>
+                    <Th color="white" borderColor="white">Actions</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
@@ -277,14 +286,14 @@ function Users() {
                         <Spinner size="sm" mr={2} /> Loading...
                       </Td>
                     </Tr>
-                  ) : filteredUsers.length === 0 ? (
+                  ) : paginatedUsers.length === 0 ? (
                     <Tr>
                       <Td colSpan={6} textAlign="center" py={8} borderColor={borderColor}>
                         No users found
                       </Td>
                     </Tr>
                   ) : (
-                    filteredUsers.map(u => (
+                    paginatedUsers.map(u => (
                       <Tr key={u.id}>
                         <Td borderColor={borderColor}>
                           <Text fontFamily="mono" fontSize="sm" color={textColor}>
@@ -352,10 +361,10 @@ function Users() {
                 <Flex justify="center" align="center" py={8}>
                   <Spinner size="sm" mr={2} /><Text>Loading...</Text>
                 </Flex>
-              ) : filteredUsers.length === 0 ? (
+              ) : paginatedUsers.length === 0 ? (
                 <Text color={textColor}>No users found</Text>
               ) : (
-                filteredUsers.map(u => (
+                paginatedUsers.map(u => (
                   <Card key={u.id} bg={bgColor} border="1px solid" borderColor="#304945" w="100%">
                     <Box p={4}>
                       <HStack justify="space-between" mb={2}>
@@ -401,10 +410,22 @@ function Users() {
               )}
             </VStack>
           )}
+          <HStack justify="center" mt={4}>
+            <IconButton
+              icon={<ChevronLeftIcon className="h-5 w-5" />}
+              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+              isDisabled={currentPage === 1}
+            />
+            <Text>Page {currentPage} of {totalPages}</Text>
+            <IconButton
+              icon={<ChevronRightIcon className="h-5 w-5" />}
+              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+              isDisabled={currentPage === totalPages}
+            />
+          </HStack>
         </Box>
       </Card>
 
-      {/* User Modals */}
       <Modal isOpen={isFormOpen} onClose={closeForm} title={selectedUser ? 'Edit User' : 'Add New User'}>
         <UserForm user={selectedUser} onSubmit={handleUserSubmit} onCancel={closeForm} />
       </Modal>
@@ -418,7 +439,6 @@ function Users() {
         </Box>
       </Modal>
 
-      {/* Roles Modal */}
       <Modal isOpen={isRolesOpen} onClose={closeRoles} title="Manage Roles" size="6xl" maxW="90vw">
         <Box>
           <Flex justify="flex-end" mb={4}>
@@ -426,16 +446,16 @@ function Users() {
               Add Role
             </Button>
           </Flex>
-          <Box overflowX="auto">
+          <Box maxH="400px" overflowY="auto">
             <Table>
-              <Thead bg={headerBg}>
+              <Thead position="sticky" top={0} zIndex={1} bg={gradientBg}>
                 <Tr>
-                  <Th borderColor={borderColor}>Name</Th>
-                  <Th borderColor={borderColor}>Permissions</Th>
-                  <Th borderColor={borderColor}>Description</Th>
-                  <Th borderColor={borderColor}>Created At</Th>
-                  <Th borderColor={borderColor}>Updated At</Th>
-                  <Th borderColor={borderColor}>Actions</Th>
+                  <Th color="white" borderColor="white">Name</Th>
+                  <Th color="white" borderColor="white">Permissions</Th>
+                  <Th color="white" borderColor="white">Description</Th>
+                  <Th color="white" borderColor="white">Created At</Th>
+                  <Th color="white" borderColor="white">Updated At</Th>
+                  <Th color="white" borderColor="white">Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
@@ -518,7 +538,6 @@ function Users() {
         </Box>
       </Modal>
 
-      {/* Role Form & Permissions Modals */}
       <Modal isOpen={isRoleFormOpen} onClose={closeRoleForm} title={selectedRole ? 'Edit Role' : 'Add New Role'}>
         <RoleForm role={selectedRole} onSubmit={handleRoleSubmit} onCancel={closeRoleForm} />
       </Modal>

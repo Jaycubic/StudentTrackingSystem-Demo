@@ -15,10 +15,21 @@ const userController = {
 
   async createUser(req, res) {
     try {
-      const { employeeCode, employeeName, department, username, email, roleId, password, CounterId } = req.body;
+      const { employeeCode, employeeName, department, username, email, password, CounterId } = req.body;
 
-      if (!employeeCode || !username || !email || !roleId || !password) {
+      if (!employeeCode || !username || !email || !password) {
         return res.status(400).json({ message: 'Missing required fields' });
+      }
+
+      let roleId = req.body.roleId;
+      if (CounterId) {
+        const userRole = await Role.findOne({ where: { name: 'user' } });
+        if (!userRole) {
+          return res.status(400).json({ message: 'User role not found in the system' });
+        }
+        roleId = userRole.id;
+      } else if (!roleId) {
+        return res.status(400).json({ message: 'Role ID is required when not assigning to a counter' });
       }
 
       const role = await Role.findByPk(roleId);
@@ -31,7 +42,7 @@ const userController = {
         username,
         email,
         Department: department,
-        CounterId: role.name.toLowerCase() === 'user' ? (CounterId || null) : null,
+        CounterId: CounterId || null,
         password: password,
         isActive: true,
         roleId: roleId,
@@ -108,7 +119,16 @@ const userController = {
         return res.status(404).json({ message: 'User not found' });
       }
 
-      const role = await Role.findByPk(roleId || user.roleId);
+      let finalRoleId = roleId || user.roleId;
+      if (CounterId !== undefined && CounterId !== user.CounterId) {
+        const userRole = await Role.findOne({ where: { name: 'user' } });
+        if (!userRole) {
+          return res.status(400).json({ message: 'User role not found in the system' });
+        }
+        finalRoleId = userRole.id;
+      }
+
+      const role = await Role.findByPk(finalRoleId);
       if (!role) {
         return res.status(400).json({ message: 'Invalid role ID' });
       }
@@ -118,9 +138,9 @@ const userController = {
         username: username || user.username,
         email: email || user.email,
         Department: Department || user.Department,
-        CounterId: role.name.toLowerCase() === 'user' ? (CounterId !== undefined ? CounterId : user.CounterId) : user.CounterId,
+        CounterId: CounterId !== undefined ? CounterId : user.CounterId,
         isActive: isActive !== undefined ? isActive : user.isActive,
-        roleId: roleId || user.roleId,
+        roleId: finalRoleId,
         password: password || user.password,
       });
       res.json({ message: 'User updated successfully' });

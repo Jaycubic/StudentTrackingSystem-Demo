@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
+
 import {
   FormControl,
   FormLabel,
@@ -32,6 +33,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
     employeeCode: '',
     employeeName: '',
     department: '',
+    counter: '',
     username: '',
     email: '',
     password: '',
@@ -39,6 +41,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
   });
 
   const [roles, setRoles] = useState([]);
+  const [counters, setCounters] = useState([]);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -52,20 +55,22 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
   const toast = useToast();
 
   useEffect(() => {
-    const loadRoles = async () => {
+    const loadRolesAndCounters = async () => {
       try {
         const rolesData = await roleService.getRoles();
         setRoles(rolesData);
+        const countersData = await counterService.getCounters();
+        setCounters(countersData);
       } catch (error) {
         toast({
-          title: 'Error loading roles',
-          description: 'Could not load available roles',
+          title: 'Error loading data',
+          description: error.response?.data?.message || 'Could not load roles or counters',
           status: 'error',
           duration: 3000,
         });
       }
     };
-    loadRoles();
+    loadRolesAndCounters();
   }, []);
 
   useEffect(() => {
@@ -89,7 +94,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             console.error('Error fetching employee data:', err);
             toast({
               title: 'Error fetching employee',
-              description: 'Could not fetch employee details',
+              description: err.response?.data?.message || 'Could not fetch employee details',
               status: 'error',
               duration: 3000,
             });
@@ -104,6 +109,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
     if (!formData.employeeCode.trim()) newErrors.employeeCode = 'Employee Code is required';
     if (!formData.employeeName.trim()) newErrors.employeeName = 'Employee Name is required';
     if (!formData.department) newErrors.department = 'Department is required';
+    if (!formData.counter) newErrors.counter = 'Counter is required';
     if (!formData.username.trim()) newErrors.username = 'Username is required';
     else if (formData.username.length < 2) newErrors.username = 'Username must be at least 2 characters';
     if (!formData.email.trim()) newErrors.email = 'Email is required';
@@ -131,6 +137,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
           username: formData.username,
           email: formData.email,
           password: formData.password,
+          CounterId: formData.counter,
           roleId: userRole.id,
         };
         await userService.createUser(submitData);
@@ -169,6 +176,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
   };
 
   const handleCounterModalOpen = () => {
+    setCounterFormData(prev => ({ ...prev, DepartmentName: formData.department }));
     setIsCounterModalOpen(true);
   };
 
@@ -197,6 +205,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
     if (validateCounterForm()) {
       try {
         await counterService.createCounter(counterFormData);
+        const countersData = await counterService.getCounters();
+        setCounters(countersData);
         toast({
           title: 'Success',
           description: 'Counter created successfully',
@@ -205,21 +215,14 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
         });
         handleCounterModalClose();
       } catch (error) {
-        if (error.response?.data?.message === 'Counter name already exists in this department') {
-          toast({
-            title: 'Duplicate Counter',
-            description: 'Counter name already exists in this department',
-            status: 'error',
-            duration: 3000,
-          });
-          } else {
-          toast({
-            title: 'Error',
-            description: 'Failed to create counter',
-            status: 'error',
-            duration: 3000,
-          });
-        }
+        const message = error.response?.data?.message || 'Failed to create counter';
+        toast({
+          title: 'Error',
+          description: message === 'Counter name already exists in this department' ?
+            'Counter name already exists in this department' : message,
+          status: 'error',
+          duration: 3000,
+        });
       }
     } else {
       toast({
@@ -282,6 +285,25 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             ))}
           </Select>
           <FormErrorMessage>{errors.department}</FormErrorMessage>
+        </FormControl>
+
+        <FormControl isInvalid={!!errors.counter} isRequired>
+          <FormLabel>Counter</FormLabel>
+          <Select
+            name="counter"
+            value={formData.counter}
+            onChange={handleChange}
+            placeholder="Select counter"
+            onBlur={() => validateForm()}
+            isDisabled={!formData.department}
+          >
+            {counters
+              .filter(counter => counter.DepartmentName === formData.department)
+              .map(counter => (
+                <option key={counter.id} value={counter.id}>{counter.CounterName}</option>
+              ))}
+          </Select>
+          <FormErrorMessage>{errors.counter}</FormErrorMessage>
         </FormControl>
 
         <FormControl isInvalid={!!errors.username} isRequired>
