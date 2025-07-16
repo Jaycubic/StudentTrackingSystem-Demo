@@ -11,11 +11,11 @@ router.post('/', userController.createUser);
 router.get('/rc-usernames', validateToken, userController.getRCUsernames);
 
 // More specific PUT comes before the generic `/:id`
-router.put('/:id/role', validateToken, requireAdmin, userController.updateUserRole);
+router.put('/:id/role', validateToken, userController.updateUserRole);
 
 // Now the generic `/:id` routes
-router.get('/:id', validateToken, requireAdmin, userController.getUserById);
-router.put('/:id', validateToken, requireAdmin, userController.updateUser);
-router.delete('/:id', validateToken, requireAdmin, userController.deleteUser);
+router.get('/:id', validateToken, userController.getUserById);
+router.put('/:id', validateToken, userController.updateUser);
+router.delete('/:id', validateToken, userController.deleteUser);
 
 module.exports = router;

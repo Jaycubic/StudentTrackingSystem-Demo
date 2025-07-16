@@ -1,7 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const bcrypt = require('bcrypt');
-const ActivityTracker = require('./ActivityTracker');
 
 const User = sequelize.define('User', {
   id: {
@@ -91,33 +90,50 @@ User.beforeCreate(async (user) => {
   }
 });
 
-// Hooks for activity tracking
+// Hooks for activity tracking with error logging
 User.afterCreate(async (user, options) => {
-  const performedBy = options.performedBy || user.id; // Fallback to self if not provided
-  await ActivityTracker.create({
-    performedBy,
-    activityType: 'user_added',
-    details: { userId: user.id, username: user.username }
-  });
+  try {
+    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const performedBy = options.performedBy || user.id;
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'user_added',
+      details: { userId: user.id, username: user.username }
+    });
+  } catch (error) {
+    console.error('Error in afterCreate hook for User:', error);
+  }
 });
 
 User.afterDestroy(async (user, options) => {
-  const performedBy = options.performedBy || user.id;
-  await ActivityTracker.create({
-    performedBy,
-    activityType: 'user_deleted',
-    details: { userId: user.id, username: user.username }
-  });
+  try {
+    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const performedBy = options.performedBy || user.id;
+    if (performedBy !== user.id) { // Skip logging if performedBy is the deleted user
+      await ActivityTracker.create({
+        performedBy,
+        activityType: 'user_deleted',
+        details: { userId: user.id, username: user.username }
+      });
+    }
+  } catch (error) {
+    console.error('Error in afterDestroy hook for User:', error);
+  }
 });
 
 User.afterUpdate(async (user, options) => {
-  const performedBy = options.performedBy || user.id;
-  if (user._previousDataValues.CounterId !== user.CounterId) {
-    await ActivityTracker.create({
-      performedBy,
-      activityType: 'user_counterid_updated',
-      details: { userId: user.id, oldCounterId: user._previousDataValues.CounterId, newCounterId: user.CounterId }
-    });
+  try {
+    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const performedBy = options.performedBy || user.id;
+    if (user._previousDataValues.CounterId !== user.CounterId) {
+      await ActivityTracker.create({
+        performedBy,
+        activityType: 'user_counterid_updated',
+        details: { userId: user.id, oldCounterId: user._previousDataValues.CounterId, newCounterId: user.CounterId }
+      });
+    }
+  } catch (error) {
+    console.error('Error in afterUpdate hook for User:', error);
   }
 });
 

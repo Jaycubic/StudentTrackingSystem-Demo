@@ -9,7 +9,7 @@ const ActivityTracker = sequelize.define('ActivityTracker', {
   },
   performedBy: {
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true, // Changed to allow NULL
     references: {
       model: 'Users',
       key: 'id'

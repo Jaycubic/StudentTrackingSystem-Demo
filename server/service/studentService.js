@@ -1,4 +1,3 @@
-// /opt/View/StudentTrackingSystem/server/services/studentService.js
 const StudentData = require("../models/StudentData");
 const redis = require('redis');
 
@@ -21,7 +20,7 @@ const getStudentsByIdsForPDF = async (studentCvueNos) => {
     }
 
     const students = await StudentData.findAll({
-      attributes: ['StudentName', 'Batch', 'DOB', 'Photo'],
+      attributes: ['StudentName', 'StudentCvueNo', 'Batch', 'DOB', 'Photo'],
       where: { StudentCvueNo: studentCvueNos },
       raw: true,
     });
