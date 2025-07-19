@@ -20,7 +20,7 @@ const getStudentsByIdsForPDF = async (studentCvueNos) => {
     }
 
     const students = await StudentData.findAll({
-      attributes: ['StudentName', 'StudentCvueNo', 'Batch', 'DOB', 'Photo'],
+      attributes: ['StudentName', 'StudentCvueNo', 'Batch', 'DOB', 'Photo', 'BloodGroup', 'Validity'],
       where: { StudentCvueNo: studentCvueNos },
       raw: true,
     });

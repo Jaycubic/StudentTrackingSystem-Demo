@@ -51,7 +51,6 @@ const triggerPDFGeneration = async (req, res) => {
       }
       return {
         StudentName: student.StudentName || 'N/A',
-        // Ensure this is always a string
         StudentCvueNo: student.StudentCvueNo != null ? student.StudentCvueNo.toString() : 'N/A',
         DOB: student.DOB ? new Date(student.DOB).toLocaleDateString('en-US', {
           month: 'short',
@@ -59,7 +58,7 @@ const triggerPDFGeneration = async (req, res) => {
           year: 'numeric'
         }) : 'N/A',
         Validity: student.Validity || 'N/A',
-        Blood: student.Blood || 'N/A',
+        Blood: student.BloodGroup || 'N/A',
         Batch: student.Batch || 'N/A',
         Photo: photoBase64
       };
