@@ -1,4 +1,4 @@
-const { PDFDocument } = require('pdf-lib');
+const { PDFDocument, StandardFonts, PDFName, PDFNumber } = require('pdf-lib');
 const path = require('path');
 const fs = require('fs');
 const { getStudentsByIdsForPDF } = require('../service/studentService');
@@ -25,7 +25,9 @@ const triggerPDFGeneration = async (req, res) => {
       return res.status(400).json({ message: 'Student IDs are required and must be an array' });
     }
 
-    const parsedStudentCvueNos = studentIds.map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+    const parsedStudentCvueNos = studentIds
+      .map(id => parseInt(id, 10))
+      .filter(id => !isNaN(id));
     if (parsedStudentCvueNos.length === 0) {
       return res.status(400).json({ message: 'All student IDs must be valid numbers' });
     }
@@ -49,7 +51,8 @@ const triggerPDFGeneration = async (req, res) => {
       }
       return {
         StudentName: student.StudentName || 'N/A',
-        StudentCvueNo: student.StudentCvueNo || 'N/A',
+        // Ensure this is always a string
+        StudentCvueNo: student.StudentCvueNo != null ? student.StudentCvueNo.toString() : 'N/A',
         DOB: student.DOB ? new Date(student.DOB).toLocaleDateString('en-US', {
           month: 'short',
           day: '2-digit',
@@ -68,22 +71,18 @@ const triggerPDFGeneration = async (req, res) => {
     const timestamp = Date.now();
     const outputPath = path.join(outputDir, `student_ids_${timestamp}.pdf`);
 
-    // Ensure output directory exists
     if (!fs.existsSync(outputDir)) {
       fs.mkdirSync(outputDir, { recursive: true });
     }
 
-    // Load the PDF template
+    const finalPdfDoc = await PDFDocument.create();
     const templateBytes = fs.readFileSync(templatePath);
-    const pdfDoc = await PDFDocument.load(templateBytes);
+    const studentsPerPage = 5;
+    const totalPages = Math.ceil(studentsForPDF.length / studentsPerPage);
 
-    // Get the form from the PDF
-    const form = pdfDoc.getForm();
-
-    // Define field names
     const fieldNames = {
-      Name: 'Name',
-      StudentID: 'StudentID',
+      Name: 'StudentName',
+      StudentID: 'StudentCvueNo',
       DOB: 'DOB',
       Validity: 'Validity',
       Blood: 'Blood',
@@ -91,67 +90,87 @@ const triggerPDFGeneration = async (req, res) => {
       Photo: 'Photo'
     };
 
-    // Fill form fields for each student
-    for (let i = 0; i < studentsForPDF.length; i++) {
-      const student = studentsForPDF[i];
-      const slot = i % 5; // Assuming 5 students per page
+    for (let pageNum = 0; pageNum < totalPages; pageNum++) {
+      const pdfDoc = await PDFDocument.load(templateBytes);
+      const form = pdfDoc.getForm();
+      // Embed Helvetica-Bold for all text fields
+      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-      // Fill text fields
-      for (const [label, key] of Object.entries(fieldNames)) {
-        if (label !== 'Photo') {
-          let fieldName;
-          if (slot === 0) {
-            fieldName = fieldNames[label]; // e.g., "Name"
-          } else {
-            fieldName = `${fieldNames[label]} ${slot + 1}`; // e.g., "Name 2"
-          }
+      const page = pdfDoc.getPages()[0];
+      const start = pageNum * studentsPerPage;
+      const end = Math.min(start + studentsPerPage, studentsForPDF.length);
+      const pageStudents = studentsForPDF.slice(start, end);
+
+      for (let i = 0; i < pageStudents.length; i++) {
+        const student = pageStudents[i];
+        const slot = i; // 0 to 4
+
+        // Fill text fields
+        for (const [label, key] of Object.entries(fieldNames)) {
+          if (label === 'Photo') continue;
+
+          let fieldName = slot === 0 ? label : `${label} ${slot + 1}`;
           try {
             const field = form.getTextField(fieldName);
-            field.setText(student[key]);
-            field.setFontSize(8); // Reduce font size to ensure text fits
+            let value = student[key];
+
+            // Special logic for Batch: allow up to 3 chars only when starting with "PH"
+            if (label === 'Batch' && typeof value === 'string' && value.startsWith('PH')) {
+              if (value.length > 3) {
+                value = value.slice(0, 3);
+              }
+              // Also bump the field's MaxLen to 3
+              const acroField = field.acroField;
+              acroField.dict.set(
+                PDFName.of('MaxLen'),
+                PDFNumber.of(3)
+              );
+            }
+
+            console.log(`Setting ${fieldName} to "${value}"`);
+            field.setText(String(value));
+
+            // **Adjusted font-size**: larger for Name & StudentID, keep 8 for others
+            const fontSize = (label === 'Name' || label === 'StudentID') ? 10 : 8;
+            field.setFontSize(fontSize);
+
+            // Bold appearance
+            field.updateAppearances(boldFont);
           } catch (err) {
             console.warn(`Field ${fieldName} not found or error setting text:`, err);
           }
         }
+
+        // Place photo if available
+        if (student.Photo) {
+          let photoFieldName = slot === 0 ? 'Photo' : `Photo ${slot + 1}`;
+          try {
+            const photoField = form.getTextField(photoFieldName);
+            const widgets = photoField.acroField.getWidgets();
+            if (widgets.length) {
+              const widget = widgets[0];
+              const rect = widget.getRectangle();
+              const imageBytes = Buffer.from(student.Photo, 'base64');
+              const image = await pdfDoc.embedJpg(imageBytes);
+              const scale = Math.min(rect.width / image.width, rect.height / image.height);
+              const w = image.width * scale;
+              const h = image.height * scale;
+              const x = rect.x + (rect.width - w) / 2;
+              const y = rect.y + (rect.height - h) / 2;
+              page.drawImage(image, { x, y, width: w, height: h });
+            }
+          } catch (err) {
+            console.warn(`Error placing photo for ${photoFieldName}:`, err);
+          }
+        }
       }
 
-      // Handle photo
-      if (student.Photo) {
-        let photoFieldName;
-        if (slot === 0) {
-          photoFieldName = "Photo"; // e.g., "Photo"
-        } else {
-          photoFieldName = `Photo ${slot + 1}`; // e.g., "Photo 2"
-        }
-        try {
-          const photoField = form.getTextField(photoFieldName);
-          const widgets = photoField.acroField.getWidgets();
-          if (widgets.length > 0) {
-            const widget = widgets[0];
-            const rect = widget.getRectangle();
-            const page = pdfDoc.getPages()[0]; // Assuming all fields are on the first page
-            const imageBytes = Buffer.from(student.Photo, 'base64');
-            const image = await pdfDoc.embedJpg(imageBytes); // Adjust to embedPng if needed
-            const scale = Math.min(rect.width / image.width, rect.height / image.height);
-            const scaledWidth = image.width * scale;
-            const scaledHeight = image.height * scale;
-            const x = rect.x + (rect.width - scaledWidth) / 2;
-            const y = rect.y + (rect.height - scaledHeight) / 2;
-            page.drawImage(image, {
-              x: x,
-              y: y,
-              width: scaledWidth,
-              height: scaledHeight,
-            });
-          }
-        } catch (err) {
-          console.warn(`Error placing photo for ${photoFieldName}:`, err);
-        }
-      }
+      form.flatten();
+      const [copiedPage] = await finalPdfDoc.copyPages(pdfDoc, [0]);
+      finalPdfDoc.addPage(copiedPage);
     }
 
-    // Save the modified PDF
-    const pdfBytes = await pdfDoc.save();
+    const pdfBytes = await finalPdfDoc.save();
     fs.writeFileSync(outputPath, pdfBytes);
     console.log(`PDF saved to ${outputPath}`);
 

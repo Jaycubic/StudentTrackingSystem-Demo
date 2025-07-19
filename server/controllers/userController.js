@@ -17,7 +17,8 @@ const userController = {
     try {
       const { employeeCode, employeeName, department, username, email, password, CounterId } = req.body;
 
-      if (!employeeCode || !username || !email || !password) {
+      // Basic required fields check
+      if (!employeeCode || !username || !email) {
         return res.status(400).json({ message: 'Missing required fields' });
       }
 
@@ -37,13 +38,20 @@ const userController = {
         return res.status(400).json({ message: 'Invalid role ID' });
       }
 
+      // Password is mandatory only for 'user' and 'admin' roles
+      const requiresPassword = ['user', 'admin'].includes(role.name.toLowerCase());
+
+      if (requiresPassword && !password) {
+        return res.status(400).json({ message: 'Password is required for this role' });
+      }
+
       const userData = {
         UserID: parseInt(employeeCode),
         username,
         email,
         Department: department,
         CounterId: CounterId || null,
-        password: password,
+        password: password || null, // Set to null if not provided
         isActive: true,
         roleId: roleId,
       };
