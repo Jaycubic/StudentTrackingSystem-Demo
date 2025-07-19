@@ -1,160 +1,140 @@
-const { DataTypes } = require("sequelize");
-const sequelize = require("../config/database");
-const ActivityTracker = require('./ActivityTracker');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+const bcrypt = require('bcrypt');
 
-const StudentData = sequelize.define(
-  "StudentData",
-  {
-    id: {
-      type: DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true,
-    },
-    RCName: {
-      type: DataTypes.STRING,
-      field: "RC Name",
-      allowNull: true,
-    },
-    Batch: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    StudentName: {
-      type: DataTypes.STRING,
-      field: "Student Name",
-      allowNull: true,
-    },
-    Photo: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    Validity: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    BloodGroup: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    Status: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    Gender: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    NoOfDays: {
-      type: DataTypes.FLOAT,
-      field: "No.of Days",
-      allowNull: true,
-    },
-    DOB: {
-      type: DataTypes.DATE,
-      allowNull: true,
-    },
-    EmailID: {
-      type: DataTypes.STRING,
-      field: "Email ID",
-      allowNull: true,
-    },
-    ContactNo: {
-      type: DataTypes.FLOAT,
-      allowNull: true,
-    },
-    HomeTown: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    House: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    HousingBlock: {
-      type: DataTypes.STRING,
-      field: "Housing Block",
-      allowNull: true,
-    },
-    FatherName: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    FatherEmailID: {
-      type: DataTypes.STRING,
-      field: "Father Email ID",
-      allowNull: true,
-    },
-    FatherMobileNo: {
-      type: DataTypes.FLOAT,
-      field: "Father Mobile No.",
-      allowNull: true,
-    },
-    MotherName: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    MotherEmailID: {
-      type: DataTypes.STRING,
-      field: "Mother Email ID",
-      allowNull: true,
-    },
-    MotherMobileNo: {
-      type: DataTypes.FLOAT,
-      field: "Mother Mobile No.",
-      allowNull: true,
-    },
-    StudentCvueNo: {
-      type: DataTypes.INTEGER,
-      field: "Student Cvue No.",
-      allowNull: true,
-    },
-    INOUT: {
-      type: DataTypes.STRING,
-      field: "IN-OUT",
-      allowNull: true,
-    },
-    DeviceName: {
-      type: DataTypes.STRING,
-      field: "Device Name",
-      allowNull: true,
-    },
-    LastPunchDate: {
-      type: DataTypes.DATE,
-      field: "Last Punch Date",
-      allowNull: true,
-    },
-    DeviceId: {
-      type: DataTypes.FLOAT,
-      allowNull: true,
-    },
+const User = sequelize.define('User', {
+  id: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
   },
-  {
-    tableName: "studentdata",
-    timestamps: false,
-  }
-);
-
-// Hooks for activity tracking
-StudentData.afterCreate(async (student, options) => {
-  const performedBy = options.performedBy; // Must be provided via options
-  if (performedBy) {
-    await ActivityTracker.create({
-      performedBy,
-      activityType: 'student_added',
-      details: { studentId: student.id }
-    });
+  UserID: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    unique: true
+  },
+  username: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  email: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: true,
+    validate: {
+      isEmail: true
+    }
+  },
+  Department: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  CounterId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'Counters',
+      key: 'id'
+    }
+  },
+  password: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  isActive: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: true
+  },
+  roleId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'Roles',
+      key: 'id'
+    }
+  },
+  access_token: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  refresh_token: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  expiry_date: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  two_fa_secret: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  two_fa_setup: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false
+  },
+  verificationToken: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  tokenExpires: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 });
 
-StudentData.afterDestroy(async (student, options) => {
-  const performedBy = options.performedBy;
-  if (performedBy) {
-    await ActivityTracker.create({
-      performedBy,
-      activityType: 'student_deleted',
-      details: { studentId: student.id }
-    });
+// Hash password before saving
+User.beforeCreate(async (user) => {
+  if (user.password) {
+    user.password = await bcrypt.hash(user.password, 10);
   }
 });
 
-module.exports = StudentData;
+// Hooks for activity tracking with error logging
+User.afterCreate(async (user, options) => {
+  try {
+    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const performedBy = options.performedBy || user.id;
+    await ActivityTracker.create({
+      performedBy,
+      activityType: 'user_added',
+      details: { userId: user.id, username: user.username }
+    });
+  } catch (error) {
+    console.error('Error in afterCreate hook for User:', error);
+  }
+});
+
+User.afterDestroy(async (user, options) => {
+  try {
+    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const performedBy = options.performedBy || user.id;
+    if (performedBy !== user.id) { // Skip logging if performedBy is the deleted user
+      await ActivityTracker.create({
+        performedBy,
+        activityType: 'user_deleted',
+        details: { userId: user.id, username: user.username }
+      });
+    }
+  } catch (error) {
+    console.error('Error in afterDestroy hook for User:', error);
+  }
+});
+
+User.afterUpdate(async (user, options) => {
+  try {
+    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const performedBy = options.performedBy || user.id;
+    if (user._previousDataValues.CounterId !== user.CounterId) {
+      await ActivityTracker.create({
+        performedBy,
+        activityType: 'user_counterid_updated',
+        details: { userId: user.id, oldCounterId: user._previousDataValues.CounterId, newCounterId: user.CounterId }
+      });
+    }
+  } catch (error) {
+    console.error('Error in afterUpdate hook for User:', error);
+  }
+});
+
+module.exports = User;

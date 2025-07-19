@@ -193,7 +193,7 @@ const authController = {
       res.status(500).json({ message: 'Error logging in', error: error.message });
     }
   },
-  
+
   async verifyCode(req, res) {
     console.log('verifyCode endpoint hit');
     const { userId, code } = req.body;
@@ -264,7 +264,7 @@ const authController = {
             'https://www.googleapis.com/auth/userinfo.email',
             'https://www.googleapis.com/auth/userinfo.profile',
           ],
-          state: JSON.stringify({ email: user.email })
+          state: JSON.stringify({ emailstick: true, email: user.email })
         });
         return res.json({ message: 'redirect', url: authUrl });
       }
