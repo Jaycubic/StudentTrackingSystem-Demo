@@ -2,6 +2,46 @@ const { PDFDocument, StandardFonts, PDFName, PDFNumber } = require('pdf-lib');
 const path = require('path');
 const fs = require('fs');
 const { getStudentsByIdsForPDF } = require('../service/studentService');
+const { User } = require('../models');
+const nodemailer = require('nodemailer');
+
+// Nodemailer transporter setup (copied from authController)
+const transporter = nodemailer.createTransport({
+  host: 'smtp.gmail.com',
+  port: 587,
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+// Function to send email report
+const sendGenerationReportEmail = async (userId, numberOfIds) => {
+  try {
+    const user = await User.findByPk(userId);
+    if (!user) {
+      console.error('User not found for ID:', userId);
+      return;
+    }
+    const generationTime = new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
+    const emailContent = `
+      <h2>ID Card Generation Report</h2>
+      <p><strong>User:</strong> ${user.username} (${user.email})</p>
+      <p><strong>Number of IDs generated:</strong> ${numberOfIds}</p>
+      <p><strong>Date and Time:</strong> ${generationTime}</p>
+    `;
+    await transporter.sendMail({
+      from: `"FLAME STS" <${process.env.EMAIL_USER}>`,
+      to: 'jofrey.joseph@flame.edu.in',
+      cc: 'jofreyjohnmrutu01@gmail.com',
+      subject: 'ID Card Generation Report',
+      html: emailContent,
+    });
+  } catch (error) {
+    console.error('Error sending email:', error);
+  }
+};
 
 const getPhotoPath = (photoId) => {
   const photoDir = '/opt/View/StudentTrackingSystem/server/Photos';
@@ -174,7 +214,16 @@ const triggerPDFGeneration = async (req, res) => {
     console.log(`PDF saved to ${outputPath}`);
 
     const pdfUrl = `/generated_pdfs/${path.basename(outputPath)}`;
+
+    // Send response
     res.json({ message: 'PDF generated successfully', path: pdfUrl });
+
+    // Send email in the background if user is authenticated
+    if (req.user && req.user.userId) {
+      sendGenerationReportEmail(req.user.userId, studentIds.length);
+    } else {
+      console.error('User not authenticated');
+    }
   } catch (error) {
     console.error('Error in triggerPDFGeneration:', error);
     res.status(500).json({ message: 'Failed to generate PDF', error: error.message });

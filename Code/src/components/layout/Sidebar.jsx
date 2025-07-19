@@ -70,6 +70,8 @@ function Sidebar() {
     { name: 'IDcard generation', href: '/analytics', icon: IdentificationIcon, roles: ['admin'] },
     { name: 'Queue Management', href: '/calendar', icon: QueueListIcon, roles: ['admin'] },
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
+    { name: 'Queue Dashboard', href: '/queue-dashboard', icon: ChartBarIcon, roles: ['user'] },
+    { name: 'Queue Grabber', href: '/queue-grabber', icon: QueueListIcon, roles: ['user'] },
     { name: 'Profile', href: '/profile', icon: UserIcon, roles: ['admin', 'RC', 'user'] },
   ]
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))

@@ -24,6 +24,8 @@ const EmployeeDashboard = lazy(() => import('./pages/EmployeeDashboard'))
 const Settings = lazy(() => import('./pages/Settings'))
 const ParentInfo = lazy(() => import('./pages/ParentInfo'))
 const TrackingInfo = lazy(() => import('./pages/TrackingInfo'))
+const QueueDashboard = lazy(() => import('./pages/QueueDashboard'))
+const QueueGrabber = lazy(() => import('./pages/QueueGrabber'))
 
 // Theme configuration
 const theme = extendTheme({
@@ -85,6 +87,8 @@ function App() {
                 <Route path="/trackinginfo" element={<TrackingInfo />} />
                 <Route path="/employee" element={<EmployeeDashboard />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/queue-dashboard" element={<QueueDashboard />} />
+                <Route path="/queue-grabber" element={<QueueGrabber />} />
                 <Route path="/" element={<Dashboard />} />
               </Route>
 

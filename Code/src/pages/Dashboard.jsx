@@ -343,7 +343,7 @@ function Dashboard() {
   return (
     <Box p={8}>
       <PageHeader
-        title={`Welcome back, ${user?.name || 'Admin'}`}
+        title={`Welcome back, ${user?.username || 'Admin'}`}
         description="Here's an overview of the student tracking system"
       />
       <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={6} mb={6}>
