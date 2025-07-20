@@ -8,6 +8,7 @@ const Setting = require('./Setting');
 const ActivityTracker = require('./ActivityTracker');
 const UserNotificationStatus = require('./UserNotificationStatus');
 const Counter = require('./counter');
+const Queue = require('./Queue'); // Add Queue model import
 
 const models = {
   Organization,
@@ -18,7 +19,8 @@ const models = {
   Setting,
   ActivityTracker,
   UserNotificationStatus,
-  Counter
+  Counter,
+  Queue // Add Queue to models
 };
 
 Object.values(models).forEach(model => {
@@ -38,5 +40,10 @@ UserNotificationStatus.belongsTo(ActivityTracker, { foreignKey: 'activityId' });
 
 Counter.belongsTo(Department, { foreignKey: 'DepartmentName', targetKey: 'departmentName' });
 Department.hasMany(Counter, { foreignKey: 'DepartmentName', sourceKey: 'departmentName' });
+
+User.belongsTo(Counter, { foreignKey: 'CounterId' });
+
+// Add association between Queue and Counter
+Queue.belongsTo(Counter, { foreignKey: 'CounterId' });
 
 module.exports = models;
