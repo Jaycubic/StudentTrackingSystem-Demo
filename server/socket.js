@@ -15,7 +15,7 @@ redisClient.connect();
 let ioInstance = null;
 
 /**
- * Call this from your `index.js` after creating the HTTP server.
+ * Call this from your `app.js` after creating the HTTPS server.
  * This attaches Socket.IO to the server and also populates `ioInstance`.
  */
 function setupSocket(server) {
@@ -28,7 +28,7 @@ function setupSocket(server) {
   });
 
   io.on("connection", async (socket) => {
-    console.log("A user connected");
+    console.log("A user connected:", socket.id);
 
     // Immediately fetch all cached data from Redis (if any) and emit to this new client.
     const cachedData = {
@@ -56,15 +56,24 @@ function setupSocket(server) {
         },
     };
 
-    console.log("Emitting cached data:", cachedData);
+    console.log("Emitting cached data to", socket.id, cachedData);
     socket.emit("updateData", cachedData);
 
+    // Relay any client requestData back to them
     socket.on("requestData", async () => {
       socket.emit("updateData", cachedData);
     });
 
+    // --- NEW: Listen for grabGesture from any client, broadcast to all ---
+    socket.on("grabGesture", (payload) => {
+      console.log("Received grabGesture from", socket.id, payload);
+      // Forward to everyone (including sender)
+      io.emit("grabGesture", payload);
+    });
+
+    // Clean up on disconnect
     socket.on("disconnect", () => {
-      console.log("User disconnected");
+      console.log("User disconnected:", socket.id);
     });
   });
 
@@ -77,7 +86,7 @@ function setupSocket(server) {
  * After setupSocket(server) has been called, any controller can do:
  *    const { getIo } = require("../socket");
  *    const io = getIo();
- *    io.emit(...)
+ *    io.emit(...); // etc.
  */
 function getIo() {
   if (!ioInstance) {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { io } from "socket.io-client";
 import {
   Box,
@@ -40,6 +40,7 @@ function QueueDashboard() {
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [fontSize, setFontSize] = useState('md');
   const toast = useToast();
+  const audio = useMemo(() => new Audio('https://studenttracking.in:5173/api/queue-dashboard/sounds/ding-dong.wav'), []);
 
   // Adjust font sizes based on screen resolution
   useEffect(() => {
@@ -83,16 +84,24 @@ function QueueDashboard() {
       }, 1000); // Debounce updates by 1 second
     });
 
+    // Listen for grab gesture from QueueGrabber.jsx
+    socket.on('grabGesture', () => {
+      audio.play().catch((error) => {
+        console.error('Failed to play sound:', error);
+      });
+    });
+
     const timeInterval = setInterval(() => {
       setCurrentTime(new Date().toLocaleTimeString());
     }, 1000);
 
     return () => {
       socket.off('queueUpdate');
+      socket.off('grabGesture');
       clearTimeout(debounceTimeout);
       clearInterval(timeInterval);
     };
-  }, [fetchData]);
+  }, [fetchData, audio]);
 
   const handleSetQueueOn = async (id) => {
     try {

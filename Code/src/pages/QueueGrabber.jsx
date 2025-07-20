@@ -21,6 +21,7 @@ import {
 } from '@chakra-ui/react';
 import { FaClock, FaUserPlus, FaCalendarCheck, FaCheckCircle, FaHandPaper, FaStop } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
+import { emitGrabGesture } from '../services/Gesture';
 
 const socket = io('https://studenttracking.in:5173');
 
@@ -89,6 +90,7 @@ function QueueGrabber() {
   const handleSetQueueOn = async (id) => {
     try {
       await queueDashboardService.setQueueOn(id);
+      emitGrabGesture(); // Emit gesture event when grab icon is clicked
       fetchData();
     } catch (error) {
       console.error('Failed to set queue to ON:', error);

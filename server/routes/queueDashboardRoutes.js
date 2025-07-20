@@ -2,6 +2,19 @@ const express = require('express');
 const router = express.Router();
 const queueDashboardController = require('../controllers/queueDashboardController');
 const { validateToken } = require('../middleware/auth');
+const path = require('path');
+
+// Serve specific sound file
+router.get('/sounds/ding-dong.wav', (req, res) => {
+  const filePath = '/opt/View/StudentTrackingSystem/Code/src/services/ding-dong.wav';
+  console.log('Serving file from:', filePath);
+  res.sendFile(filePath, (err) => {
+    if (err) {
+      console.error('Error sending file:', err);
+      res.status(500).send('Error serving sound file');
+    }
+  });
+});
 
 router.post('/', validateToken, queueDashboardController.createQueue);
 router.get('/waiting', validateToken, queueDashboardController.getWaitingQueues);
