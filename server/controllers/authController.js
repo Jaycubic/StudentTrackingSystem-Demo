@@ -78,6 +78,9 @@ const verify2FACode = (secret, code) => {
   });
 };
 
+// Define roles that require Google Sign-In
+const googleSignInRoles = ['RC'];
+
 const authController = {
   async register(req, res) {
     try {
@@ -133,14 +136,18 @@ const authController = {
         return res.status(404).json({ message: 'Invalid email' });
       }
 
-      // Check if user.Role is null
       if (!user.Role) {
         return res.status(400).json({ message: 'User does not have a role assigned' });
       }
 
-      if (user.Role.name === 'admin') {
+      if (googleSignInRoles.includes(user.Role.name)) {
+        return res.status(403).json({ message: 'Please use Google Sign-In for your role' });
+      }
+
+      // Apply admin workflow to both admin and user roles
+      if (user.Role.name === 'admin' || user.Role.name === 'user') {
         if (!password) {
-          return res.status(400).json({ message: 'Password is required for admin login' });
+          return res.status(400).json({ message: 'Password is required for this role' });
         }
         const isValidPassword = await bcrypt.compare(password, user.password);
         if (!isValidPassword) {
@@ -167,26 +174,8 @@ const authController = {
           userId: user.id,
         });
       } else {
-        // Non-admin users now require email verification before Google Sign-In
-        const verificationCode = generateVerificationCode();
-        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-        const hashedCode = await bcrypt.hash(verificationCode, 10);
-
-        await user.update({
-          verificationToken: hashedCode,
-          tokenExpires,
-        });
-
-        const emailSent = await sendVerificationEmail(email, verificationCode);
-        if (!emailSent) {
-          return res.status(500).json({ message: 'Failed to send verification email' });
-        }
-
-        return res.json({
-          message: 'verify',
-          email,
-          userId: user.id,
-        });
+        // This block should not be reached due to the googleSignInRoles check above
+        return res.status(403).json({ message: 'Unsupported role for this login method' });
       }
     } catch (error) {
       console.error('Login error:', error);
@@ -221,9 +210,10 @@ const authController = {
         tokenExpires: null,
       });
 
-      if (user.Role.name === 'admin') {
+      // Handle both admin and user roles similarly
+      if (user.Role.name === 'admin' || user.Role.name === 'user') {
         const settings = await get2FASettings();
-        const is2FAEnabled = settings.admin_2fa_enabled;
+        const is2FAEnabled = user.Role.name === 'admin' ? settings.admin_2fa_enabled : settings.user_2fa_enabled;
 
         if (is2FAEnabled) {
           if (!user.two_fa_setup) {
@@ -256,17 +246,8 @@ const authController = {
           },
         });
       } else {
-        // Non-admin user: proceed to Google Sign-In after verification
-        const authUrl = oAuth2Client.generateAuthUrl({
-          access_type: 'offline',
-          prompt: 'consent',
-          scope: [
-            'https://www.googleapis.com/auth/userinfo.email',
-            'https://www.googleapis.com/auth/userinfo.profile',
-          ],
-          state: JSON.stringify({ emailstick: true, email: user.email })
-        });
-        return res.json({ message: 'redirect', url: authUrl });
+        // This block should not be reached due to login restrictions
+        return res.status(403).json({ message: 'Unsupported role for this login method' });
       }
     } catch (error) {
       console.error('Verify code error:', error);
@@ -353,6 +334,19 @@ const authController = {
     }
   },
 
+  async googleSignIn(req, res) {
+    const authUrl = oAuth2Client.generateAuthUrl({
+      access_type: 'offline',
+      prompt: 'consent',
+      scope: [
+        'https://www.googleapis.com/auth/userinfo.email',
+        'https://www.googleapis.com/auth/userinfo.profile',
+      ],
+      state: JSON.stringify({ googleSignIn: true })
+    });
+    res.json({ url: authUrl });
+  },
+
   async googleCallback(req, res) {
     const { code, state } = req.query;
     if (!code) {
@@ -360,24 +354,21 @@ const authController = {
     }
 
     try {
-      const { email } = JSON.parse(state);
       const { tokens } = await oAuth2Client.getToken(code);
       oAuth2Client.setCredentials(tokens);
       const oauth2 = google.oauth2({ version: 'v2', auth: oAuth2Client });
       const userInfo = await oauth2.userinfo.get();
       const googleEmail = userInfo.data.email;
 
-      if (googleEmail !== email) {
-        return res.status(401).json({ message: 'Email mismatch' });
-      }
-
-      const user = await User.findOne({ where: { email }, include: [{ model: Role }] });
+      const user = await User.findOne({ where: { email: googleEmail }, include: [{ model: Role }] });
       if (!user) {
-        return res.status(404).json({ message: 'Email not found. Please contact administrators for registration' });
+        const errorMessage = 'Email not found. Please contact administrators for registration';
+        return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
       }
 
-      if (user.Role.name === 'admin') {
-        return res.status(403).json({ message: 'Admins cannot use Google Sign-In' });
+      if (!googleSignInRoles.includes(user.Role.name)) {
+        const errorMessage = 'Your role does not support Google Sign-In. Please use email and password to log in.';
+        return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
       }
 
       await user.update({

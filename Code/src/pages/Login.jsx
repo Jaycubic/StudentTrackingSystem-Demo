@@ -45,27 +45,29 @@ function Login() {
   const [isVerificationStep, setIsVerificationStep] = useState(false);
   const [is2FAStep, setIs2FAStep] = useState(false);
   const [userId, setUserId] = useState(null);
-  const [isProcessing, setIsProcessing] = useState(true); // New state to handle callback processing
+  const [isProcessing, setIsProcessing] = useState(true);
   const navigate = useNavigate();
   const toast = useToast();
   const location = useLocation();
 
-  // Handle Google callback redirect
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     const token = query.get('token');
     const user = query.get('user');
+    const errorMsg = query.get('error');
     if (token && user) {
       localStorage.setItem('token', token);
       localStorage.setItem('user', user);
       toast({ title: 'Login Successful', status: 'success', duration: 3000 });
       navigate('/');
+    } else if (errorMsg) {
+      setError(decodeURIComponent(errorMsg));
+      setIsProcessing(false);
     } else {
-      setIsProcessing(false); // Only proceed to render login form if no callback params
+      setIsProcessing(false);
     }
   }, [location, navigate, toast]);
 
-  // Render a processing message while handling the callback to prevent flicker
   if (isProcessing) {
     return <Box textAlign="center">Processing login...</Box>;
   }
@@ -89,8 +91,6 @@ function Login() {
         navigate('/');
       } else {
         setError(response.message || 'Login failed');
-      Ascending('Login successful!');
-
       }
     } catch (err) {
       console.error('Login error:', err.message);
@@ -206,29 +206,22 @@ function Login() {
 
   const handleGoogleSignIn = async (e) => {
     e.preventDefault();
-    if (!email) {
-      setError('Please enter email before Google sign-in');
-      return;
-    }
+    setError('');
+    setIsLoading(true);
 
     try {
-      const response = await authService.login(email);
-      if (response.message === 'verify') {
-        setIsVerificationStep(true);
-        setUserId(response.userId);
-      } else if (response.message === 'redirect') {
-        window.location.href = response.url;
-      } else if (response.message === 'success') {
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
-        toast({ title: 'Login Successful', status: 'success', duration: 3000 });
-        navigate('/');
+      const response = await fetch('https://studenttracking.in:5173/api/auth/google');
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
       } else {
-        setError(response.message || 'Google sign-in failed');
+        setError('Failed to initiate Google Sign-In');
       }
     } catch (err) {
-      console.error('Google Sign-In error:', err.message);
-      setError(err.message || 'Error with Google sign-in');
+      console.error('Google Sign-In error:', err);
+      setError('Error initiating Google Sign-In');
+    } finally {
+      setIsLoading(false);
     }
   };
 

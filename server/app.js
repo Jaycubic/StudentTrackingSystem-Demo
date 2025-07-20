@@ -15,6 +15,9 @@ const cacheGenderBatchData = require("./service/cronGenderBatch");
 const startCityRCCron = require("./service/cronCityRC");
 const startStudentDetailsCron = require("./service/cronStudentDetails");
 
+// Import syncAttendance service
+const syncAttendance = require("./service/syncAttendance");
+
 // Import your Socket setup
 const { setupSocket } = require('./socket');
 
@@ -27,6 +30,7 @@ const departmentRoutes = require("./routes/departmentRoutes.js");
 const locationRoutes = require("./routes/locationRoutes.js");
 const organizationRoutes = require("./routes/organizationRoutes.js");
 const pdfRoute = require("./routes/pdfRoutes.js");
+const queueRoutes = require("./routes/queueRoutes.js");
 
 const app = express();
 
@@ -60,7 +64,7 @@ app.use(EmployeeRoute);
 app.use("/keys", require("./routes/keyRoutes"));
 app.use('/api/counters', require('./routes/counterRoutes'));
 app.use('/api/activity-tracker', require('./routes/activityTrackerRoutes'));
-
+app.use('/api/queues', queueRoutes);
 
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
@@ -125,6 +129,9 @@ const startServer = async () => {
   const PORT = process.env.PORT || 5173;
   _server = server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
+    // Start syncAttendance with Socket.IO
+    syncAttendance.setIo(io);
+    syncAttendance.startSyncAttendance();
   });
   return _server;
 };
