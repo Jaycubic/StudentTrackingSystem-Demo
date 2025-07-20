@@ -45,6 +45,9 @@ const sslOptions = {
 const server = https.createServer(sslOptions, app);
 const io = setupSocket(server);
 
+const queueDashboardController = require('./controllers/queueDashboardController');
+queueDashboardController.setIo(io);
+
 // Middleware
 app.use(cors());
 app.use(express.json());

@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { io } from "socket.io-client";
-import { motion } from 'framer-motion';
 import {
   Box,
   SimpleGrid,
@@ -18,8 +17,9 @@ import {
   Tr,
   Th,
   Td,
+  Button,
 } from '@chakra-ui/react';
-import { FaClock, FaUserPlus, FaCalendarCheck, FaCheckCircle } from 'react-icons/fa';
+import { FaClock, FaUserPlus, FaCalendarCheck, FaCheckCircle, FaHandPaper, FaStop } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
 
 const socket = io('https://studenttracking.in:5173');
@@ -86,7 +86,23 @@ function QueueGrabber() {
     };
   }, [fetchData]);
 
-  const MotionTr = motion(Tr);
+  const handleSetQueueOn = async (id) => {
+    try {
+      await queueDashboardService.setQueueOn(id);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to set queue to ON:', error);
+    }
+  };
+
+  const handleSetQueueOff = async (id) => {
+    try {
+      await queueDashboardService.setQueueOff(id);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to set queue to OFF:', error);
+    }
+  };
 
   return (
     <Box p={{ base: 4, md: 8 }} bg={useColorModeValue('gray.50', 'gray.800')}>
@@ -101,7 +117,11 @@ function QueueGrabber() {
         </CardBody>
       </Card>
 
-      <SimpleGrid columns={{ base: 1, md: 3 }} spacing={6}>
+      <SimpleGrid 
+        columns={{ base: 1, md: 3 }} 
+        spacing={6} 
+        templateColumns={{ base: '1fr', md: '1fr 1.5fr 0.75fr' }}
+      >
         <Card shadow="md" borderWidth="1px">
           <CardHeader>
             <Text fontSize={fontSize === 'xl' ? 'xl' : 'lg'} fontWeight="bold">
@@ -114,21 +134,26 @@ function QueueGrabber() {
                 <Tr>
                   <Th fontSize={fontSize}>Student ID</Th>
                   <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Department</Th>
+                  <Th fontSize={fontSize}>Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {waitingQueues.map((queue) => (
-                  <MotionTr
-                    key={queue.id}
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
+                  <Tr key={queue.id}>
                     <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
                     <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{queue.Department}</Td>
-                  </MotionTr>
+                    <Td>
+                      <Button
+                        size="sm"
+                        colorScheme="green"
+                        fontSize={fontSize}
+                        leftIcon={<Icon as={FaHandPaper} />}
+                        onClick={() => handleSetQueueOn(queue.id)}
+                      >
+                        Grab
+                      </Button>
+                    </Td>
+                  </Tr>
                 ))}
               </Tbody>
             </ChakraTable>
@@ -147,23 +172,28 @@ function QueueGrabber() {
                 <Tr>
                   <Th fontSize={fontSize}>Student ID</Th>
                   <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Department</Th>
                   <Th fontSize={fontSize}>Counter</Th>
+                  <Th fontSize={fontSize}>Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {activeQueues.map((queue) => (
-                  <MotionTr
-                    key={queue.id}
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
+                  <Tr key={queue.id}>
                     <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
                     <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{queue.Department}</Td>
                     <Td fontSize={fontSize}>{queue.Counter ? queue.Counter.CounterName : 'N/A'}</Td>
-                  </MotionTr>
+                    <Td>
+                      <Button
+                        size="sm"
+                        colorScheme="red"
+                        fontSize={fontSize}
+                        leftIcon={<Icon as={FaStop} />}
+                        onClick={() => handleSetQueueOff(queue.id)}
+                      >
+                        End
+                      </Button>
+                    </Td>
+                  </Tr>
                 ))}
               </Tbody>
             </ChakraTable>
@@ -182,23 +212,14 @@ function QueueGrabber() {
                 <Tr>
                   <Th fontSize={fontSize}>Student ID</Th>
                   <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Department</Th>
-                  <Th fontSize={fontSize}>Counter</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {completedQueues.map((queue) => (
-                  <MotionTr
-                    key={queue.id}
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
+                  <Tr key={queue.id}>
                     <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
                     <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{queue.Department}</Td>
-                    <Td fontSize={fontSize}>{queue.Counter ? queue.Counter.CounterName : 'N/A'}</Td>
-                  </MotionTr>
+                  </Tr>
                 ))}
               </Tbody>
             </ChakraTable>

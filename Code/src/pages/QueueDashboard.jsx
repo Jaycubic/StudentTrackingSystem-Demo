@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { io } from "socket.io-client";
-import { motion } from 'framer-motion';
 import {
   Box,
   SimpleGrid,
@@ -27,6 +26,7 @@ import {
   ModalCloseButton,
   ModalBody,
   ModalFooter,
+  useToast,
 } from '@chakra-ui/react';
 import { FaClock, FaUserPlus, FaCalendarCheck, FaTrash } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
@@ -39,6 +39,7 @@ function QueueDashboard() {
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString());
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [fontSize, setFontSize] = useState('md');
+  const toast = useToast();
 
   // Adjust font sizes based on screen resolution
   useEffect(() => {
@@ -115,12 +116,24 @@ function QueueDashboard() {
     try {
       await queueDashboardService.deleteQueue(id);
       fetchData();
+      toast({
+        title: "Queue deleted.",
+        description: "The queue entry has been successfully deleted.",
+        status: "success",
+        duration: 3000,
+        isClosable: true,
+      });
     } catch (error) {
       console.error('Failed to delete queue:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete queue entry.",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
     }
   };
-
-  const MotionTr = motion(Tr);
 
   return (
     <Box p={{ base: 4, md: 8 }} bg={useColorModeValue('gray.50', 'gray.800')}>
@@ -158,21 +171,14 @@ function QueueDashboard() {
                 <Tr>
                   <Th fontSize={fontSize}>Student ID</Th>
                   <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Department</Th>
                   <Th fontSize={fontSize}>Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {waitingQueues.map((queue) => (
-                  <MotionTr
-                    key={queue.id}
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
+                  <Tr key={queue.id}>
                     <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
                     <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{queue.Department}</Td>
                     <Td>
                       <Button
                         size="sm"
@@ -184,7 +190,7 @@ function QueueDashboard() {
                         Delete
                       </Button>
                     </Td>
-                  </MotionTr>
+                  </Tr>
                 ))}
               </Tbody>
             </ChakraTable>
@@ -203,22 +209,15 @@ function QueueDashboard() {
                 <Tr>
                   <Th fontSize={fontSize}>Student ID</Th>
                   <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Department</Th>
                   <Th fontSize={fontSize}>Counter</Th>
                   <Th fontSize={fontSize}>Actions</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {activeQueues.map((queue) => (
-                  <MotionTr
-                    key={queue.id}
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
+                  <Tr key={queue.id}>
                     <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
                     <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{queue.Department}</Td>
                     <Td fontSize={fontSize}>{queue.Counter ? queue.Counter.CounterName : 'N/A'}</Td>
                     <Td>
                       <Button
@@ -230,7 +229,7 @@ function QueueDashboard() {
                         End
                       </Button>
                     </Td>
-                  </MotionTr>
+                  </Tr>
                 ))}
               </Tbody>
             </ChakraTable>
