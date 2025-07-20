@@ -18,6 +18,7 @@ import {
   Th,
   Td,
   Button,
+  TableContainer,
 } from '@chakra-ui/react';
 import { FaClock, FaUserPlus, FaCalendarCheck, FaCheckCircle, FaHandPaper, FaStop } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
@@ -131,34 +132,36 @@ function QueueGrabber() {
             </Text>
           </CardHeader>
           <CardBody>
-            <ChakraTable variant="simple">
-              <Thead>
-                <Tr>
-                  <Th fontSize={fontSize}>Student ID</Th>
-                  <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Actions</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {waitingQueues.map((queue) => (
-                  <Tr key={queue.id}>
-                    <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
-                    <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td>
-                      <Button
-                        size="sm"
-                        colorScheme="green"
-                        fontSize={fontSize}
-                        leftIcon={<Icon as={FaHandPaper} />}
-                        onClick={() => handleSetQueueOn(queue.id)}
-                      >
-                        Grab
-                      </Button>
-                    </Td>
+            <TableContainer maxH="400px" overflowY="auto">
+              <ChakraTable variant="simple">
+                <Thead>
+                  <Tr>
+                    <Th fontSize={fontSize}>Student ID</Th>
+                    <Th fontSize={fontSize}>Name</Th>
+                    <Th fontSize={fontSize}>Actions</Th>
                   </Tr>
-                ))}
-              </Tbody>
-            </ChakraTable>
+                </Thead>
+                <Tbody>
+                  {waitingQueues.map((queue) => (
+                    <Tr key={queue.id}>
+                      <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
+                      <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
+                      <Td>
+                        <Button
+                          size="sm"
+                          colorScheme="green"
+                          fontSize={fontSize}
+                          leftIcon={<Icon as={FaHandPaper} />}
+                          onClick={() => handleSetQueueOn(queue.id)}
+                        >
+                          Grab
+                        </Button>
+                      </Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </ChakraTable>
+            </TableContainer>
           </CardBody>
         </Card>
 
@@ -169,36 +172,38 @@ function QueueGrabber() {
             </Text>
           </CardHeader>
           <CardBody>
-            <ChakraTable variant="simple">
-              <Thead>
-                <Tr>
-                  <Th fontSize={fontSize}>Student ID</Th>
-                  <Th fontSize={fontSize}>Name</Th>
-                  <Th fontSize={fontSize}>Counter</Th>
-                  <Th fontSize={fontSize}>Actions</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {activeQueues.map((queue) => (
-                  <Tr key={queue.id}>
-                    <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
-                    <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{queue.Counter ? queue.Counter.CounterName : 'N/A'}</Td>
-                    <Td>
-                      <Button
-                        size="sm"
-                        colorScheme="red"
-                        fontSize={fontSize}
-                        leftIcon={<Icon as={FaStop} />}
-                        onClick={() => handleSetQueueOff(queue.id)}
-                      >
-                        End
-                      </Button>
-                    </Td>
+            <TableContainer maxH="400px" overflowY="auto">
+              <ChakraTable variant="simple">
+                <Thead>
+                  <Tr>
+                    <Th fontSize={fontSize}>Student ID</Th>
+                    <Th fontSize={fontSize}>Name</Th>
+                    <Th fontSize={fontSize}>Counter</Th>
+                    <Th fontSize={fontSize}>Actions</Th>
                   </Tr>
-                ))}
-              </Tbody>
-            </ChakraTable>
+                </Thead>
+                <Tbody>
+                  {activeQueues.map((queue) => (
+                    <Tr key={queue.id}>
+                      <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
+                      <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
+                      <Td fontSize={fontSize}>{queue.Counter ? queue.Counter.CounterName : 'N/A'}</Td>
+                      <Td>
+                        <Button
+                          size="sm"
+                          colorScheme="red"
+                          fontSize={fontSize}
+                          leftIcon={<Icon as={FaStop} />}
+                          onClick={() => handleSetQueueOff(queue.id)}
+                        >
+                          End
+                        </Button>
+                      </Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </ChakraTable>
+            </TableContainer>
           </CardBody>
         </Card>
 
@@ -209,22 +214,24 @@ function QueueGrabber() {
             </Text>
           </CardHeader>
           <CardBody>
-            <ChakraTable variant="simple">
-              <Thead>
-                <Tr>
-                  <Th fontSize={fontSize}>Student ID</Th>
-                  <Th fontSize={fontSize}>Name</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {completedQueues.map((queue) => (
-                  <Tr key={queue.id}>
-                    <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
-                    <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
+            <TableContainer maxH="400px" overflowY="auto">
+              <ChakraTable variant="simple">
+                <Thead>
+                  <Tr>
+                    <Th fontSize={fontSize}>Student ID</Th>
+                    <Th fontSize={fontSize}>Name</Th>
                   </Tr>
-                ))}
-              </Tbody>
-            </ChakraTable>
+                </Thead>
+                <Tbody>
+                  {completedQueues.map((queue) => (
+                    <Tr key={queue.id}>
+                      <Td fontSize={fontSize}>{queue.EmployeeId}</Td>
+                      <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </ChakraTable>
+            </TableContainer>
           </CardBody>
         </Card>
       </SimpleGrid>

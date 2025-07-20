@@ -1,3 +1,4 @@
+// models/User.js
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const bcrypt = require('bcrypt');
@@ -83,9 +84,16 @@ const User = sequelize.define('User', {
   }
 });
 
-// Hash password before saving
+// Hash password before saving (creation)
 User.beforeCreate(async (user) => {
   if (user.password) {
+    user.password = await bcrypt.hash(user.password, 10);
+  }
+});
+
+// Hash password before saving (updates)
+User.beforeUpdate(async (user) => {
+  if (user.changed('password') && user.password) {
     user.password = await bcrypt.hash(user.password, 10);
   }
 });
