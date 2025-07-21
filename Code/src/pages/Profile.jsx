@@ -10,6 +10,9 @@ import {
   TabPanel,
   Text,
   VStack,
+  Heading,
+  List,
+  ListItem,
 } from '@chakra-ui/react';
 import { legalDocumentService } from '../services/LegalDocumentService';
 import PageHeader from '../components/layout/PageHeader';
@@ -36,6 +39,49 @@ function Settings() {
     fetchData();
   }, []);
 
+  const parseContent = (content) => {
+    if (!content) return null;
+
+    const sectionRegex = /(\d+\.\s+[^:]+:)/;
+    const parts = content.split(sectionRegex);
+    const parsedContent = [];
+
+    if (parts[0].trim()) {
+      parsedContent.push(
+        <Text key="intro" mb={4} lineHeight="1.6">
+          {parts[0].trim()}
+        </Text>
+      );
+    }
+
+    for (let i = 1; i < parts.length; i += 2) {
+      const heading = parts[i];
+      const text = parts[i + 1] || '';
+
+      parsedContent.push(
+        <Box key={heading} mb={6}>
+          <Heading as="h3" size="md" color="blue.600" mb={2}>
+            {heading}
+          </Heading>
+          {text.trim() && (
+            <List styleType="disc" pl={5}>
+              {text
+                .split('- ')
+                .filter(item => item.trim())
+                .map((item, index) => (
+                  <ListItem key={index}>
+                    <Text lineHeight="1.6">{item.trim()}</Text>
+                  </ListItem>
+                ))}
+            </List>
+          )}
+        </Box>
+      );
+    }
+
+    return parsedContent;
+  };
+
   return (
     <Box p={8}>
       <PageHeader
@@ -53,17 +99,17 @@ function Settings() {
             <TabPanels>
               <TabPanel>
                 <VStack align="start">
-                  <Text>{privacyPolicy}</Text>
+                  {parseContent(privacyPolicy)}
                 </VStack>
               </TabPanel>
               <TabPanel>
                 <VStack align="start">
-                  <Text>{termsOfService}</Text>
+                  {parseContent(termsOfService)}
                 </VStack>
               </TabPanel>
               <TabPanel>
                 <VStack align="start">
-                  <Text>{documentation}</Text>
+                  {parseContent(documentation)}
                 </VStack>
               </TabPanel>
             </TabPanels>

@@ -9,10 +9,11 @@ const {
   deleteLegalDocument
 } = require('../controllers/LegalDocumentController');
 
-router.post('/legal-documents', saveLegalDocument);
-router.get('/legal-documents', getLegalDocuments);
-router.get('/legal-documents/:id', getLegalDocumentById);
-router.patch('/legal-documents/:id', updateLegalDocument);
-router.delete('/legal-documents/:id', deleteLegalDocument);
+// Corrected routes without duplicate '/legal-documents' prefix
+router.post('/', saveLegalDocument);          // POST /legal-documents
+router.get('/', getLegalDocuments);           // GET /legal-documents
+router.get('/:id', getLegalDocumentById);     // GET /legal-documents/:id
+router.patch('/:id', updateLegalDocument);    // PATCH /legal-documents/:id
+router.delete('/:id', deleteLegalDocument);   // DELETE /legal-documents/:id
 
 module.exports = router;
