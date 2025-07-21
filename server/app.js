@@ -32,6 +32,7 @@ const organizationRoutes = require("./routes/organizationRoutes.js");
 const pdfRoute = require("./routes/pdfRoutes.js");
 const queueRoutes = require("./routes/queueRoutes.js");
 const queueDashboardRoutes = require('./routes/queueDashboardRoutes');
+const footerRoutes = require(`./routes/footerRoutes`);
 const app = express();
 
 // Load SSL certificates
@@ -63,6 +64,7 @@ app.use('/api/locations', locationRoutes);
 app.use('/api/organizations', organizationRoutes);
 app.use("/students", StudentRoute);
 app.use("/api/pdf", pdfRoute);
+app.use("/api/footer",footerRoutes);
 app.use('/api/queue-dashboard', queueDashboardRoutes);
 app.use(EmployeeRoute);
 app.use("/keys", require("./routes/keyRoutes"));
