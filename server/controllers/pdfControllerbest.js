@@ -1,172 +1,234 @@
-const { PDFDocument, rgb } = require('pdf-lib');
-const fs = require('fs').promises;
+const { PDFDocument, StandardFonts, PDFName, PDFNumber } = require('pdf-lib');
 const path = require('path');
-const sharp = require('sharp');
-const StudentData = require("../models/StudentData");
-const sequelize = require("../config/database");
-const redis = require('redis');
+const fs = require('fs');
+const { getStudentsByIdsForPDF } = require('../service/studentService');
+const { User } = require('../models');
+const nodemailer = require('nodemailer');
 
 
-const redisClient = redis.createClient({
-  url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
-  password: process.env.REDIS_PASSWORD || undefined,
+// Nodemailer transporter setup (copied from authController)
+const transporter = nodemailer.createTransport({
+  host: 'smtp.gmail.com',
+  port: 587,
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
-redisClient.connect();
-
-// Positioning constants (assumed from Size.pdf)
-const ID_POSITIONS = [
-  { x: 50, y: 700, width: 200, height: 300 },
-  { x: 300, y: 700, width: 200, height: 300 },
-  { x: 550, y: 700, width: 200, height: 300 },
-  { x: 50, y: 350, width: 200, height: 300 },
-  { x: 300, y: 350, width: 200, height: 300 },
-];
-const PHOTO_POS = { x: 10, y: 250, width: 100, height: 100 };
-const NAME_POS = { x: 10, y: 200 };
-const BATCH_POS = { x: 10, y: 180 };
-const DOB_POS = { x: 10, y: 160 };
-
-// Fetch students by IDs for PDF
-const getStudentsByIdsForPDF = async (studentIds) => {
+// Function to send email report
+const sendGenerationReportEmail = async (userId, numberOfIds) => {
   try {
-    const cachedKey = `studentsForPDF:ids:${studentIds.join(',')}`;
-    const cachedData = await redisClient.get(cachedKey);
-    if (cachedData) {
-      console.log(`Serving students for IDs from Redis cache`);
-      return JSON.parse(cachedData);
+    const user = await User.findByPk(userId);
+    if (!user) {
+      console.error('User not found for ID:', userId);
+      return;
     }
-
-    const students = await StudentData.findAll({
-      attributes: ['StudentName', 'Batch', 'DOB', 'Photo'],
-      where: { id: studentIds },
-      raw: true,
+    const generationTime = new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
+    const emailContent = `
+      <h2>ID Card Generation Report</h2>
+      <p><strong>User:</strong> ${user.username} (${user.email})</p>
+      <p><strong>Number of IDs generated:</strong> ${numberOfIds}</p>
+      <p><strong>Date and Time:</strong> ${generationTime}</p>
+    `;
+    await transporter.sendMail({
+      from: `"FLAME STS" <${process.env.EMAIL_USER}>`,
+      to: 'jofrey.joseph@flame.edu.in',
+      cc: 'jofreyjohnmrutu01@gmail.com',
+      subject: 'ID Card Generation Report',
+      html: emailContent,
     });
-
-    const formattedStudents = students.map(student => ({
-      ...student,
-      Batch: student.Batch ? student.Batch.slice(0, 2) : 'NA',
-    }));
-
-    await redisClient.setEx(cachedKey, 600, JSON.stringify(formattedStudents));
-    return formattedStudents;
   } catch (error) {
-    console.error('Error in getStudentsByIdsForPDF:', error);
-    throw error;
+    console.error('Error sending email:', error);
   }
 };
 
-// Fetch student photo
-const getStudentPhotoPath = async (photoId) => {
-  try {
-    const photoDir = '/opt/View/StudentTrackingSystem/server/Photos';
-    const extensions = ['.jpg', '.jpeg', '.png'];
-    for (const ext of extensions) {
-      const filePath = path.join(photoDir, `${photoId}${ext}`);
-      try {
-        await fs.access(filePath);
-        return filePath;
-      } catch (error) {
-        // File not found, try next extension
-      }
+const getPhotoPath = (photoId) => {
+  const photoDir = '/opt/View/StudentTrackingSystem/server/Photos';
+  const extensions = ['.jpg', '.jpeg', '.png'];
+  for (const ext of extensions) {
+    const filePath = path.join(photoDir, `${photoId}${ext}`);
+    if (fs.existsSync(filePath)) {
+      return filePath;
     }
-    return null;
-  } catch (error) {
-    console.error('Error in getStudentPhotoPath:', error);
-    throw error;
   }
+  console.warn(`Photo not found for ID ${photoId} in ${photoDir}`);
+  return null;
 };
 
-// Generate PDF with student IDs
-const generateStudentIDs = async (students) => {
-  try {
-    const templatePath = '/opt/View/StudentTrackingSystem/server/controllers/IDtemplate.pdf';
-    const templateBytes = await fs.readFile(templatePath);
-    const pdfDoc = await PDFDocument.load(templateBytes);
-
-    const studentsPerPage = 5;
-    const totalPages = Math.ceil(students.length / studentsPerPage);
-
-    for (let pageNum = 0; pageNum < totalPages; pageNum++) {
-      const page = pageNum === 0 ? pdfDoc.getPage(0) : pdfDoc.addPage();
-      const start = pageNum * studentsPerPage;
-      const end = Math.min(start + studentsPerPage, students.length);
-      const pageStudents = students.slice(start, end);
-
-      for (let i = 0; i < pageStudents.length; i++) {
-        const student = pageStudents[i];
-        const idPosition = ID_POSITIONS[i];
-
-        // Add photo with placeholder
-        const photoPath = await getStudentPhotoPath(student.Photo) || 
-          '/opt/View/StudentTrackingSystem/server/Photos/default-user.jpg';
-        const photoBuffer = await sharp(photoPath)
-          .resize(PHOTO_POS.width, PHOTO_POS.height)
-          .jpeg()
-          .toBuffer();
-        const photoImage = await pdfDoc.embedJpg(photoBuffer);
-        page.drawImage(photoImage, {
-          x: idPosition.x + PHOTO_POS.x,
-          y: idPosition.y + PHOTO_POS.y,
-          width: PHOTO_POS.width,
-          height: PHOTO_POS.height,
-        });
-
-        // Add text
-        page.drawText(student.StudentName || 'Unknown', {
-          x: idPosition.x + NAME_POS.x,
-          y: idPosition.y + NAME_POS.y,
-          size: 12,
-          color: rgb(0, 0, 0),
-        });
-        page.drawText(student.Batch, {
-          x: idPosition.x + BATCH_POS.x,
-          y: idPosition.y + BATCH_POS.y,
-          size: 12,
-          color: rgb(0, 0, 0),
-        });
-        page.drawText(student.DOB || 'N/A', {
-          x: idPosition.x + DOB_POS.x,
-          y: idPosition.y + DOB_POS.y,
-          size: 12,
-          color: rgb(0, 0, 0),
-        });
-      }
-    }
-
-    const pdfBytes = await pdfDoc.save();
-    const outputPath = path.join('/opt/View/StudentTrackingSystem/server/generated_pdfs', 
-      `student_ids_${Date.now()}.pdf`);
-    await fs.mkdir(path.dirname(outputPath), { recursive: true });
-    await fs.writeFile(outputPath, pdfBytes);
-    return outputPath;
-  } catch (error) {
-    console.error('Error in generateStudentIDs:', error);
-    throw error;
-  }
-};
-
-// Updated API endpoint to trigger PDF generation by student IDs
 const triggerPDFGeneration = async (req, res) => {
   try {
     const { studentIds } = req.body;
+    console.log('Received studentIds (StudentCvueNo):', studentIds);
+
     if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
       return res.status(400).json({ message: 'Student IDs are required and must be an array' });
     }
-    const students = await getStudentsByIdsForPDF(studentIds);
-    if (students.length === 0) {
-      return res.status(404).json({ message: 'No students found for the provided IDs' });
+
+    const parsedStudentCvueNos = studentIds
+      .map(id => parseInt(id, 10))
+      .filter(id => !isNaN(id));
+    if (parsedStudentCvueNos.length === 0) {
+      return res.status(400).json({ message: 'All student IDs must be valid numbers' });
     }
-    const pdfPath = await generateStudentIDs(students);
-    res.json({ message: 'PDF generated successfully', path: pdfPath });
+
+    const students = await getStudentsByIdsForPDF(parsedStudentCvueNos);
+    console.log('Students fetched:', students);
+    if (students.length === 0) {
+      return res.status(404).json({ message: 'No students found for the provided StudentCvueNo values' });
+    }
+
+    const studentsForPDF = students.map(student => {
+      const photoPath = getPhotoPath(student.Photo);
+      let photoBase64 = null;
+      if (photoPath) {
+        try {
+          photoBase64 = fs.readFileSync(photoPath).toString('base64');
+          console.log(`Photo encoded for ${student.StudentName}: ${photoPath}`);
+        } catch (err) {
+          console.error(`Failed to encode photo ${photoPath}:`, err);
+        }
+      }
+      return {
+        StudentName: student.StudentName || 'N/A',
+        StudentCvueNo: student.StudentCvueNo != null ? student.StudentCvueNo.toString() : 'N/A',
+        DOB: student.DOB ? new Date(student.DOB).toLocaleDateString('en-US', {
+          month: 'short',
+          day: '2-digit',
+          year: 'numeric'
+        }) : 'N/A',
+        Validity: student.Validity || 'N/A',
+        Blood: student.BloodGroup || 'N/A',
+        Batch: student.Batch || 'N/A',
+        Photo: photoBase64
+      };
+    });
+
+    // Define paths for template and output
+    const templatePath = '/opt/View/StudentTrackingSystem/server/controllers/IDtemplate.pdf';
+    const outputDir = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
+    const timestamp = Date.now();
+    const outputPath = path.join(outputDir, `student_ids_${timestamp}.pdf`);
+
+    if (!fs.existsSync(outputDir)) {
+      fs.mkdirSync(outputDir, { recursive: true });
+    }
+
+    const finalPdfDoc = await PDFDocument.create();
+    const templateBytes = fs.readFileSync(templatePath);
+    const studentsPerPage = 5;
+    const totalPages = Math.ceil(studentsForPDF.length / studentsPerPage);
+
+    const fieldNames = {
+      Name: 'StudentName',
+      StudentID: 'StudentCvueNo',
+      DOB: 'DOB',
+      Validity: 'Validity',
+      Blood: 'Blood',
+      Batch: 'Batch',
+      Photo: 'Photo'
+    };
+
+    for (let pageNum = 0; pageNum < totalPages; pageNum++) {
+      const pdfDoc = await PDFDocument.load(templateBytes);
+      const form = pdfDoc.getForm();
+      // Embed Helvetica-Bold for all text fields
+      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+      const page = pdfDoc.getPages()[0];
+      const start = pageNum * studentsPerPage;
+      const end = Math.min(start + studentsPerPage, studentsForPDF.length);
+      const pageStudents = studentsForPDF.slice(start, end);
+
+      for (let i = 0; i < pageStudents.length; i++) {
+        const student = pageStudents[i];
+        const slot = i; // 0 to 4
+
+        // Fill text fields
+        for (const [label, key] of Object.entries(fieldNames)) {
+          if (label === 'Photo') continue;
+
+          let fieldName = slot === 0 ? label : `${label} ${slot + 1}`;
+          try {
+            const field = form.getTextField(fieldName);
+            let value = student[key];
+
+            // Special logic for Batch: allow up to 3 chars only when starting with "PH"
+            if (label === 'Batch' && typeof value === 'string' && value.startsWith('PH')) {
+              if (value.length > 3) {
+                value = value.slice(0, 3);
+              }
+              // Also bump the field's MaxLen to 3
+              const acroField = field.acroField;
+              acroField.dict.set(
+                PDFName.of('MaxLen'),
+                PDFNumber.of(3)
+              );
+            }
+
+            console.log(`Setting ${fieldName} to "${value}"`);
+            field.setText(String(value));
+
+            // **Adjusted font-size**: larger for Name & StudentID, keep 8 for others
+            const fontSize = (label === 'Name' || label === 'StudentID') ? 10 : 8;
+            field.setFontSize(fontSize);
+
+            // Bold appearance
+            field.updateAppearances(boldFont);
+          } catch (err) {
+            console.warn(`Field ${fieldName} not found or error setting text:`, err);
+          }
+        }
+
+        // Place photo if available
+        if (student.Photo) {
+          let photoFieldName = slot === 0 ? 'Photo' : `Photo ${slot + 1}`;
+          try {
+            const photoField = form.getTextField(photoFieldName);
+            const widgets = photoField.acroField.getWidgets();
+            if (widgets.length) {
+              const widget = widgets[0];
+              const rect = widget.getRectangle();
+              const imageBytes = Buffer.from(student.Photo, 'base64');
+              const image = await pdfDoc.embedJpg(imageBytes);
+              const scale = Math.min(rect.width / image.width, rect.height / image.height);
+              const w = image.width * scale;
+              const h = image.height * scale;
+              const x = rect.x + (rect.width - w) / 2;
+              const y = rect.y + (rect.height - h) / 2;
+              page.drawImage(image, { x, y, width: w, height: h });
+            }
+          } catch (err) {
+            console.warn(`Error placing photo for ${photoFieldName}:`, err);
+          }
+        }
+      }
+
+      form.flatten();
+      const [copiedPage] = await finalPdfDoc.copyPages(pdfDoc, [0]);
+      finalPdfDoc.addPage(copiedPage);
+    }
+
+    const pdfBytes = await finalPdfDoc.save();
+    fs.writeFileSync(outputPath, pdfBytes);
+    console.log(`PDF saved to ${outputPath}`);
+
+    const pdfUrl = `/generated_pdfs/${path.basename(outputPath)}`;
+
+    // Send response
+    res.json({ message: 'PDF generated successfully', path: pdfUrl });
+
+    // Send email in the background if user is authenticated
+    if (req.user && req.user.userId) {
+      sendGenerationReportEmail(req.user.userId, studentIds.length);
+    } else {
+      console.error('User not authenticated');
+    }
   } catch (error) {
     console.error('Error in triggerPDFGeneration:', error);
     res.status(500).json({ message: 'Failed to generate PDF', error: error.message });
   }
 };
 
-module.exports = {
-  triggerPDFGeneration,
-  generateStudentIDs,
-};
+module.exports = { triggerPDFGeneration };

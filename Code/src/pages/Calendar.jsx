@@ -87,6 +87,16 @@ function Services() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
+  // Define gradient styles for buttons
+  const buttonBg = useColorModeValue(
+    'linear(to-r, blue.500, blue.400)',
+    'linear(to-r, purple.600, pink.400)'
+  );
+  const buttonHoverBg = useColorModeValue(
+    'linear(to-r, blue.300, blue.200)',
+    'linear(to-r, purple.500, pink.300)'
+  );
+
   useEffect(() => {
     loadData();
     loadUsers();
@@ -599,16 +609,40 @@ function Services() {
           <Flex justify="space-between" align="center" mb={3}>
             <Text fontSize="2xl" fontWeight="bold">Queue Services</Text>
             <HStack spacing={3}>
-              <Button leftIcon={<MapPinIcon className="h-5 w-5" />} onClick={() => openModal('location')} colorScheme="teal">
+              <Button
+                bgGradient={buttonBg}
+                color="white"
+                _hover={{ bgGradient: buttonHoverBg }}
+                leftIcon={<MapPinIcon className="h-5 w-5" />}
+                onClick={() => openModal('location')}
+              >
                 Location
               </Button>
-              <Button leftIcon={<BuildingOfficeIcon className="h-5 w-5" />} onClick={() => openModal('organization')} colorScheme="teal">
+              <Button
+                bgGradient={buttonBg}
+                color="white"
+                _hover={{ bgGradient: buttonHoverBg }}
+                leftIcon={<BuildingOfficeIcon className="h-5 w-5" />}
+                onClick={() => openModal('organization')}
+              >
                 Organization
               </Button>
-              <Button leftIcon={<UsersIcon className="h-5 w-5" />} onClick={() => openModal('department')} colorScheme="teal">
+              <Button
+                bgGradient={buttonBg}
+                color="white"
+                _hover={{ bgGradient: buttonHoverBg }}
+                leftIcon={<UsersIcon className="h-5 w-5" />}
+                onClick={() => openModal('department')}
+              >
                 Department
               </Button>
-              <Button leftIcon={<PlusIcon className="h-5 w-5" />} onClick={onAssignOpen} colorScheme="blue">
+              <Button
+                bgGradient={buttonBg}
+                color="white"
+                _hover={{ bgGradient: buttonHoverBg }}
+                leftIcon={<PlusIcon className="h-5 w-5" />}
+                onClick={onAssignOpen}
+              >
                 Assign Counter
               </Button>
             </HStack>

@@ -19,8 +19,13 @@ import {
   Td,
   Button,
   TableContainer,
+  Menu,
+  MenuButton,
+  MenuList,
+  MenuItem,
+  IconButton,
 } from '@chakra-ui/react';
-import { FaClock, FaUserPlus, FaCalendarCheck, FaCheckCircle, FaHandPaper, FaStop } from 'react-icons/fa';
+import { FaClock, FaUserPlus, FaCalendarCheck, FaCheckCircle, FaHandPaper, FaStop, FaArrowRight } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
 import { emitGrabGesture } from '../services/Gesture';
 
@@ -30,6 +35,7 @@ function QueueGrabber() {
   const [waitingQueues, setWaitingQueues] = useState([]);
   const [activeQueues, setActiveQueues] = useState([]);
   const [completedQueues, setCompletedQueues] = useState([]);
+  const [counters, setCounters] = useState([]);
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString());
   const [fontSize, setFontSize] = useState('md');
 
@@ -50,6 +56,16 @@ function QueueGrabber() {
     return () => window.removeEventListener('resize', updateFontSize);
   }, []);
 
+  // Fetch counters
+  const fetchCounters = useCallback(async () => {
+    try {
+      const countersData = await queueDashboardService.getDepartmentCounters();
+      setCounters(countersData);
+    } catch (error) {
+      console.error('Failed to fetch counters:', error);
+    }
+  }, []);
+
   // Debounced fetchData to prevent frequent updates
   const fetchData = useCallback(async () => {
     try {
@@ -67,6 +83,7 @@ function QueueGrabber() {
   }, []);
 
   useEffect(() => {
+    fetchCounters();
     fetchData();
 
     let debounceTimeout;
@@ -86,7 +103,7 @@ function QueueGrabber() {
       clearTimeout(debounceTimeout);
       clearInterval(timeInterval);
     };
-  }, [fetchData]);
+  }, [fetchData, fetchCounters]);
 
   const handleSetQueueOn = async (id) => {
     try {
@@ -104,6 +121,15 @@ function QueueGrabber() {
       fetchData();
     } catch (error) {
       console.error('Failed to set queue to OFF:', error);
+    }
+  };
+
+  const handleMoveQueue = async (queueId, newCounterId) => {
+    try {
+      await queueDashboardService.moveQueueToCounter(queueId, newCounterId);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to move queue to new counter:', error);
     }
   };
 
@@ -189,15 +215,36 @@ function QueueGrabber() {
                       <Td fontSize={fontSize}>{queue.EmployeeName}</Td>
                       <Td fontSize={fontSize}>{queue.Counter ? queue.Counter.CounterName : 'N/A'}</Td>
                       <Td>
-                        <Button
-                          size="sm"
-                          colorScheme="red"
-                          fontSize={fontSize}
-                          leftIcon={<Icon as={FaStop} />}
-                          onClick={() => handleSetQueueOff(queue.id)}
-                        >
-                          End
-                        </Button>
+                        <HStack spacing={2}>
+                          <Menu>
+                            <MenuButton
+                              as={IconButton}
+                              icon={<FaArrowRight />}
+                              variant="outline"
+                              size="sm"
+                              aria-label="Move to next counter"
+                            />
+                            <MenuList>
+                              {counters
+                                .filter(counter => counter.id !== queue.CounterId)
+                                .map(counter => (
+                                  <MenuItem
+                                    key={counter.id}
+                                    onClick={() => handleMoveQueue(queue.id, counter.id)}
+                                  >
+                                    {counter.CounterName}
+                                  </MenuItem>
+                                ))}
+                            </MenuList>
+                          </Menu>
+                          <IconButton
+                            icon={<FaStop />}
+                            colorScheme="red"
+                            size="sm"
+                            aria-label="End service"
+                            onClick={() => handleSetQueueOff(queue.id)}
+                          />
+                        </HStack>
                       </Td>
                     </Tr>
                   ))}

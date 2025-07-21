@@ -87,6 +87,28 @@ class QueueDashboardService {
       throw error;
     }
   }
+
+  async getDepartmentCounters() {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.get(`${API_URL}/counters`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching department counters:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async moveQueueToCounter(id, newCounterId) {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.put(`${API_URL}/${id}/move`, { newCounterId }, { headers });
+      return response.data;
+    } catch (error) {
+      console.error(`Error moving queue ${id} to counter ${newCounterId}:`, error.response?.data || error.message);
+      throw error;
+    }
+  }
 }
 
 export const queueDashboardService = new QueueDashboardService();

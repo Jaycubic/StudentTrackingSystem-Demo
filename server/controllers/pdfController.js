@@ -1,4 +1,4 @@
-const { PDFDocument, StandardFonts, PDFName, PDFNumber } = require('pdf-lib');
+const { PDFDocument, StandardFonts, PDFName, PDFNumber, rgb } = require('pdf-lib');
 const path = require('path');
 const fs = require('fs');
 const { getStudentsByIdsForPDF } = require('../service/studentService');
@@ -16,14 +16,10 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// Function to send email report
 const sendGenerationReportEmail = async (userId, numberOfIds) => {
   try {
     const user = await User.findByPk(userId);
-    if (!user) {
-      console.error('User not found for ID:', userId);
-      return;
-    }
+    if (!user) return console.error('User not found for ID:', userId);
     const generationTime = new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
     const emailContent = `
       <h2>ID Card Generation Report</h2>
@@ -38,188 +34,191 @@ const sendGenerationReportEmail = async (userId, numberOfIds) => {
       subject: 'ID Card Generation Report',
       html: emailContent,
     });
-  } catch (error) {
-    console.error('Error sending email:', error);
+  } catch (err) {
+    console.error('Error sending email:', err);
   }
 };
 
 const getPhotoPath = (photoId) => {
   const photoDir = '/opt/View/StudentTrackingSystem/server/Photos';
-  const extensions = ['.jpg', '.jpeg', '.png'];
-  for (const ext of extensions) {
-    const filePath = path.join(photoDir, `${photoId}${ext}`);
-    if (fs.existsSync(filePath)) {
-      return filePath;
-    }
+  for (const ext of ['.jpg', '.jpeg', '.png']) {
+    const file = path.join(photoDir, `${photoId}${ext}`);
+    if (fs.existsSync(file)) return file;
   }
-  console.warn(`Photo not found for ID ${photoId} in ${photoDir}`);
+  console.warn(`Photo not found for ID ${photoId}`);
   return null;
 };
 
 const triggerPDFGeneration = async (req, res) => {
   try {
     const { studentIds } = req.body;
-    console.log('Received studentIds (StudentCvueNo):', studentIds);
-
-    if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
+    if (!Array.isArray(studentIds) || studentIds.length === 0) {
       return res.status(400).json({ message: 'Student IDs are required and must be an array' });
     }
 
-    const parsedStudentCvueNos = studentIds
-      .map(id => parseInt(id, 10))
-      .filter(id => !isNaN(id));
-    if (parsedStudentCvueNos.length === 0) {
+    const ids = studentIds.map(Number).filter(n => !isNaN(n));
+    if (ids.length === 0) {
       return res.status(400).json({ message: 'All student IDs must be valid numbers' });
     }
 
-    const students = await getStudentsByIdsForPDF(parsedStudentCvueNos);
-    console.log('Students fetched:', students);
-    if (students.length === 0) {
-      return res.status(404).json({ message: 'No students found for the provided StudentCvueNo values' });
+    const students = await getStudentsByIdsForPDF(ids);
+    if (!students.length) {
+      return res.status(404).json({ message: 'No students found for those IDs' });
     }
 
-    const studentsForPDF = students.map(student => {
-      const photoPath = getPhotoPath(student.Photo);
+    // Prepare student data
+    const studentsForPDF = students.map(s => {
+      const photoPath = getPhotoPath(s.Photo);
       let photoBase64 = null;
       if (photoPath) {
         try {
           photoBase64 = fs.readFileSync(photoPath).toString('base64');
-          console.log(`Photo encoded for ${student.StudentName}: ${photoPath}`);
-        } catch (err) {
-          console.error(`Failed to encode photo ${photoPath}:`, err);
+        } catch (e) {
+          console.error('Photo encode error:', e);
         }
       }
       return {
-        StudentName: student.StudentName || 'N/A',
-        StudentCvueNo: student.StudentCvueNo != null ? student.StudentCvueNo.toString() : 'N/A',
-        DOB: student.DOB ? new Date(student.DOB).toLocaleDateString('en-US', {
-          month: 'short',
-          day: '2-digit',
-          year: 'numeric'
-        }) : 'N/A',
-        Validity: student.Validity || 'N/A',
-        Blood: student.BloodGroup || 'N/A',
-        Batch: student.Batch || 'N/A',
+        StudentName: s.StudentName || 'N/A',
+        StudentCvueNo: s.StudentCvueNo?.toString() || 'N/A',
+        DOB: s.DOB
+          ? new Date(s.DOB).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
+          : 'N/A',
+        Validity: s.Validity || 'N/A',
+        Blood: s.BloodGroup || 'N/A',
+        Batch: s.Batch || 'N/A',
         Photo: photoBase64
       };
     });
 
-    // Define paths for template and output
+    // Paths
     const templatePath = '/opt/View/StudentTrackingSystem/server/controllers/IDtemplate.pdf';
     const outputDir = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
-    const timestamp = Date.now();
-    const outputPath = path.join(outputDir, `student_ids_${timestamp}.pdf`);
+    if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
+    const outputPath = path.join(outputDir, `student_ids_${Date.now()}.pdf`);
 
-    if (!fs.existsSync(outputDir)) {
-      fs.mkdirSync(outputDir, { recursive: true });
-    }
-
-    const finalPdfDoc = await PDFDocument.create();
+    // Load template
     const templateBytes = fs.readFileSync(templatePath);
+    const finalDoc = await PDFDocument.create();
     const studentsPerPage = 5;
-    const totalPages = Math.ceil(studentsForPDF.length / studentsPerPage);
+    const pagesNeeded = Math.ceil(studentsForPDF.length / studentsPerPage);
 
-    const fieldNames = {
-      Name: 'StudentName',
-      StudentID: 'StudentCvueNo',
-      DOB: 'DOB',
-      Validity: 'Validity',
-      Blood: 'Blood',
-      Batch: 'Batch',
-      Photo: 'Photo'
-    };
+    // Font reference
+    const nameFont = StandardFonts.HelveticaBold;
 
-    for (let pageNum = 0; pageNum < totalPages; pageNum++) {
-      const pdfDoc = await PDFDocument.load(templateBytes);
-      const form = pdfDoc.getForm();
-      // Embed Helvetica-Bold for all text fields
-      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    for (let p = 0; p < pagesNeeded; p++) {
+      const pdf = await PDFDocument.load(templateBytes);
+      const form = pdf.getForm();
+      const boldFont = await pdf.embedFont(nameFont);
+      const page = pdf.getPages()[0];
 
-      const page = pdfDoc.getPages()[0];
-      const start = pageNum * studentsPerPage;
-      const end = Math.min(start + studentsPerPage, studentsForPDF.length);
-      const pageStudents = studentsForPDF.slice(start, end);
+      const slice = studentsForPDF.slice(p * studentsPerPage, (p + 1) * studentsPerPage);
 
-      for (let i = 0; i < pageStudents.length; i++) {
-        const student = pageStudents[i];
-        const slot = i; // 0 to 4
-
-        // Fill text fields
-        for (const [label, key] of Object.entries(fieldNames)) {
-          if (label === 'Photo') continue;
-
-          let fieldName = slot === 0 ? label : `${label} ${slot + 1}`;
+      // 1) Fill text fields: Name, StudentID, DOB, Validity, Blood
+      for (let i = 0; i < slice.length; i++) {
+        const student = slice[i];
+        const slot = i + 1; // 1–5
+        for (const label of ['Name', 'StudentID', 'DOB', 'Validity', 'Blood']) {
+          const fieldName = label + (slot > 1 ? ` ${slot}` : '');
           try {
             const field = form.getTextField(fieldName);
-            let value = student[key];
-
-            // Special logic for Batch: allow up to 3 chars only when starting with "PH"
-            if (label === 'Batch' && typeof value === 'string' && value.startsWith('PH')) {
-              if (value.length > 3) {
-                value = value.slice(0, 3);
-              }
-              // Also bump the field's MaxLen to 3
-              const acroField = field.acroField;
-              acroField.dict.set(
-                PDFName.of('MaxLen'),
-                PDFNumber.of(3)
-              );
+            let txt;
+            if (label === 'Name') txt = student.StudentName;
+            else if (label === 'StudentID') txt = student.StudentCvueNo;
+            else {
+              // DOB, Validity, Blood
+              const key = label === 'DOB' ? 'DOB' : label === 'Validity' ? 'Validity' : 'Blood';
+              txt = `: ${student[key]}`;
             }
-
-            console.log(`Setting ${fieldName} to "${value}"`);
-            field.setText(String(value));
-
-            // **Adjusted font-size**: larger for Name & StudentID, keep 8 for others
-            const fontSize = (label === 'Name' || label === 'StudentID') ? 10 : 8;
-            field.setFontSize(fontSize);
-
-            // Bold appearance
+            field.setText(txt);
+            const size = (label === 'Name' || label === 'StudentID') ? 10 : 8;
+            field.setFontSize(size);
             field.updateAppearances(boldFont);
-          } catch (err) {
-            console.warn(`Field ${fieldName} not found or error setting text:`, err);
-          }
-        }
-
-        // Place photo if available
-        if (student.Photo) {
-          let photoFieldName = slot === 0 ? 'Photo' : `Photo ${slot + 1}`;
-          try {
-            const photoField = form.getTextField(photoFieldName);
-            const widgets = photoField.acroField.getWidgets();
-            if (widgets.length) {
-              const widget = widgets[0];
-              const rect = widget.getRectangle();
-              const imageBytes = Buffer.from(student.Photo, 'base64');
-              const image = await pdfDoc.embedJpg(imageBytes);
-              const scale = Math.min(rect.width / image.width, rect.height / image.height);
-              const w = image.width * scale;
-              const h = image.height * scale;
-              const x = rect.x + (rect.width - w) / 2;
-              const y = rect.y + (rect.height - h) / 2;
-              page.drawImage(image, { x, y, width: w, height: h });
-            }
-          } catch (err) {
-            console.warn(`Error placing photo for ${photoFieldName}:`, err);
+          } catch (_) {
+            // field might not exist on template—ignore
           }
         }
       }
 
+      // 2) Draw Batch manually in white
+      for (let i = 0; i < slice.length; i++) {
+        const student = slice[i];
+        let batch = student.Batch;
+        if (typeof batch === 'string' && batch.startsWith('PH') && batch.length > 3) {
+          batch = batch.slice(0, 3);
+        }
+        const fieldName = 'Batch' + (i > 0 ? ` ${i + 1}` : '');
+        try {
+          const acroField = form.getTextField(fieldName).acroField;
+          acroField.dict.set(PDFName.of('MaxLen'), PDFNumber.of(3));
+          const widget = acroField.getWidgets()[0];
+          const { x, y, width, height } = widget.getRectangle();
+
+          const fontSize = 8;
+          const textWidth = boldFont.widthOfTextAtSize(batch, fontSize);
+          const textHeight = boldFont.heightAtSize(fontSize);
+          const drawX = x + (width - textWidth) / 2;
+          const drawY = y + (height - textHeight) / 2;
+
+          page.drawText(batch, {
+            x: drawX,
+            y: drawY,
+            size: fontSize,
+            font: boldFont,
+            color: rgb(1, 1, 1),
+          });
+        } catch (e) {
+          console.warn(`Batch draw failed for ${fieldName}:`, e);
+        }
+      }
+
+      // 3) **Re‑added**: Place photos
+      for (let i = 0; i < slice.length; i++) {
+        const student = slice[i];
+        if (!student.Photo) continue; // skip if no photo
+        const slotIndex = i + 1;
+        const photoFieldName = slotIndex === 1 ? 'Photo' : `Photo ${slotIndex}`;
+        try {
+          const photoField = form.getTextField(photoFieldName);
+          const widgets = photoField.acroField.getWidgets();
+          if (widgets.length) {
+            const widget = widgets[0];
+            const rect = widget.getRectangle();
+            const imageBytes = Buffer.from(student.Photo, 'base64');
+            // Try JPG first; if it fails use PNG
+            let embeddedImage;
+            try {
+              embeddedImage = await pdf.embedJpg(imageBytes);
+            } catch {
+              embeddedImage = await pdf.embedPng(imageBytes);
+            }
+            // scale to fit
+            const scale = Math.min(rect.width / embeddedImage.width, rect.height / embeddedImage.height);
+            const w = embeddedImage.width * scale;
+            const h = embeddedImage.height * scale;
+            const x = rect.x + (rect.width - w) / 2;
+            const y = rect.y + (rect.height - h) / 2;
+            page.drawImage(embeddedImage, { x, y, width: w, height: h });
+          }
+        } catch (err) {
+          console.warn(`Error placing photo for ${photoFieldName}:`, err);
+        }
+      }
+
       form.flatten();
-      const [copiedPage] = await finalPdfDoc.copyPages(pdfDoc, [0]);
-      finalPdfDoc.addPage(copiedPage);
+      const [copiedPage] = await finalDoc.copyPages(pdf, [0]);
+      finalDoc.addPage(copiedPage);
     }
 
-    const pdfBytes = await finalPdfDoc.save();
+    // Save and write
+    const pdfBytes = await finalDoc.save();
     fs.writeFileSync(outputPath, pdfBytes);
     console.log(`PDF saved to ${outputPath}`);
 
     const pdfUrl = `/generated_pdfs/${path.basename(outputPath)}`;
-
-    // Send response
     res.json({ message: 'PDF generated successfully', path: pdfUrl });
 
-    // Send email in the background if user is authenticated
-    if (req.user && req.user.userId) {
+    // Send email report if authenticated
+    if (req.user?.userId) {
       sendGenerationReportEmail(req.user.userId, studentIds.length);
     } else {
       console.error('User not authenticated');

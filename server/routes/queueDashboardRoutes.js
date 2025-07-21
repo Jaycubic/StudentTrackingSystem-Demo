@@ -23,5 +23,7 @@ router.get('/completed', validateToken, queueDashboardController.getCompletedQue
 router.put('/:id/on', validateToken, queueDashboardController.setQueueOn);
 router.put('/:id/off', validateToken, queueDashboardController.setQueueOff);
 router.delete('/:id', validateToken, queueDashboardController.deleteQueue);
+router.get('/counters', validateToken, queueDashboardController.getDepartmentCounters);
+router.put('/:id/move', validateToken, queueDashboardController.moveQueueToCounter);
 
 module.exports = router;

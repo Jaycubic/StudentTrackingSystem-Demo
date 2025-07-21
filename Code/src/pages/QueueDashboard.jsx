@@ -1,5 +1,4 @@
-// QueueDashboard.jsx
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { io } from "socket.io-client";
 import {
   Box,
@@ -27,8 +26,12 @@ import {
   ModalBody,
   ModalFooter,
   useToast,
+  Menu,
+  MenuButton,
+  MenuList,
+  MenuItem,
 } from '@chakra-ui/react';
-import { FaClock, FaUserPlus, FaCalendarCheck, FaTrash } from 'react-icons/fa';
+import { FaClock, FaUserPlus, FaCalendarCheck, FaTrash, FaArrowRight } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
 
 const socket = io('https://studenttracking.in:5173');
@@ -36,6 +39,8 @@ const socket = io('https://studenttracking.in:5173');
 function QueueDashboard() {
   const [waitingQueues, setWaitingQueues] = useState([]);
   const [activeQueues, setActiveQueues] = useState([]);
+  const [counters, setCounters] = useState([]);
+  const [updatedQueueIds, setUpdatedQueueIds] = useState([]);
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString());
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [fontSize, setFontSize] = useState('md');
@@ -44,6 +49,7 @@ function QueueDashboard() {
     () => new Audio('https://studenttracking.in:5173/api/queue-dashboard/sounds/ding-dong.wav'),
     []
   );
+  const prevActiveQueuesRef = useRef([]);
 
   // toggle zoom + video
   const [videoVisible, setVideoVisible] = useState(false);
@@ -88,6 +94,32 @@ function QueueDashboard() {
     };
   }, [fetchData, audio]);
 
+  // fetch counters
+  useEffect(() => {
+    const fetchCounters = async () => {
+      try {
+        const data = await queueDashboardService.getDepartmentCounters();
+        setCounters(data);
+      } catch (e) {
+        console.error('Failed to fetch counters:', e);
+      }
+    };
+    fetchCounters();
+  }, []);
+
+  // detect counter changes for animation
+  useEffect(() => {
+    const updatedIds = activeQueues.filter(newQ => {
+      const prevQ = prevActiveQueuesRef.current.find(p => p.id === newQ.id);
+      return prevQ && prevQ.CounterId !== newQ.CounterId;
+    }).map(q => q.id);
+    if (updatedIds.length > 0) {
+      setUpdatedQueueIds(updatedIds);
+      setTimeout(() => setUpdatedQueueIds([]), 1000);
+    }
+    prevActiveQueuesRef.current = activeQueues;
+  }, [activeQueues]);
+
   // handlers
   const handleSetQueueOn = id => queueDashboardService.setQueueOn(id).then(fetchData).catch(console.error);
   const handleSetQueueOff = id => queueDashboardService.setQueueOff(id).then(fetchData).catch(console.error);
@@ -99,6 +131,14 @@ function QueueDashboard() {
     } catch (e) {
       console.error(e);
       toast({ title: 'Error deleting', status: 'error', duration: 3000 });
+    }
+  };
+  const handleMoveQueue = async (id, newCounterId) => {
+    try {
+      await queueDashboardService.moveQueueToCounter(id, newCounterId);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to move queue:', error);
     }
   };
 
@@ -117,6 +157,18 @@ function QueueDashboard() {
     <Box position="relative" p={{ base: 4, md: 8 }} bg={useColorModeValue('gray.50','gray.800')}>
       {/* inline CSS */}
       <style>{`
+        @keyframes heartbeat {
+          0% { transform: scale(1); }
+          20% { transform: scale(1.05); }
+          40% { transform: scale(1); }
+          60% { transform: scale(1.05); }
+          80% { transform: scale(1); }
+          100% { transform: scale(1); }
+        }
+        .heartbeat {
+          display: inline-block;
+          animation: heartbeat 0.5s ease-in-out;
+        }
         @keyframes scrollUp { 0% {transform:translateY(0);} 100% {transform:translateY(-50%);} }
         .scroll-container { overflow:hidden; height:300px; }
         .scroll-content { animation:scrollUp 20s linear infinite; }
@@ -190,14 +242,44 @@ function QueueDashboard() {
               </Thead>
               <Tbody>
                 {activeQueues.map(q => (
-                  <Tr key={q.id} className="active-pulse">
-                    <Td fontSize={fontSize}>{q.EmployeeId}</Td>
-                    <Td fontSize={fontSize}>{q.EmployeeName}</Td>
-                    <Td fontSize={fontSize}>{q.Counter?.CounterName ?? 'N/A'}</Td>
+                  <Tr key={q.id}>
+                    <Td fontSize={fontSize}>
+                      <span className={updatedQueueIds.includes(q.id) ? 'heartbeat' : ''}>
+                        {q.EmployeeId}
+                      </span>
+                    </Td>
+                    <Td fontSize={fontSize}>
+                      <span className={updatedQueueIds.includes(q.id) ? 'heartbeat' : ''}>
+                        {q.EmployeeName}
+                      </span>
+                    </Td>
+                    <Td fontSize={fontSize}>
+                      <span className={updatedQueueIds.includes(q.id) ? 'heartbeat' : ''}>
+                        {q.Counter?.CounterName ?? 'N/A'}
+                      </span>
+                    </Td>
                     <Td>
-                      <Button size="sm" colorScheme="red" fontSize={fontSize} onClick={()=>handleSetQueueOff(q.id)}>
-                        End
-                      </Button>
+                      {q.isOwnCounter ? (
+                        <HStack spacing={2}>
+                          <Button size="sm" colorScheme="red" fontSize={fontSize} onClick={() => handleSetQueueOff(q.id)}>
+                            End
+                          </Button>
+                          <Menu>
+                            <MenuButton as={Button} rightIcon={<FaArrowRight />} size="sm" fontSize={fontSize}>
+                              Move
+                            </MenuButton>
+                            <MenuList>
+                              {counters.filter(c => c.id !== q.CounterId).map(counter => (
+                                <MenuItem key={counter.id} onClick={() => handleMoveQueue(q.id, counter.id)}>
+                                  {counter.CounterName}
+                                </MenuItem>
+                              ))}
+                            </MenuList>
+                          </Menu>
+                        </HStack>
+                      ) : (
+                        <Text fontSize={fontSize}>Assigned to {q.Counter?.CounterName}</Text>
+                      )}
                     </Td>
                   </Tr>
                 ))}

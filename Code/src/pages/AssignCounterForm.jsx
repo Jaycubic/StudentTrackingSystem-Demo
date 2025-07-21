@@ -104,21 +104,52 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
     return () => clearTimeout(timer);
   }, [formData.employeeCode]);
 
+  const validateField = (name, value) => {
+    switch (name) {
+      case 'employeeCode':
+        return value.trim() ? '' : 'Employee Code is required';
+      case 'employeeName':
+        return value.trim() ? '' : 'Employee Name is required';
+      case 'department':
+        return value ? '' : 'Department is required_dont worry about it required';
+      case 'counter':
+        return value ? '' : 'Counter is required';
+      case 'username':
+        if (!value.trim()) return 'Username is required';
+        if (value.length < 2) return 'Username must be at least 2 characters';
+        return '';
+      case 'email':
+        if (!value.trim()) return 'Email is required';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Please enter a valid email address';
+        return '';
+      case 'password':
+        if (!value) return 'Password is required';
+        if (value.length <= 6) return 'Password must be longer than 6 characters';
+        return '';
+      case 'confirmPassword':
+        if (value !== formData.password) return 'Passwords do not match';
+        return '';
+      default:
+        return '';
+    }
+  };
+
   const validateForm = () => {
     const newErrors = {};
-    if (!formData.employeeCode.trim()) newErrors.employeeCode = 'Employee Code is required';
-    if (!formData.employeeName.trim()) newErrors.employeeName = 'Employee Name is required';
-    if (!formData.department) newErrors.department = 'Department is required';
-    if (!formData.counter) newErrors.counter = 'Counter is required';
-    if (!formData.username.trim()) newErrors.username = 'Username is required';
-    else if (formData.username.length < 2) newErrors.username = 'Username must be at least 2 characters';
-    if (!formData.email.trim()) newErrors.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = 'Please enter a valid email address';
-    if (!formData.password || formData.password.length <= 6) newErrors.password = 'Password must be longer than 6 characters';
-    if (formData.password !== formData.confirmPassword) newErrors.confirmPassword = 'Passwords do not match';
-
+    Object.keys(formData).forEach(key => {
+      const error = validateField(key, formData[key]);
+      if (error) newErrors[key] = error;
+    });
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
+  };
+
+  const handleBlur = (e) => {
+    // Skip validation if the counter modal is open
+    if (isCounterModalOpen) return;
+    const { name, value } = e.target;
+    const error = validateField(name, value);
+    setErrors(prev => ({ ...prev, [name]: error }));
   };
 
   const handleSubmit = async (e) => {
@@ -202,6 +233,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
 
   const handleCounterSubmit = async (e) => {
     e.preventDefault();
+    e.stopPropagation(); // Prevent event from bubbling up to the main form
     if (validateCounterForm()) {
       try {
         await counterService.createCounter(counterFormData);
@@ -227,7 +259,7 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
     } else {
       toast({
         title: 'Form Validation Error',
-        description: 'Please check the form for errors',
+        description: 'Please check the counter form for errors',
         status: 'error',
         duration: 3000,
       });
@@ -253,8 +285,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             name="employeeCode"
             value={formData.employeeCode}
             onChange={handleChange}
+            onBlur={handleBlur}
             placeholder="Enter employee code"
-            onBlur={() => validateForm()}
           />
           <FormErrorMessage>{errors.employeeCode}</FormErrorMessage>
         </FormControl>
@@ -265,8 +297,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             name="employeeName"
             value={formData.employeeName}
             onChange={handleChange}
+            onBlur={handleBlur}
             placeholder="Enter employee name"
-            onBlur={() => validateForm()}
           />
           <FormErrorMessage>{errors.employeeName}</FormErrorMessage>
         </FormControl>
@@ -277,8 +309,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             name="department"
             value={formData.department}
             onChange={handleChange}
+            onBlur={handleBlur}
             placeholder="Select department"
-            onBlur={() => validateForm()}
           >
             {departments.map(dept => (
               <option key={dept.id} value={dept.departmentName}>{dept.departmentName}</option>
@@ -293,8 +325,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             name="counter"
             value={formData.counter}
             onChange={handleChange}
+            onBlur={handleBlur}
             placeholder="Select counter"
-            onBlur={() => validateForm()}
             isDisabled={!formData.department}
           >
             {counters
@@ -312,8 +344,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             name="username"
             value={formData.username}
             onChange={handleChange}
+            onBlur={handleBlur}
             placeholder="Enter username"
-            onBlur={() => validateForm()}
           />
           <FormErrorMessage>{errors.username}</FormErrorMessage>
         </FormControl>
@@ -325,8 +357,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
             type="email"
             value={formData.email}
             onChange={handleChange}
+            onBlur={handleBlur}
             placeholder="Enter email address"
-            onBlur={() => validateForm()}
           />
           <FormErrorMessage>{errors.email}</FormErrorMessage>
         </FormControl>
@@ -339,8 +371,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
               type={showPassword ? 'text' : 'password'}
               value={formData.password}
               onChange={handleChange}
+              onBlur={handleBlur}
               placeholder="Enter password"
-              onBlur={() => validateForm()}
             />
             <InputRightElement>
               <IconButton
@@ -361,8 +393,8 @@ function AssignCounterForm({ departments, onSubmit, onCancel }) {
               type={showConfirmPassword ? 'text' : 'password'}
               value={formData.confirmPassword}
               onChange={handleChange}
+              onBlur={handleBlur}
               placeholder="Confirm password"
-              onBlur={() => validateForm()}
             />
             <InputRightElement>
               <IconButton

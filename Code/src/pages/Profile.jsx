@@ -102,7 +102,7 @@ function Settings() {
   return (
     <Box p={8}>
       <PageHeader
-        title="Settings"
+        title="Documentation & License"
         description="View legal documents and documentation"
       />
       <Card>

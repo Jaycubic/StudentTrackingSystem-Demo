@@ -226,3 +226,58 @@ exports.deleteQueue = async (req, res) => {
     res.status(500).json({ message: "Internal server error" });
   }
 };
+
+// Get counters for the user's department
+exports.getDepartmentCounters = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const user = await User.findByPk(userId, {
+      include: [Counter]
+    });
+    if (!user || !user.Counter) {
+      return res.status(400).json({ message: "User is not associated with a counter" });
+    }
+    const departmentName = user.Counter.DepartmentName;
+    const counters = await Counter.findAll({
+      where: { DepartmentName: departmentName },
+      attributes: ['id', 'CounterName']
+    });
+    res.status(200).json(counters);
+  } catch (error) {
+    console.error("Error fetching department counters:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+// Move queue to another counter
+exports.moveQueueToCounter = async (req, res) => {
+  try {
+    const queueId = req.params.id;
+    const { newCounterId } = req.body;
+    const userId = req.user.userId;
+    const user = await User.findByPk(userId, {
+      include: [Counter]
+    });
+    if (!user || !user.CounterId) {
+      return res.status(400).json({ message: "User is not associated with a counter" });
+    }
+    const currentCounterId = user.CounterId;
+    const queue = await Queue.findByPk(queueId);
+    if (!queue) {
+      return res.status(404).json({ message: "Queue entry not found" });
+    }
+    if (queue.status !== 'ON' || queue.CounterId !== currentCounterId) {
+      return res.status(400).json({ message: "Queue is not active or not assigned to this counter" });
+    }
+    const newCounter = await Counter.findByPk(newCounterId);
+    if (!newCounter || newCounter.DepartmentName !== user.Counter.DepartmentName) {
+      return res.status(400).json({ message: "Invalid counter for the department" });
+    }
+    await queue.update({ CounterId: newCounterId });
+    io.emit('queueUpdate', queue);
+    res.status(200).json({ message: "Queue moved to new counter successfully", queue });
+  } catch (error) {
+    console.error("Error moving queue to new counter:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};

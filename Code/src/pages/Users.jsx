@@ -76,6 +76,15 @@ function Users() {
   const userIconBg = useColorModeValue('vrv.100', 'vrv.900');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
+  const buttonBg = useColorModeValue(
+    'linear(to-r, blue.500, blue.400)',
+    'linear(to-r, purple.600, pink.400)'
+  );
+  const buttonHoverBg = useColorModeValue(
+    'linear(to-r, blue.300, blue.200)',
+    'linear(to-r, purple.500, pink.300)'
+  );
+
   const [filters, setFilters] = useState({ search: '', role: '', status: '' });
   const statuses = ['Active', 'Inactive'];
   const displayMode = useBreakpointValue({ base: 'mobile', md: 'desktop' });
@@ -217,10 +226,22 @@ function Users() {
           <Flex justify="space-between" align="center" mb={4}>
             <Text fontSize="2xl" fontWeight="bold">Users</Text>
             <HStack spacing={3}>
-              <Button leftIcon={<PlusIcon className="h-5 w-5" />} onClick={handleAddUser} colorScheme="blue">
+              <Button
+                bgGradient={buttonBg}
+                color="white"
+                _hover={{ bgGradient: buttonHoverBg }}
+                leftIcon={<PlusIcon className="h-5 w-5" />}
+                onClick={handleAddUser}
+              >
                 Add User
               </Button>
-              <Button leftIcon={<KeyIcon className="h-5 w-5" />} onClick={openRoles} colorScheme="blue">
+              <Button
+                bgGradient={buttonBg}
+                color="white"
+                _hover={{ bgGradient: buttonHoverBg }}
+                leftIcon={<KeyIcon className="h-5 w-5" />}
+                onClick={openRoles}
+              >
                 Roles
               </Button>
             </HStack>
