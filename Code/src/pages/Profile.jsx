@@ -13,6 +13,7 @@ import {
   Heading,
   List,
   ListItem,
+  useColorModeValue,
 } from '@chakra-ui/react';
 import { legalDocumentService } from '../services/LegalDocumentService';
 import PageHeader from '../components/layout/PageHeader';
@@ -82,6 +83,22 @@ function Settings() {
     return parsedContent;
   };
 
+  // Gradient palettes matching Sidebar.jsx
+  const bgGradient = useColorModeValue(
+    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)', // Light mode
+    'linear(to-b, purple.700, pink.500)' // Dark mode
+  );
+  const activeTabBg = useColorModeValue(
+    'linear(to-r, blue.500, blue.400)', // Light mode
+    'linear(to-r, purple.600, pink.400)' // Dark mode
+  );
+  const hoverTabBg = useColorModeValue(
+    'linear(to-r, blue.300, blue.200)', // Light mode
+    'linear(to-r, purple.500, pink.300)' // Dark mode
+  );
+  const tabTextColor = useColorModeValue('white', 'gray.200');
+  const inactiveTabTextColor = useColorModeValue('gray.100', 'gray.400');
+
   return (
     <Box p={8}>
       <PageHeader
@@ -92,9 +109,20 @@ function Settings() {
         <CardBody>
           <Tabs variant="soft-rounded" colorScheme="vrv">
             <TabList mb={6} gap={2}>
-              <Tab>Privacy Policy</Tab>
-              <Tab>Terms of Service</Tab>
-              <Tab>Documentation</Tab>
+              {['Privacy Policy', 'Terms of Service', 'Documentation'].map((tab, index) => (
+                <Tab
+                  key={index}
+                  bgGradient={bgGradient}
+                  color={inactiveTabTextColor}
+                  _selected={{ bgGradient: activeTabBg, color: tabTextColor }}
+                  _hover={{ bgGradient: hoverTabBg }}
+                  borderRadius="md"
+                  px={4}
+                  py={2}
+                >
+                  {tab}
+                </Tab>
+              ))}
             </TabList>
             <TabPanels>
               <TabPanel>
