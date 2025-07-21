@@ -32,6 +32,7 @@ const organizationRoutes = require("./routes/organizationRoutes.js");
 const pdfRoute = require("./routes/pdfRoutes.js");
 const queueRoutes = require("./routes/queueRoutes.js");
 const queueDashboardRoutes = require('./routes/queueDashboardRoutes');
+const legalRoutes = require(`./routes/LegalDocumentRoutes`);
 const footerRoutes = require(`./routes/footerRoutes`);
 const app = express();
 
@@ -71,7 +72,7 @@ app.use("/keys", require("./routes/keyRoutes"));
 app.use('/api/counters', require('./routes/counterRoutes'));
 app.use('/api/activity-tracker', require('./routes/activityTrackerRoutes'));
 app.use('/api/queues', queueRoutes);
-
+app.use('/legal-documents', legalRoutes);
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 
