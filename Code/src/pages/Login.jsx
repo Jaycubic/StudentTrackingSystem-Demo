@@ -39,6 +39,7 @@ function Login() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [twoFACode, setTwoFACode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -46,6 +47,9 @@ function Login() {
   const [is2FAStep, setIs2FAStep] = useState(false);
   const [userId, setUserId] = useState(null);
   const [isProcessing, setIsProcessing] = useState(true);
+  const [forgotPasswordStep, setForgotPasswordStep] = useState(null);
+  const [resetUserId, setResetUserId] = useState(null);
+  const [resetToken, setResetToken] = useState(null);
   const navigate = useNavigate();
   const toast = useToast();
   const location = useLocation();
@@ -225,6 +229,117 @@ function Login() {
     }
   };
 
+  const getPasswordStrength = (password) => {
+    if (password.length < 8) return 'weak';
+    if (/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*])/.test(password)) return 'strong';
+    if (/^(?=.*[a-zA-Z])(?=.*\d)/.test(password)) return 'medium';
+    return 'weak';
+  };
+
+  const handleForgotPasswordSubmit = async () => {
+    setError('');
+    setIsLoading(true);
+    try {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setResetUserId(data.userId);
+        setForgotPasswordStep('enter_code');
+        toast({ title: 'Verification code sent to your email', status: 'success', duration: 3000 });
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Error sending verification code');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyResetCode = async () => {
+    setError('');
+    setIsLoading(true);
+    try {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-reset-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        if (data.message === '2fa_required') {
+          setForgotPasswordStep('enter_2fa');
+        } else if (data.message === 'proceed_to_reset') {
+          setResetToken(data.resetToken);
+          setForgotPasswordStep('set_password');
+        }
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Error verifying code');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyReset2FA = async () => {
+    setError('');
+    setIsLoading(true);
+    try {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-reset-2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: resetUserId, code: twoFACode }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setResetToken(data.resetToken);
+        setForgotPasswordStep('set_password');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Error verifying 2FA code');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setError('');
+    setIsLoading(true);
+    try {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resetToken, newPassword }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        toast({ title: 'Password reset successfully. Please login with your new credentials.', status: 'success', duration: 3000 });
+        setForgotPasswordStep(null);
+        setEmail('');
+        setPassword('');
+        setCode('');
+        setTwoFACode('');
+        setNewPassword('');
+        setResetUserId(null);
+        setResetToken(null);
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Error resetting password');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <Box
       h="100vh"
@@ -269,7 +384,7 @@ function Login() {
               </Alert>
             )}
 
-            {!isVerificationStep && !is2FAStep ? (
+            {!isVerificationStep && !is2FAStep && !forgotPasswordStep ? (
               <Stack spacing={5}>
                 <FormControl isRequired>
                   <FormLabel>Email</FormLabel>
@@ -325,6 +440,16 @@ function Login() {
                     </InputRightElement>
                   </InputGroup>
                 </FormControl>
+
+                <Text textAlign="center">
+                  <Button
+                    variant="link"
+                    colorScheme="vrv"
+                    onClick={() => setForgotPasswordStep('enter_email')}
+                  >
+                    Forgot Password?
+                  </Button>
+                </Text>
 
                 <Button
                   onClick={handleSubmit}
@@ -426,6 +551,167 @@ function Login() {
                   borderRadius="lg"
                 >
                   Verify 2FA
+                </Button>
+              </Stack>
+            ) : forgotPasswordStep === 'enter_email' ? (
+              <Stack spacing={5}>
+                <Text textAlign="center">Enter your email to reset your password</Text>
+                <FormControl isRequired>
+                  <FormLabel>Email</FormLabel>
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    size="lg"
+                    borderRadius="lg"
+                    bg={bgColor}
+                  />
+                </FormControl>
+                <Button
+                  onClick={handleForgotPasswordSubmit}
+                  colorScheme="vrv"
+                  size="lg"
+                  isLoading={isLoading}
+                  borderRadius="lg"
+                >
+                  Send Verification Code
+                </Button>
+                <Button
+                  variant="link"
+                  colorScheme="vrv"
+                  onClick={() => setForgotPasswordStep(null)}
+                >
+                  Back to Login
+                </Button>
+              </Stack>
+            ) : forgotPasswordStep === 'enter_code' ? (
+              <Stack spacing={5}>
+                <Text textAlign="center">
+                  A verification code has been sent to <strong>{email}</strong>.
+                </Text>
+                <FormControl isRequired>
+                  <FormLabel>Verification Code</FormLabel>
+                  <Input
+                    type="text"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="Enter 6-digit code"
+                    maxLength={6}
+                    size="lg"
+                    borderRadius="lg"
+                    bg={bgColor}
+                  />
+                </FormControl>
+                <Button
+                  onClick={handleVerifyResetCode}
+                  colorScheme="vrv"
+                  size="lg"
+                  isLoading={isLoading}
+                  borderRadius="lg"
+                >
+                  Verify Code
+                </Button>
+                <Button
+                  variant="link"
+                  colorScheme="vrv"
+                  onClick={() => setForgotPasswordStep(null)}
+                >
+                  Back to Login
+                </Button>
+              </Stack>
+            ) : forgotPasswordStep === 'enter_2fa' ? (
+              <Stack spacing={5}>
+                <Text textAlign="center">Enter your 2FA code to proceed</Text>
+                <FormControl isRequired>
+                  <FormLabel>2FA Code</FormLabel>
+                  <Input
+                    type="text"
+                    value={twoFACode}
+                    onChange={(e) => setTwoFACode(e.target.value)}
+                    placeholder="Enter 6-digit code"
+                    maxLength={6}
+                    size="lg"
+                    borderRadius="lg"
+                    bg={bgColor}
+                  />
+                </FormControl>
+                <Button
+                  onClick={handleVerifyReset2FA}
+                  colorScheme="vrv"
+                  size="lg"
+                  isLoading={isLoading}
+                  borderRadius="lg"
+                >
+                  Verify 2FA
+                </Button>
+                <Button
+                  variant="link"
+                  colorScheme="vrv"
+                  onClick={() => setForgotPasswordStep(null)}
+                >
+                  Back to Login
+                </Button>
+              </Stack>
+            ) : forgotPasswordStep === 'set_password' ? (
+              <Stack spacing={5}>
+                <Text textAlign="center">Set your new password</Text>
+                <FormControl isRequired>
+                  <FormLabel>New Password</FormLabel>
+                  <InputGroup size="lg">
+                    <Input
+                      type={showPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password"
+                      borderRadius="lg"
+                      bg={bgColor}
+                    />
+                    <InputRightElement>
+                      <IconButton
+                        variant="ghost"
+                        onClick={() => setShowPassword(!showPassword)}
+                        icon={showPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        color={useColorModeValue('gray.400', 'gray.500')}
+                        _hover={{ bg: 'transparent', color: useColorModeValue('gray.600', 'gray.400') }}
+                      />
+                    </InputRightElement>
+                  </InputGroup>
+                  <Text fontSize="sm" color={textColor} mt={2}>
+                    Password must be at least 8 characters long and include letters, numbers, and symbols.
+                  </Text>
+                  {newPassword && (
+                    <Text
+                      fontSize="sm"
+                      color={
+                        getPasswordStrength(newPassword) === 'weak'
+                          ? 'red.500'
+                          : getPasswordStrength(newPassword) === 'medium'
+                          ? 'yellow.500'
+                          : 'green.500'
+                      }
+                      mt={1}
+                    >
+                      Password Strength: {getPasswordStrength(newPassword)}
+                    </Text>
+                  )}
+                </FormControl>
+                <Button
+                  onClick={handleResetPassword}
+                  colorScheme="vrv"
+                  size="lg"
+                  isLoading={isLoading}
+                  borderRadius="lg"
+                >
+                  Reset Password
+                </Button>
+                <Button
+                  variant="link"
+                  colorScheme="vrv"
+                  onClick={() => setForgotPasswordStep(null)}
+                >
+                  Back to Login
                 </Button>
               </Stack>
             ) : null}

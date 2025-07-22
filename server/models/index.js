@@ -1,4 +1,4 @@
-const sequelize = require('../config/database'); 
+const sequelize = require('../config/database');
 const Organization = require('./Organization');
 const Location = require('./Location');
 const Department = require('./Department');
@@ -8,7 +8,8 @@ const Setting = require('./Setting');
 const ActivityTracker = require('./ActivityTracker');
 const UserNotificationStatus = require('./UserNotificationStatus');
 const Counter = require('./counter');
-const Queue = require('./Queue'); // Add Queue model import
+const Queue = require('./Queue');
+const RoleSetting = require('./RoleSetting'); // Add RoleSetting model import
 
 const models = {
   Organization,
@@ -20,7 +21,8 @@ const models = {
   ActivityTracker,
   UserNotificationStatus,
   Counter,
-  Queue // Add Queue to models
+  Queue,
+  RoleSetting // Add RoleSetting to models
 };
 
 Object.values(models).forEach(model => {
@@ -43,7 +45,9 @@ Department.hasMany(Counter, { foreignKey: 'DepartmentName', sourceKey: 'departme
 
 User.belongsTo(Counter, { foreignKey: 'CounterId' });
 
-// Add association between Queue and Counter
 Queue.belongsTo(Counter, { foreignKey: 'CounterId' });
+
+Role.hasMany(RoleSetting, { foreignKey: 'role_id' }); // Add Role to RoleSetting association
+RoleSetting.belongsTo(Role, { foreignKey: 'role_id' });
 
 module.exports = models;

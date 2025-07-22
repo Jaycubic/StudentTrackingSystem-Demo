@@ -28,9 +28,10 @@ import {
   InputRightElement,
   Select,
 } from '@chakra-ui/react'
-import { useState, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import PageHeader from '../components/layout/PageHeader'
 import { authService } from '../services/authService'
+import { settingsService } from '../services/SettingsService'
 import {
   UserIcon,
   BellIcon,
@@ -60,12 +61,30 @@ function Settings() {
       updates: false,
     }
   })
+  const [rolesWith2FA, setRolesWith2FA] = useState([])
 
   const bgColor = useColorModeValue('white', 'gray.800')
   const textColor = useColorModeValue('gray.600', 'gray.300')
   const toast = useToast()
   const fileInputRef = useRef(null)
   const [photoURL, setPhotoURL] = useState(null)
+
+  useEffect(() => {
+    const fetchRolesWith2FA = async () => {
+      try {
+        const data = await settingsService.getAllRolesWith2FA()
+        setRolesWith2FA(data)
+      } catch (error) {
+        toast({
+          title: 'Error',
+          description: 'Failed to fetch roles with 2FA settings.',
+          status: 'error',
+          duration: 3000,
+        })
+      }
+    }
+    fetchRolesWith2FA()
+  }, [])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -79,7 +98,7 @@ function Settings() {
     setFormData(prev => ({
       ...prev,
       notifications: {
-        existing_notifications: prev.notifications,
+        ...prev.notifications,
         [key]: !prev.notifications[key]
       }
     }))
@@ -95,23 +114,26 @@ function Settings() {
     })
   }
 
-  const handlePasswordChange = (e) => {
-    e.preventDefault()
-    if (formData.newPassword !== formData.confirmPassword) {
+  const handle2FAToggle = async (roleId, newValue) => {
+    try {
+      await settingsService.updateSettingForRole(roleId, '2fa_enabled', newValue.toString())
+      setRolesWith2FA(prev => prev.map(role => 
+        role.id === roleId ? { ...role, twoFAEnabled: newValue } : role
+      ))
+      toast({
+        title: '2FA Setting Updated',
+        description: `2FA for role ${rolesWith2FA.find(r => r.id === roleId)?.name} has been ${newValue ? 'enabled' : 'disabled'}.`,
+        status: 'success',
+        duration: 3000,
+      })
+    } catch (error) {
       toast({
         title: 'Error',
-        description: 'New passwords do not match.',
+        description: 'Failed to update 2FA setting.',
         status: 'error',
         duration: 3000,
       })
-      return
     }
-    toast({
-      title: 'Password Updated',
-      description: 'Your password has been successfully changed.',
-      status: 'success',
-      duration: 3000,
-    })
   }
 
   const handleUploadClick = () => {
@@ -148,18 +170,17 @@ function Settings() {
     })
   }
 
-  // Gradient palettes matching Sidebar.jsx
   const bgGradient = useColorModeValue(
-    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)', // Light mode
-    'linear(to-b, purple.700, pink.500)' // Dark mode
+    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
+    'linear(to-b, purple.700, pink.500)'
   )
   const activeTabBg = useColorModeValue(
-    'linear(to-r, blue.500, blue.400)', // Light mode
-    'linear(to-r, purple.600, pink.400)' // Dark mode
+    'linear(to-r, blue.500, blue.400)',
+    'linear(to-r, purple.600, pink.400)'
   )
   const hoverTabBg = useColorModeValue(
-    'linear(to-r, blue.300, blue.200)', // Light mode
-    'linear(to-r, purple.500, pink.300)' // Dark mode
+    'linear(to-r, blue.300, blue.200)',
+    'linear(to-r, purple.500, pink.300)'
   )
   const tabTextColor = useColorModeValue('white', 'gray.200')
   const inactiveTabTextColor = useColorModeValue('gray.100', 'gray.400')
@@ -298,7 +319,7 @@ function Settings() {
                       </FormControl>
                     </SimpleGrid>
 
-                    <Button type="submit" colorСтрах scheme="vrv">
+                    <Button type="submit" colorScheme="vrv">
                       Save Changes
                     </Button>
                   </VStack>
@@ -307,65 +328,26 @@ function Settings() {
 
               {/* Security Panel */}
               <TabPanel>
-                <form onSubmit={handlePasswordChange}>
-                  <VStack spacing={6} align="start">
-                    <Text fontSize="lg" fontWeight="medium">Change Password</Text>
-                    
-                    <SimpleGrid columns={{ base: 1, md: 1 }} spacing={6} w="full">
-                      <FormControl>
-                        <FormLabel>Current Password</FormLabel>
-                        <InputGroup>
-                          <Input
-                            name="currentPassword"
-                            type={showPassword ? "text" : "password"}
-                            value={formData.currentPassword}
-                            onChange={handleChange}
-                            placeholder="Enter current password"
-                          />
-                          <InputRightElement>
-                            <Icon
-                              as={showPassword ? EyeSlashIcon : EyeIcon}
-                              cursor="pointer"
-                              onClick={() => setShowPassword(!showPassword)}
-                              boxSize={5}
-                            />
-                          </InputRightElement>
-                        </InputGroup>
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel>New Password</FormLabel>
-                        <Input
-                          name="newPassword"
-                          type="password"
-                          value={formData.newPassword}
-                          onChange={handleChange}
-                          placeholder="Enter new password"
+                <VStack spacing={6} align="start">
+                  <Text fontSize="lg" fontWeight="medium">Role-based 2FA Settings</Text>
+                  <Stack spacing={4} width="full">
+                    {rolesWith2FA.map(role => (
+                      <HStack key={role.id} justify="space-between">
+                        <Box>
+                          <Text fontWeight="medium">{role.name}</Text>
+                          <Text fontSize="sm" color={textColor}>
+                            {role.description}
+                          </Text>
+                        </Box>
+                        <Switch
+                          isChecked={role.twoFAEnabled}
+                          onChange={() => handle2FAToggle(role.id, !role.twoFAEnabled)}
+                          colorScheme="vrv"
                         />
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel>Confirm New Password</FormLabel>
-                        <Input
-                          name="confirmPassword"
-                          type="password"
-                          value={formData.confirmPassword}
-                          onChange={handleChange}
-                          placeholder="Confirm new password"
-                        />
-                      </FormControl>
-                    </SimpleGrid>
-
-                    <HStack spacing={4}>
-                      <Button type="submit" colorScheme="vrv">
-                        Update Password
-                      </Button>
-                      <Button variant="ghost" colorScheme="red">
-                        Delete Account
-                      </Button>
-                    </HStack>
-                  </VStack>
-                </form>
+                      </HStack>
+                    ))}
+                  </Stack>
+                </VStack>
               </TabPanel>
 
               {/* Notifications Panel */}

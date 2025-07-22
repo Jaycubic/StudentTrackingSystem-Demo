@@ -71,6 +71,7 @@ app.use(EmployeeRoute);
 app.use("/keys", require("./routes/keyRoutes"));
 app.use('/api/counters', require('./routes/counterRoutes'));
 app.use('/api/activity-tracker', require('./routes/activityTrackerRoutes'));
+app.use('/api/settings', require('./routes/settingsRoutes'));
 app.use('/api/queues', queueRoutes);
 app.use('/legal-documents', legalRoutes);
 // Serve generated PDFs statically

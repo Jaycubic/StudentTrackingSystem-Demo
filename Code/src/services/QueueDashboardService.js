@@ -44,6 +44,17 @@ class QueueDashboardService {
     }
   }
 
+  async getActiveQueuesForDashboard() {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.get(`${API_URL}/active-dashboard`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching active queues for dashboard:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
   async getCompletedQueues() {
     const headers = this.getAuthHeaders();
     try {

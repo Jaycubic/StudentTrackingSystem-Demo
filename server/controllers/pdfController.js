@@ -49,6 +49,17 @@ const getPhotoPath = (photoId) => {
   return null;
 };
 
+// Helper function to format dates as DD-MM-YYYY
+const formatDate = (date) => {
+  if (!date) return 'N/A';
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return 'Invalid Date';
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const year = d.getUTCFullYear();
+  return `${day}-${month}-${year}`;
+};
+
 const triggerPDFGeneration = async (req, res) => {
   try {
     const { studentIds } = req.body;
@@ -66,7 +77,7 @@ const triggerPDFGeneration = async (req, res) => {
       return res.status(404).json({ message: 'No students found for those IDs' });
     }
 
-    // Prepare student data
+    // Prepare student data with DOB and Validity formatted as DD-MM-YYYY
     const studentsForPDF = students.map(s => {
       const photoPath = getPhotoPath(s.Photo);
       let photoBase64 = null;
@@ -80,10 +91,8 @@ const triggerPDFGeneration = async (req, res) => {
       return {
         StudentName: s.StudentName || 'N/A',
         StudentCvueNo: s.StudentCvueNo?.toString() || 'N/A',
-        DOB: s.DOB
-          ? new Date(s.DOB).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
-          : 'N/A',
-        Validity: s.Validity || 'N/A',
+        DOB: formatDate(s.DOB),
+        Validity: formatDate(s.Validity),
         Blood: s.BloodGroup || 'N/A',
         Batch: s.Batch || 'N/A',
         Photo: photoBase64

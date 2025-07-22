@@ -116,6 +116,44 @@ exports.getActiveQueues = async (req, res) => {
   }
 };
 
+// New function for dashboard to get all active queues by DeviceId
+exports.getActiveQueuesForDashboard = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const user = await User.findByPk(userId, {
+      include: [
+        {
+          model: Counter,
+          include: [
+            {
+              model: Department,
+              include: [Location]
+            }
+          ]
+        }
+      ]
+    });
+    if (!user || !user.Counter || !user.Counter.Department || !user.Counter.Department.Location) {
+      return res.status(400).json({ message: "User is not associated with a counter or location" });
+    }
+    const deviceId = user.Counter.Department.Location.DeviceId;
+    const queues = await Queue.findAll({
+      where: { status: 'ON', DeviceId: deviceId },
+      include: [
+        {
+          model: Counter,
+          attributes: ['CounterName']
+        }
+      ],
+      order: [['updatedAt', 'DESC']],
+    });
+    res.status(200).json(queues);
+  } catch (error) {
+    console.error("Error fetching active queues for dashboard:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 // Get completed queues (status: OFF) for user's DeviceId
 exports.getCompletedQueues = async (req, res) => {
   try {

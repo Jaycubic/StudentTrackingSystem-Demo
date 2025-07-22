@@ -26,12 +26,8 @@ import {
   ModalBody,
   ModalFooter,
   useToast,
-  Menu,
-  MenuButton,
-  MenuList,
-  MenuItem,
 } from '@chakra-ui/react';
-import { FaClock, FaUserPlus, FaCalendarCheck, FaTrash, FaArrowRight } from 'react-icons/fa';
+import { FaClock, FaUserPlus, FaCalendarCheck, FaTrash } from 'react-icons/fa';
 import { queueDashboardService } from '../services/QueueDashboardService';
 
 const socket = io('https://studenttracking.in:5173');
@@ -39,8 +35,6 @@ const socket = io('https://studenttracking.in:5173');
 function QueueDashboard() {
   const [waitingQueues, setWaitingQueues] = useState([]);
   const [activeQueues, setActiveQueues] = useState([]);
-  const [counters, setCounters] = useState([]);
-  const [updatedQueueIds, setUpdatedQueueIds] = useState([]);
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString());
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [fontSize, setFontSize] = useState('md');
@@ -57,12 +51,17 @@ function QueueDashboard() {
   // fetch & socket
   const fetchData = useCallback(async () => {
     try {
-      const [waiting, active] = await Promise.all([
+      const [waiting, newActive] = await Promise.all([
         queueDashboardService.getWaitingQueues(),
-        queueDashboardService.getActiveQueues(),
+        queueDashboardService.getActiveQueuesForDashboard(),
       ]);
+      const prevActiveMap = new Map(prevActiveQueuesRef.current.map(q => [q.id, q.CounterId]));
+      const updatedActive = newActive.map(q => ({
+        ...q,
+        counterChanged: prevActiveMap.has(q.id) && prevActiveMap.get(q.id) !== q.CounterId
+      }));
       setWaitingQueues(waiting);
-      setActiveQueues(active);
+      setActiveQueues(updatedActive);
     } catch (e) {
       console.error('Failed to fetch queue data:', e);
     }
@@ -94,30 +93,8 @@ function QueueDashboard() {
     };
   }, [fetchData, audio]);
 
-  // fetch counters
   useEffect(() => {
-    const fetchCounters = async () => {
-      try {
-        const data = await queueDashboardService.getDepartmentCounters();
-        setCounters(data);
-      } catch (e) {
-        console.error('Failed to fetch counters:', e);
-      }
-    };
-    fetchCounters();
-  }, []);
-
-  // detect counter changes for animation
-  useEffect(() => {
-    const updatedIds = activeQueues.filter(newQ => {
-      const prevQ = prevActiveQueuesRef.current.find(p => p.id === newQ.id);
-      return prevQ && prevQ.CounterId !== newQ.CounterId;
-    }).map(q => q.id);
-    if (updatedIds.length > 0) {
-      setUpdatedQueueIds(updatedIds);
-      setTimeout(() => setUpdatedQueueIds([]), 1000);
-    }
-    prevActiveQueuesRef.current = activeQueues;
+    prevActiveQueuesRef.current = activeQueues.map(q => ({ id: q.id, CounterId: q.CounterId }));
   }, [activeQueues]);
 
   // handlers
@@ -131,14 +108,6 @@ function QueueDashboard() {
     } catch (e) {
       console.error(e);
       toast({ title: 'Error deleting', status: 'error', duration: 3000 });
-    }
-  };
-  const handleMoveQueue = async (id, newCounterId) => {
-    try {
-      await queueDashboardService.moveQueueToCounter(id, newCounterId);
-      fetchData();
-    } catch (error) {
-      console.error('Failed to move queue:', error);
     }
   };
 
@@ -157,18 +126,6 @@ function QueueDashboard() {
     <Box position="relative" p={{ base: 4, md: 8 }} bg={useColorModeValue('gray.50','gray.800')}>
       {/* inline CSS */}
       <style>{`
-        @keyframes heartbeat {
-          0% { transform: scale(1); }
-          20% { transform: scale(1.05); }
-          40% { transform: scale(1); }
-          60% { transform: scale(1.05); }
-          80% { transform: scale(1); }
-          100% { transform: scale(1); }
-        }
-        .heartbeat {
-          display: inline-block;
-          animation: heartbeat 0.5s ease-in-out;
-        }
         @keyframes scrollUp { 0% {transform:translateY(0);} 100% {transform:translateY(-50%);} }
         .scroll-container { overflow:hidden; height:300px; }
         .scroll-content { animation:scrollUp 20s linear infinite; }
@@ -178,6 +135,8 @@ function QueueDashboard() {
         .active-pulse { animation:pulse 1.5s infinite; }
         .zoom-active { transform: scale(0.9); transform-origin: top center; transition: transform 0.5s ease; }
         .normal-active { transform: scale(1); transition: transform 0.5s ease; }
+        @keyframes heartbeat { 0% {transform:scale(1);} 25% {transform:scale(1.05);} 50% {transform:scale(1);} 75% {transform:scale(1.05);} 100% {transform:scale(1);} }
+        .heartbeat { animation:heartbeat 1s ease-in-out; }
       `}</style>
 
       {/* Header */}
@@ -242,44 +201,14 @@ function QueueDashboard() {
               </Thead>
               <Tbody>
                 {activeQueues.map(q => (
-                  <Tr key={q.id}>
-                    <Td fontSize={fontSize}>
-                      <span className={updatedQueueIds.includes(q.id) ? 'heartbeat' : ''}>
-                        {q.EmployeeId}
-                      </span>
-                    </Td>
-                    <Td fontSize={fontSize}>
-                      <span className={updatedQueueIds.includes(q.id) ? 'heartbeat' : ''}>
-                        {q.EmployeeName}
-                      </span>
-                    </Td>
-                    <Td fontSize={fontSize}>
-                      <span className={updatedQueueIds.includes(q.id) ? 'heartbeat' : ''}>
-                        {q.Counter?.CounterName ?? 'N/A'}
-                      </span>
-                    </Td>
+                  <Tr key={q.id} className={`active-pulse ${q.counterChanged ? 'heartbeat' : ''}`}>
+                    <Td fontSize={fontSize}>{q.EmployeeId}</Td>
+                    <Td fontSize={fontSize}>{q.EmployeeName}</Td>
+                    <Td fontSize={fontSize}>{q.Counter?.CounterName ?? 'N/A'}</Td>
                     <Td>
-                      {q.isOwnCounter ? (
-                        <HStack spacing={2}>
-                          <Button size="sm" colorScheme="red" fontSize={fontSize} onClick={() => handleSetQueueOff(q.id)}>
-                            End
-                          </Button>
-                          <Menu>
-                            <MenuButton as={Button} rightIcon={<FaArrowRight />} size="sm" fontSize={fontSize}>
-                              Move
-                            </MenuButton>
-                            <MenuList>
-                              {counters.filter(c => c.id !== q.CounterId).map(counter => (
-                                <MenuItem key={counter.id} onClick={() => handleMoveQueue(q.id, counter.id)}>
-                                  {counter.CounterName}
-                                </MenuItem>
-                              ))}
-                            </MenuList>
-                          </Menu>
-                        </HStack>
-                      ) : (
-                        <Text fontSize={fontSize}>Assigned to {q.Counter?.CounterName}</Text>
-                      )}
+                      <Button size="sm" colorScheme="red" fontSize={fontSize} onClick={()=>handleSetQueueOff(q.id)}>
+                        End
+                      </Button>
                     </Td>
                   </Tr>
                 ))}

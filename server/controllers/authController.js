@@ -4,6 +4,7 @@ const bcrypt = require('bcrypt');
 const { google } = require('googleapis');
 const nodemailer = require('nodemailer');
 const speakeasy = require('speakeasy');
+const crypto = require('crypto');
 require('dotenv').config();
 
 // Google OAuth2 setup
@@ -37,7 +38,7 @@ const sendVerificationEmail = async (email, code) => {
       to: email,
       subject: 'Your Verification Code',
       html: `
-        <h2>FLAME STS Login Verification</h2>
+        <h2>FLAME STS Password Reset Verification</h2>
         <p>Your verification code is: <strong>${code}</strong></p>
         <p>This code will expire in 10 minutes.</p>
         <p>If you did not request this, please ignore this email.</p>
@@ -423,6 +424,138 @@ const authController = {
     } catch (error) {
       console.error('Get profile error:', error);
       res.status(500).json({ message: 'Error fetching profile', error: error.message });
+    }
+  },
+
+  // Forgot Password Workflow
+  async forgotPassword(req, res) {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ message: 'Email is required' });
+      }
+      const user = await User.findOne({ where: { email } });
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      if (!user.password) {
+        return res.status(400).json({ message: 'Password reset not available for this account' });
+      }
+      const verificationCode = generateVerificationCode();
+      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+      const hashedCode = await bcrypt.hash(verificationCode, 10);
+      await user.update({
+        verificationToken: hashedCode,
+        tokenExpires,
+      });
+      const emailSent = await sendVerificationEmail(email, verificationCode);
+      if (!emailSent) {
+        return res.status(500).json({ message: 'Failed to send verification email' });
+      }
+      return res.json({ message: 'Verification code sent', userId: user.id });
+    } catch (error) {
+      console.error('Forgot password error:', error);
+      res.status(500).json({ message: 'Error processing forgot password request', error: error.message });
+    }
+  },
+
+  async verifyResetCode(req, res) {
+    try {
+      const { email, code } = req.body;
+      if (!email || !code) {
+        return res.status(400).json({ message: 'Email and code are required' });
+      }
+      const user = await User.findOne({ where: { email } });
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      if (!user.verificationToken || !(await bcrypt.compare(code, user.verificationToken))) {
+        return res.status(401).json({ message: 'Invalid verification code' });
+      }
+      if (!user.tokenExpires || new Date() > user.tokenExpires) {
+        return res.status(401).json({ message: 'Verification code has expired' });
+      }
+      await user.update({
+        verificationToken: null,
+        tokenExpires: null,
+      });
+      // 2FA is required by default for password reset if set up
+      if (user.two_fa_setup) {
+        return res.json({ message: '2fa_required', userId: user.id });
+      } else {
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+        await user.update({
+          verificationToken: resetToken,
+          tokenExpires,
+        });
+        return res.json({ message: 'proceed_to_reset', resetToken });
+      }
+    } catch (error) {
+      console.error('Verify reset code error:', error);
+      res.status(500).json({ message: 'Error verifying code', error: error.message });
+    }
+  },
+
+  async verifyReset2FA(req, res) {
+    try {
+      const { userId, code } = req.body;
+      if (!userId || !code) {
+        return res.status(400).json({ message: 'User ID and 2FA code are required' });
+      }
+      const user = await User.findByPk(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      const verified = verify2FACode({ base32: user.two_fa_secret }, code);
+      if (!verified) {
+        return res.status(401).json({ message: 'Invalid 2FA code' });
+      }
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+      await user.update({
+        verificationToken: resetToken,
+        tokenExpires,
+      });
+      return res.json({ message: 'proceed_to_reset', resetToken });
+    } catch (error) {
+      console.error('Verify reset 2FA error:', error);
+      res.status(500).json({ message: 'Error verifying 2FA', error: error.message });
+    }
+  },
+
+  async resetPassword(req, res) {
+    try {
+      const { resetToken, newPassword } = req.body;
+      if (!resetToken || !newPassword) {
+        return res.status(400).json({ message: 'Reset token and new password are required' });
+      }
+      const user = await User.findOne({
+        where: {
+          verificationToken: resetToken,
+          tokenExpires: { [require('sequelize').Op.gt]: new Date() },
+        },
+      });
+      if (!user) {
+        return res.status(401).json({ message: 'Invalid or expired reset token' });
+      }
+      if (newPassword.length < 8) {
+        return res.status(400).json({ message: 'Password must be at least 8 characters long' });
+      }
+      const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*])/;
+      if (!passwordRegex.test(newPassword)) {
+        return res.status(400).json({ message: 'Password must include letters, numbers, and symbols' });
+      }
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await user.update({
+        password: hashedPassword,
+        verificationToken: null,
+        tokenExpires: null,
+      });
+      return res.json({ message: 'Password reset successfully' });
+    } catch (error) {
+      console.error('Reset password error:', error);
+      res.status(500).json({ message: 'Error resetting password', error: error.message });
     }
   }
 };
