@@ -197,7 +197,6 @@ function Settings() {
           <Tabs variant="soft-rounded" colorScheme="vrv">
             <TabList mb={6} gap={2}>
               {[
-                { name: 'Profile', icon: UserIcon },
                 { name: 'Security', icon: ShieldCheckIcon },
                 { name: 'Notifications', icon: BellIcon },
                 { name: 'Appearance', icon: PaintBrushIcon },
@@ -220,112 +219,6 @@ function Settings() {
             </TabList>
 
             <TabPanels>
-              {/* Profile Panel */}
-              <TabPanel>
-                <form onSubmit={handleSubmit}>
-                  <VStack spacing={6} align="start">
-                    <HStack spacing={6} width="full">
-                      <Avatar
-                        size="xl"
-                        name={user?.name}
-                        src={photoURL}
-                        bg="vrv.500"
-                      />
-                      <Box>
-                        <Text fontWeight="medium">Profile Photo</Text>
-                        <Text fontSize="sm" color={textColor} mb={2}>
-                          This will be displayed on your profile
-                        </Text>
-                        <HStack>
-                          <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleFileChange}
-                            accept="image/*"
-                            style={{ display: 'none' }}
-                          />
-                          <Button 
-                            size="sm" 
-                            colorScheme="vrv"
-                            onClick={handleUploadClick}
-                          >
-                            Upload New
-                          </Button>
-                          <Button 
-                            size="sm" 
-                            variant="ghost"
-                            onClick={handleRemovePhoto}
-                            isDisabled={!photoURL}
-                          >
-                            Remove
-                          </Button>
-                        </HStack>
-                      </Box>
-                    </HStack>
-
-                    <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6} w="full">
-                      <FormControl>
-                        <FormLabel>Full Name</FormLabel>
-                        <Input
-                          name="name"
-                          value={formData.name}
-                          onChange={handleChange}
-                          placeholder="Enter your full name"
-                        />
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel>Email Address</FormLabel>
-                        <Input
-                          name="email"
-                          type="email"
-                          value={formData.email}
-                          onChange={handleChange}
-                          placeholder="Enter your email"
-                        />
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel>Phone Number</FormLabel>
-                        <Input
-                          name="phone"
-                          value={formData.phone}
-                          onChange={handleChange}
-                          placeholder="Enter your phone number"
-                        />
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel>Location</FormLabel>
-                        <Input
-                          name="location"
-                          value={formData.location}
-                          onChange={handleChange}
-                          placeholder="Enter your location"
-                        />
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel>Language</FormLabel>
-                        <Select
-                          name="language"
-                          value={formData.language}
-                          onChange={handleChange}
-                        >
-                          <option value="en">English</option>
-                          <option value="es">Spanish</option>
-                          <option value="fr">French</option>
-                        </Select>
-                      </FormControl>
-                    </SimpleGrid>
-
-                    <Button type="submit" colorScheme="vrv">
-                      Save Changes
-                    </Button>
-                  </VStack>
-                </form>
-              </TabPanel>
-
               {/* Security Panel */}
               <TabPanel>
                 <VStack spacing={6} align="start">
