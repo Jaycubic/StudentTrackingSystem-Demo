@@ -1,20 +1,16 @@
 // controllers/wellbeingFormController.js
-
 const WellbeingDeclaration = require('../models/WellbeingDeclaration');
-const { Queue }       = require('../models');
-const jwt             = require('jsonwebtoken');
-const multer          = require('multer');
-const path            = require('path');
-const fs              = require('fs');
+const { Queue }            = require('../models');
+const jwt                  = require('jsonwebtoken');
+const multer               = require('multer');
+const path                 = require('path');
+const fs                   = require('fs');
 require('dotenv').config();
 
 let io;
+exports.setIo = (socketIo) => { io = socketIo; };
 
-exports.setIo = (socketIo) => {
-  io = socketIo;
-};
-
-// Configure Multer storage
+// Multer storage configuration
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     const uploadPath = '/opt/View/StudentTrackingSystem/server/formattachments';
@@ -28,7 +24,6 @@ const storage = multer.diskStorage({
     cb(null, `${uniqueSuffix}-${file.originalname}`);
   },
 });
-
 const upload = multer({
   storage,
   fileFilter: (req, file, cb) => {
@@ -42,6 +37,7 @@ const upload = multer({
   },
 }).array('supportingDocuments', 5);
 
+// CREATE
 exports.submitWellbeingForm = async (req, res) => {
   try {
     upload(req, res, async (err) => {
@@ -67,14 +63,10 @@ exports.submitWellbeingForm = async (req, res) => {
       const formData = req.body;
       const files    = req.files || [];
 
-      // Required‐fields validation (parentContact removed)
-      const requiredFields = [
-        'studentId', 'fullName', 'email', 'program',
-        'parentName', 'parentEmail', 'signature'
-      ];
-      for (const field of requiredFields) {
-        if (!formData[field] || formData[field].trim() === '') {
-          return res.status(400).json({ message: `${field} is required` });
+      // Required fields validation
+      for (const f of ['studentId','fullName','email','program','parentName','parentEmail','signature']) {
+        if (!formData[f] || !formData[f].trim()) {
+          return res.status(400).json({ message: `${f} is required` });
         }
       }
 
@@ -86,36 +78,38 @@ exports.submitWellbeingForm = async (req, res) => {
         return res.status(400).json({ message: 'Invalid parent email format' });
       }
 
-      // ✔️ parentContact no longer validated here
-
+      // Generate submissionId & gather filenames
       const submissionId = `WD${Date.now().toString().slice(-6)}`;
       const supportingDocuments = files.map(f => f.filename).join(',');
 
-      // **CREATE** the record
+      // Uppercase the program
+      const programUpper = formData.program.trim().toUpperCase();
+
+      // CREATE the record
       const declaration = await WellbeingDeclaration.create({
-        studentId:                   formData.studentId,
-        fullName:                    formData.fullName,
-        email:                       formData.email,
-        program:                     formData.program,
-        psychologicalConcerns_yes:   formData.psychologicalConcerns_yes === 'true',
-        psychologicalConcerns_no:    formData.psychologicalConcerns_no === 'true',
-        consultedPsychotherapist_yes:formData.consultedPsychotherapist_yes === 'true',
-        consultedPsychotherapist_no: formData.consultedPsychotherapist_no === 'true',
-        currentTreatment_yes:        formData.currentTreatment_yes === 'true',
-        currentTreatment_no:         formData.currentTreatment_no === 'true',
-        wantsCounsellingServices_yes:formData.wantsCounsellingServices_yes === 'true',
-        wantsCounsellingServices_no: formData.wantsCounsellingServices_no === 'true',
-        learningChallenges_yes:      formData.learningChallenges_yes === 'true',
-        learningChallenges_no:       formData.learningChallenges_no === 'true',
-        parentName:                  formData.parentName,
-        parentContact:               formData.parentContact, // still saved, but no validation
-        parentEmail:                 formData.parentEmail,
-        signature:                   formData.signature,
+        studentId:                    formData.studentId,
+        fullName:                     formData.fullName,
+        email:                        formData.email,
+        program:                      programUpper,
+        psychologicalConcerns_yes:    formData.psychologicalConcerns_yes === 'true',
+        psychologicalConcerns_no:     formData.psychologicalConcerns_no === 'true',
+        consultedPsychotherapist_yes: formData.consultedPsychotherapist_yes === 'true',
+        consultedPsychotherapist_no:  formData.consultedPsychotherapist_no === 'true',
+        currentTreatment_yes:         formData.currentTreatment_yes === 'true',
+        currentTreatment_no:          formData.currentTreatment_no === 'true',
+        wantsCounsellingServices_yes: formData.wantsCounsellingServices_yes === 'true',
+        wantsCounsellingServices_no:  formData.wantsCounsellingServices_no === 'true',
+        learningChallenges_yes:       formData.learningChallenges_yes === 'true',
+        learningChallenges_no:        formData.learningChallenges_no === 'true',
+        parentName:                   formData.parentName,
+        parentContact:                formData.parentContact,
+        parentEmail:                  formData.parentEmail,
+        signature:                    formData.signature,
         supportingDocuments,
         submissionId
       }, { performedBy: formData.studentId });
 
-      // Flip queue OFF
+      // Flip queue OFF if needed
       const queue = await Queue.findOne({
         where: { EmployeeId: formData.studentId, status: 'ON' }
       });
@@ -132,5 +126,66 @@ exports.submitWellbeingForm = async (req, res) => {
   } catch (error) {
     console.error('Form submission error:', error);
     res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+// READ ALL
+exports.getAllDeclarations = async (req, res) => {
+  try {
+    const all = await WellbeingDeclaration.findAll({ order: [['submittedAt','DESC']] });
+    res.json(all);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Could not fetch declarations' });
+  }
+};
+
+// READ ONE
+exports.getDeclarationById = async (req, res) => {
+  try {
+    const one = await WellbeingDeclaration.findByPk(req.params.id);
+    if (!one) {
+      return res.status(404).json({ message: 'Not found' });
+    }
+    res.json(one);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Error fetching record' });
+  }
+};
+
+// UPDATE
+exports.updateDeclaration = async (req, res) => {
+  try {
+    const existing = await WellbeingDeclaration.findByPk(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Not found' });
+    }
+
+    // If program in body, uppercase it
+    if (req.body.program) {
+      req.body.program = req.body.program.trim().toUpperCase();
+    }
+
+    await existing.update(req.body);
+    res.json({ message: 'Updated successfully', updated: existing });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Could not update' });
+  }
+};
+
+// DELETE
+exports.deleteDeclaration = async (req, res) => {
+  try {
+    const existing = await WellbeingDeclaration.findByPk(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Not found' });
+    }
+    await existing.destroy();
+    res.json({ message: 'Deleted successfully' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Could not delete' });
   }
 };

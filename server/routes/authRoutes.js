@@ -8,6 +8,7 @@ router.post('/register', authController.register);
 router.post('/login', authController.login);
 router.post('/verify-code', authController.verifyCode);
 router.post('/resend-verification-code', authController.resendVerificationCode);
+router.post('/verify-2fa', authController.verify2FA); // Add this line
 router.post('/logout', validateToken, authController.logout);
 router.get('/profile', validateToken, authController.getProfile);
 router.get('/google/callback', authController.googleCallback);

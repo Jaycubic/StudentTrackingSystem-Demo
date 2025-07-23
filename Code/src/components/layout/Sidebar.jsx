@@ -1,3 +1,4 @@
+// components/layout/Sidebar.jsx
 /* eslint-disable react/prop-types */
 import { NavLink, useNavigate } from 'react-router-dom'
 import { 
@@ -47,17 +48,17 @@ function Sidebar() {
 
   // Gradient palettes
   const bgGradient = useColorModeValue(
-    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)', // Reversed gradient for light mode
-    'linear(to-b, purple.700, pink.500)' // Dark mode unchanged
+    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
+    'linear(to-b, purple.700, pink.500)'
   )
-  const borderColor = useColorModeValue('blue.800', 'pink.600') // Dark blue for light mode
+  const borderColor = useColorModeValue('blue.800', 'pink.600')
   const activeItemBg = useColorModeValue(
-    'linear(to-r, blue.500, blue.400)', // Blue gradient replacing teal/green
-    'linear(to-r, purple.600, pink.400)' // Dark mode unchanged
+    'linear(to-r, blue.500, blue.400)',
+    'linear(to-r, purple.600, pink.400)'
   )
   const hoverBg = useColorModeValue(
-    'linear(to-r, blue.300, blue.200)', // Light blue gradient replacing teal/green
-    'linear(to-r, purple.500, pink.300)' // Dark mode unchanged
+    'linear(to-r, blue.300, blue.200)',
+    'linear(to-r, purple.500, pink.300)'
   )
   const secondaryTextColor = useColorModeValue('gray.100', 'gray.400')
 
@@ -67,17 +68,18 @@ function Sidebar() {
     { name: 'StudentHouseTracking', href: '/departments', icon: BuildingOfficeIcon, roles: ['admin', 'RC'] },
     { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'RC'] },
     { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'RC'] },
+    { name: 'Declaration Form', href: '/declaration-form', icon: UserGroupIcon, roles: ['admin'] },
     { name: 'IDcard generation', href: '/analytics', icon: IdentificationIcon, roles: ['admin'] },
     { name: 'Queue Management', href: '/calendar', icon: QueueListIcon, roles: ['admin'] },
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
     { name: 'Queue Dashboard', href: '/queue-dashboard', icon: ChartBarIcon, roles: ['user'] },
     { name: 'Queue Grabber', href: '/queue-grabber', icon: QueueListIcon, roles: ['user'] },
-    { name: 'Documentation & License', href: '/profile', icon: UserIcon, roles: ['admin', 'RC', 'user'] },
+    { name: 'Documentation & License', href: '/profile', icon: QueueListIcon, roles: ['admin', 'RC', 'user'] },
   ]
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
   
   const secondaryNavigation = [
-    { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin', 'RC', 'user'] },
+    { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
     { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
   ].filter(item => item.roles.includes(user?.role))
 

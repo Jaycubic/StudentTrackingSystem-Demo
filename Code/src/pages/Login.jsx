@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Button,
@@ -22,6 +22,7 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
+import QRCode from 'qrcode';
 
 function Login() {
   const bgColor = useColorModeValue('white', 'gray.800');
@@ -44,7 +45,8 @@ function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isVerificationStep, setIsVerificationStep] = useState(false);
-  const [is2FAStep, setIs2FAStep] = useState(false);
+  const [twoFAStep, setTwoFAStep] = useState(null); // null, 'setup', 'verify'
+  const [secret, setSecret] = useState('');
   const [userId, setUserId] = useState(null);
   const [isProcessing, setIsProcessing] = useState(true);
   const [forgotPasswordStep, setForgotPasswordStep] = useState(null);
@@ -53,6 +55,7 @@ function Login() {
   const navigate = useNavigate();
   const toast = useToast();
   const location = useLocation();
+  const qrCanvasRef = useRef(null);
 
   useEffect(() => {
     const query = new URLSearchParams(location.search);
@@ -71,6 +74,15 @@ function Login() {
       setIsProcessing(false);
     }
   }, [location, navigate, toast]);
+
+  useEffect(() => {
+    if (twoFAStep === 'setup' && secret && qrCanvasRef.current) {
+      const otpauthUrl = `otpauth://totp/FLAME%20STS:${email}?secret=${secret}&issuer=FLAME%20STS`;
+      QRCode.toCanvas(qrCanvasRef.current, otpauthUrl, { width: 200 }, (error) => {
+        if (error) console.error('QR Code generation error:', error);
+      });
+    }
+  }, [twoFAStep, secret, email]);
 
   if (isProcessing) {
     return <Box textAlign="center">Processing login...</Box>;
@@ -129,11 +141,13 @@ function Login() {
         throw new Error(data.message || 'Error verifying code');
       }
 
-      if (data.message === '2fa_setup' || data.message === '2fa_required') {
+      if (data.message === '2fa_setup') {
+        setTwoFAStep('setup');
+        setSecret(data.secret);
         setIsVerificationStep(false);
-        setIs2FAStep(true);
-      } else if (data.message === 'redirect') {
-        window.location.href = data.url;
+      } else if (data.message === '2fa_required') {
+        setTwoFAStep('verify');
+        setIsVerificationStep(false);
       } else if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
@@ -179,7 +193,7 @@ function Login() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/2fa/verify', {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-2fa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, code: twoFACode }),
@@ -384,7 +398,7 @@ function Login() {
               </Alert>
             )}
 
-            {!isVerificationStep && !is2FAStep && !forgotPasswordStep ? (
+            {!isVerificationStep && !twoFAStep && !forgotPasswordStep ? (
               <Stack spacing={5}>
                 <FormControl isRequired>
                   <FormLabel>Email</FormLabel>
@@ -527,8 +541,16 @@ function Login() {
                   Resend Verification Code
                 </Button>
               </Stack>
-            ) : is2FAStep ? (
+            ) : twoFAStep ? (
               <Stack spacing={5}>
+                {twoFAStep === 'setup' && (
+                  <Box display="flex" flexDirection="column" alignItems="center">
+                    <Text>Scan this QR code with your authenticator app</Text>
+                    <Box display="flex" justifyContent="center" width="100%">
+                      <canvas ref={qrCanvasRef} />
+                    </Box>
+                  </Box>
+                )}
                 <Text textAlign="center">Enter your 2FA code</Text>
                 <FormControl isRequired>
                   <FormLabel>2FA Code</FormLabel>
@@ -611,6 +633,7 @@ function Login() {
                   borderRadius="lg"
                 >
                   Verify Code
+               cis
                 </Button>
                 <Button
                   variant="link"

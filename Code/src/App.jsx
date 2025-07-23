@@ -1,3 +1,4 @@
+// App.jsx
 import { Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { 
@@ -26,6 +27,7 @@ const ParentInfo = lazy(() => import('./pages/ParentInfo'))
 const TrackingInfo = lazy(() => import('./pages/TrackingInfo'))
 const QueueDashboard = lazy(() => import('./pages/QueueDashboard'))
 const QueueGrabber = lazy(() => import('./pages/QueueGrabber'))
+const DeclarationForm = lazy(() => import('./pages/DeclarationForm'))
 
 // Theme configuration
 const theme = extendTheme({
@@ -77,6 +79,7 @@ function App() {
                   </ProtectedRoute>
                 }
               >
+                <Route path="/declaration-form" element={<DeclarationForm />} />
                 <Route path="/users" element={<Users />} />
                 <Route path="/roles" element={<Roles />} />
                 <Route path="/analytics" element={<Analytics />} />

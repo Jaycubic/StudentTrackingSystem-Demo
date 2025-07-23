@@ -1,4 +1,4 @@
-const { User, Role, Setting } = require('../models');
+const { User, Role, Setting, RoleSetting } = require('../models');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const { google } = require('googleapis');
@@ -56,17 +56,15 @@ const generate2FASecret = () => {
   return speakeasy.generateSecret({ length: 20 });
 };
 
-// Fetch 2FA settings
-const get2FASettings = async () => {
-  if (!Setting) {
-    throw new Error('Setting model is not defined. Please ensure it is exported from models/index.js');
-  }
-  const adminSetting = await Setting.findOne({ where: { setting_key: 'admin_2fa_enabled' } });
-  const userSetting = await Setting.findOne({ where: { setting_key: 'user_2fa_enabled' } });
-  return {
-    admin_2fa_enabled: adminSetting ? adminSetting.setting_value === 'true' : false,
-    user_2fa_enabled: userSetting ? userSetting.setting_value === 'true' : false,
-  };
+// Fetch 2FA setting from RoleSetting based on role_id
+const get2FASettingForRole = async (roleId) => {
+  const setting = await RoleSetting.findOne({
+    where: {
+      role_id: roleId,
+      setting_key: '2fa_enabled'
+    }
+  });
+  return setting ? setting.setting_value === 'true' : false;
 };
 
 // Verify 2FA code
@@ -213,8 +211,7 @@ const authController = {
 
       // Handle both admin and user roles similarly
       if (user.Role.name === 'admin' || user.Role.name === 'user') {
-        const settings = await get2FASettings();
-        const is2FAEnabled = user.Role.name === 'admin' ? settings.admin_2fa_enabled : settings.user_2fa_enabled;
+        const is2FAEnabled = await get2FASettingForRole(user.Role.id);
 
         if (is2FAEnabled) {
           if (!user.two_fa_setup) {

@@ -728,7 +728,7 @@ function Services() {
         </Box>
       </Card>
 
-      <Modal isOpen={isModalOpen} onClose={onModalClose} size="full">
+      <Modal isOpen={isModalOpen} onClose={onModalClose}>
         <ModalOverlay />
         <ModalContent maxW="80vw">
           <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
