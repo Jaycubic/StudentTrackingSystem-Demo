@@ -34,6 +34,7 @@ const queueRoutes = require("./routes/queueRoutes.js");
 const queueDashboardRoutes = require('./routes/queueDashboardRoutes');
 const legalRoutes = require(`./routes/LegalDocumentRoutes`);
 const footerRoutes = require(`./routes/footerRoutes`);
+const reportRoutes = require('./routes/reportRoutes');
 const app = express();
 
 // Load SSL certificates
@@ -76,6 +77,7 @@ app.use('/api/settings', require('./routes/settingsRoutes'));
 app.use('/api/wellbeing-form', require('./routes/wellbeingFormRoutes'));
 app.use('/api/queues', queueRoutes);
 app.use('/legal-documents', legalRoutes);
+app.use('/api/reports', reportRoutes);
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 

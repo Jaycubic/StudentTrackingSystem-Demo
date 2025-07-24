@@ -1,4 +1,3 @@
-// App.jsx
 import { Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { 
@@ -28,6 +27,7 @@ const TrackingInfo = lazy(() => import('./pages/TrackingInfo'))
 const QueueDashboard = lazy(() => import('./pages/QueueDashboard'))
 const QueueGrabber = lazy(() => import('./pages/QueueGrabber'))
 const DeclarationForm = lazy(() => import('./pages/DeclarationForm'))
+const ReportDay = lazy(() => import('./pages/ReportDay'))
 
 // Theme configuration
 const theme = extendTheme({
@@ -92,6 +92,7 @@ function App() {
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/queue-dashboard" element={<QueueDashboard />} />
                 <Route path="/queue-grabber" element={<QueueGrabber />} />
+                <Route path="/report-day" element={<ReportDay />} />
                 <Route path="/" element={<Dashboard />} />
               </Route>
 

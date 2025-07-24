@@ -1,4 +1,3 @@
-// components/layout/Sidebar.jsx
 /* eslint-disable react/prop-types */
 import { NavLink, useNavigate } from 'react-router-dom'
 import { 
@@ -34,7 +33,8 @@ import {
   MapPinIcon,
   UsersIcon,
   IdentificationIcon, 
-  QueueListIcon, 
+  QueueListIcon,
+  ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
 import { useState } from 'react'
@@ -74,6 +74,7 @@ function Sidebar() {
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
     { name: 'Queue Dashboard', href: '/queue-dashboard', icon: ChartBarIcon, roles: ['user'] },
     { name: 'Queue Grabber', href: '/queue-grabber', icon: QueueListIcon, roles: ['user'] },
+    { name: 'Report Day', href: '/report-day', icon: ClipboardDocumentIcon, roles: ['admin', 'RC'] },
     { name: 'Documentation & License', href: '/profile', icon: QueueListIcon, roles: ['admin', 'RC', 'user'] },
   ]
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))

@@ -119,6 +119,15 @@ const StudentData = sequelize.define(
       type: DataTypes.FLOAT,
       allowNull: true,
     },
+    Reported: {
+      type: DataTypes.TINYINT,
+      defaultValue: 0,
+      allowNull: false,
+    },
+    AccompanyWith: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
   },
   {
     tableName: "studentdata",
