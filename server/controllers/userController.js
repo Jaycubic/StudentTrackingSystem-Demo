@@ -16,12 +16,10 @@ const userController = {
   async createUser(req, res) {
     try {
       const { employeeCode, employeeName, department, username, email, password, CounterId } = req.body;
-
       // Basic required fields check
       if (!employeeCode || !username || !email) {
         return res.status(400).json({ message: 'Missing required fields' });
       }
-
       let roleId = req.body.roleId;
       if (CounterId) {
         const userRole = await Role.findOne({ where: { name: 'user' } });
@@ -32,19 +30,14 @@ const userController = {
       } else if (!roleId) {
         return res.status(400).json({ message: 'Role ID is required when not assigning to a counter' });
       }
-
       const role = await Role.findByPk(roleId);
       if (!role) {
         return res.status(400).json({ message: 'Invalid role ID' });
       }
-
-      // Password is mandatory only for 'user' and 'admin' roles
-      const requiresPassword = ['user', 'admin'].includes(role.name.toLowerCase());
-
-      if (requiresPassword && !password) {
-        return res.status(400).json({ message: 'Password is required for this role' });
+      // Password is mandatory for all roles except 'rc'
+      if (role.name.toLowerCase() !== 'rc' && !password) {
+        return res.status(400).json({ message: 'Password is required for this role. Please provide a password.' });
       }
-
       const userData = {
         UserID: parseInt(employeeCode),
         username,
@@ -55,7 +48,6 @@ const userController = {
         isActive: true,
         roleId: roleId,
       };
-
       const existingUser = await User.findOne({
         where: {
           [require('sequelize').Op.or]: [
@@ -64,14 +56,11 @@ const userController = {
           ]
         }
       });
-
       if (existingUser) {
         await existingUser.update(userData);
         return res.status(200).json({ message: 'User updated successfully', user: existingUser });
       }
-
       const user = await User.create(userData);
-
       res.status(201).json({ message: 'User created successfully', user });
     } catch (error) {
       if (error.name === 'SequelizeUniqueConstraintError') {
@@ -126,7 +115,6 @@ const userController = {
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-
       let finalRoleId = roleId || user.roleId;
       if (CounterId !== undefined && CounterId !== user.CounterId) {
         const userRole = await Role.findOne({ where: { name: 'user' } });
@@ -135,12 +123,10 @@ const userController = {
         }
         finalRoleId = userRole.id;
       }
-
       const role = await Role.findByPk(finalRoleId);
       if (!role) {
         return res.status(400).json({ message: 'Invalid role ID' });
       }
-
       await user.update({
         UserID: UserID || user.UserID,
         username: username || user.username,

@@ -8,21 +8,20 @@ class AuthService {
       });
 
       const data = await response.json();
-      console.log('Server response:', data); // Log the raw server response
+      console.log('Server response:', data);
 
       if (response.ok) {
         if (data.message === 'verify' || data.message === 'redirect') {
-          return data; // Return data for verification or redirect
+          return data;
         } else if (data.message === 'success') {
           localStorage.setItem('token', data.token);
           localStorage.setItem('user', JSON.stringify(data.user));
-          this.setAutoLogout(); // Set auto-logout timer after storing token
+          this.setAutoLogout();
           return data;
         } else {
           throw new Error('Login failed: No token received');
         }
       } else {
-        // Handle specific error messages from server
         if (data.message === 'Invalid email') {
           throw new Error('Invalid email');
         } else if (data.message === 'Invalid password') {
@@ -39,7 +38,7 @@ class AuthService {
       if (error.message === 'Failed to fetch') {
         throw new Error('Network error, please check your connection');
       } else {
-        throw error; // Rethrow specific errors
+        throw error;
       }
     }
   }

@@ -84,33 +84,27 @@ const authController = {
   async register(req, res) {
     try {
       const { username, email, password } = req.body;
-
       if (!username || !email || !password) {
         return res.status(400).json({ message: 'All fields are required' });
       }
-
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
         return res.status(400).json({ message: 'Invalid email format' });
       }
-
       const existingUser = await User.findOne({ where: { email } });
       if (existingUser) {
         return res.status(400).json({ message: 'User already exists' });
       }
-
       const defaultRole = await Role.findOne({ where: { name: 'user' } });
       if (!defaultRole) {
         return res.status(500).json({ message: 'Default role not found' });
       }
-
       const user = await User.create({
         username,
         email,
         password,
         RoleId: defaultRole.id
       });
-
       res.status(201).json({ message: 'User registered successfully' });
     } catch (error) {
       console.error('Register error:', error);
@@ -121,28 +115,22 @@ const authController = {
   async login(req, res) {
     try {
       const { email, password } = req.body;
-
       if (!email) {
         return res.status(400).json({ message: 'Email is required' });
       }
-
       const user = await User.findOne({
         where: { email },
         include: [{ model: Role }]
       });
-
       if (!user) {
         return res.status(404).json({ message: 'Invalid email' });
       }
-
       if (!user.Role) {
         return res.status(400).json({ message: 'User does not have a role assigned' });
       }
-
       if (googleSignInRoles.includes(user.Role.name)) {
         return res.status(403).json({ message: 'Please use Google Sign-In for your role' });
       }
-
       // Apply admin workflow to both admin and user roles
       if (user.Role.name === 'admin' || user.Role.name === 'user') {
         if (!password) {
@@ -152,28 +140,23 @@ const authController = {
         if (!isValidPassword) {
           return res.status(401).json({ message: 'Invalid password' });
         }
-
         const verificationCode = generateVerificationCode();
         const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
         const hashedCode = await bcrypt.hash(verificationCode, 10);
-
         await user.update({
           verificationToken: hashedCode,
           tokenExpires,
         });
-
         const emailSent = await sendVerificationEmail(email, verificationCode);
         if (!emailSent) {
           return res.status(500).json({ message: 'Failed to send verification email' });
         }
-
         return res.json({
           message: 'verify',
           email,
           userId: user.id,
         });
       } else {
-        // This block should not be reached due to the googleSignInRoles check above
         return res.status(403).json({ message: 'Unsupported role for this login method' });
       }
     } catch (error) {
@@ -185,34 +168,26 @@ const authController = {
   async verifyCode(req, res) {
     console.log('verifyCode endpoint hit');
     const { userId, code } = req.body;
-
     if (!userId || !code) {
       return res.status(400).json({ message: 'User ID and code are required' });
     }
-
     try {
       const user = await User.findByPk(userId, { include: [{ model: Role }] });
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-
       if (!user.verificationToken || !(await bcrypt.compare(code, user.verificationToken))) {
         return res.status(401).json({ message: 'Invalid verification code' });
       }
-
       if (!user.tokenExpires || new Date() > user.tokenExpires) {
         return res.status(401).json({ message: 'Verification code has expired' });
       }
-
       await user.update({
         verificationToken: null,
         tokenExpires: null,
       });
-
-      // Handle both admin and user roles similarly
       if (user.Role.name === 'admin' || user.Role.name === 'user') {
         const is2FAEnabled = await get2FASettingForRole(user.Role.id);
-
         if (is2FAEnabled) {
           if (!user.two_fa_setup) {
             const secret = generate2FASecret();
@@ -221,18 +196,15 @@ const authController = {
           }
           return res.json({ message: '2fa_required', userId: user.id });
         }
-
         if (!process.env.JWT_SECRET) {
           console.error('JWT_SECRET is not set');
           return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
         }
-
         const token = jwt.sign(
           { userId: user.id, role: user.Role.name },
           process.env.JWT_SECRET,
           { expiresIn: '24h' }
         );
-
         return res.json({
           message: 'success',
           token,
@@ -244,7 +216,6 @@ const authController = {
           },
         });
       } else {
-        // This block should not be reached due to login restrictions
         return res.status(403).json({ message: 'Unsupported role for this login method' });
       }
     } catch (error) {
@@ -255,31 +226,25 @@ const authController = {
 
   async resendVerificationCode(req, res) {
     const { userId } = req.body;
-
     if (!userId) {
       return res.status(400).json({ message: 'User ID is required' });
     }
-
     try {
       const user = await User.findByPk(userId);
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-
       const verificationCode = generateVerificationCode();
       const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
       const hashedCode = await bcrypt.hash(verificationCode, 10);
-
       await user.update({
         verificationToken: hashedCode,
         tokenExpires,
       });
-
       const emailSent = await sendVerificationEmail(user.email, verificationCode);
       if (!emailSent) {
         return res.status(500).json({ message: 'Failed to send verification email' });
       }
-
       return res.json({ message: 'Verification code resent successfully' });
     } catch (error) {
       console.error('Resend verification code error:', error);
@@ -289,33 +254,27 @@ const authController = {
 
   async verify2FA(req, res) {
     const { userId, code } = req.body;
-
     try {
       const user = await User.findByPk(userId, { include: [{ model: Role }] });
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-
       const verified = verify2FACode({ base32: user.two_fa_secret }, code);
       if (!verified) {
         return res.status(401).json({ message: 'Invalid 2FA code' });
       }
-
       if (!user.two_fa_setup) {
         await user.update({ two_fa_setup: true });
       }
-
       if (!process.env.JWT_SECRET) {
         console.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
-
       const token = jwt.sign(
         { userId: user.id, role: user.Role.name },
         process.env.JWT_SECRET,
         { expiresIn: '24h' }
       );
-
       return res.json({
         message: 'success',
         token,
@@ -350,42 +309,35 @@ const authController = {
     if (!code) {
       return res.status(400).json({ message: 'Missing code in callback' });
     }
-
     try {
       const { tokens } = await oAuth2Client.getToken(code);
       oAuth2Client.setCredentials(tokens);
       const oauth2 = google.oauth2({ version: 'v2', auth: oAuth2Client });
       const userInfo = await oauth2.userinfo.get();
       const googleEmail = userInfo.data.email;
-
       const user = await User.findOne({ where: { email: googleEmail }, include: [{ model: Role }] });
       if (!user) {
         const errorMessage = 'Email not found. Please contact administrators for registration';
         return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
       }
-
       if (!googleSignInRoles.includes(user.Role.name)) {
         const errorMessage = 'Your role does not support Google Sign-In. Please use email and password to log in.';
         return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
       }
-
       await user.update({
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || null,
         expiry_date: tokens.expiry_date ? new Date(tokens.expiry_date) : null
       });
-
       if (!process.env.JWT_SECRET) {
         console.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
-
       const token = jwt.sign(
         { userId: user.id, role: user.Role.name },
         process.env.JWT_SECRET,
         { expiresIn: '24h' }
       );
-
       const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
       return res.redirect(
         302,
@@ -424,7 +376,6 @@ const authController = {
     }
   },
 
-  // Forgot Password Workflow
   async forgotPassword(req, res) {
     try {
       const { email } = req.body;
@@ -439,7 +390,7 @@ const authController = {
         return res.status(400).json({ message: 'Password reset not available for this account' });
       }
       const verificationCode = generateVerificationCode();
-      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
       const hashedCode = await bcrypt.hash(verificationCode, 10);
       await user.update({
         verificationToken: hashedCode,
@@ -476,7 +427,6 @@ const authController = {
         verificationToken: null,
         tokenExpires: null,
       });
-      // 2FA is required by default for password reset if set up
       if (user.two_fa_setup) {
         return res.json({ message: '2fa_required', userId: user.id });
       } else {
@@ -553,6 +503,64 @@ const authController = {
     } catch (error) {
       console.error('Reset password error:', error);
       res.status(500).json({ message: 'Error resetting password', error: error.message });
+    }
+  },
+
+  async initiateGoogleSignIn(req, res) {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ message: 'Email is required' });
+      }
+      const user = await User.findOne({ where: { email }, include: [{ model: Role }] });
+      if (!user) {
+        return res.json({ status: 'not_found' });
+      }
+      if (!googleSignInRoles.includes(user.Role.name)) {
+        return res.json({ status: 'role_not_allowed' });
+      }
+      const verificationCode = generateVerificationCode();
+      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+      const hashedCode = await bcrypt.hash(verificationCode, 10);
+      await user.update({
+        verificationToken: hashedCode,
+        tokenExpires,
+      });
+      const emailSent = await sendVerificationEmail(email, verificationCode);
+      if (!emailSent) {
+        return res.status(500).json({ message: 'Failed to send verification email' });
+      }
+      return res.json({ status: 'verify', userId: user.id });
+    } catch (error) {
+      console.error('Initiate Google Sign-In error:', error);
+      res.status(500).json({ message: 'Error initiating Google Sign-In', error: error.message });
+    }
+  },
+
+  async verifyGoogleSignInCode(req, res) {
+    try {
+      const { userId, code } = req.body;
+      if (!userId || !code) {
+        return res.status(400).json({ message: 'User ID and code are required' });
+      }
+      const user = await User.findByPk(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      if (!user.verificationToken || !(await bcrypt.compare(code, user.verificationToken))) {
+        return res.status(401).json({ message: 'Invalid verification code' });
+      }
+      if (!user.tokenExpires || new Date() > user.tokenExpires) {
+        return res.status(401).json({ message: 'Verification code has expired' });
+      }
+      await user.update({
+        verificationToken: null,
+        tokenExpires: null,
+      });
+      return res.json({ status: 'proceed' });
+    } catch (error) {
+      console.error('Verify Google Sign-In code error:', error);
+      res.status(500).json({ message: 'Error verifying code', error: error.message });
     }
   }
 };

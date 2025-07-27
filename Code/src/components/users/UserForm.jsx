@@ -29,7 +29,6 @@ function UserForm({ user, onSubmit, onCancel }) {
     password: '',
     confirmPassword: '',
   });
-
   const [roles, setRoles] = useState([]);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
@@ -87,7 +86,6 @@ function UserForm({ user, onSubmit, onCancel }) {
 
   const validateForm = () => {
     const newErrors = {};
-
     if (!formData.employeeCode.trim()) newErrors.employeeCode = 'Employee Code is required';
     if (!formData.employeeName.trim()) newErrors.employeeName = 'Employee Name is required';
     if (!formData.department.trim()) newErrors.department = 'Department is required';
@@ -119,7 +117,6 @@ function UserForm({ user, onSubmit, onCancel }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (validateForm()) {
       setIsSubmitting(true);
       try {
@@ -135,7 +132,7 @@ function UserForm({ user, onSubmit, onCancel }) {
         if (['admin', 'user'].includes(selectedRoleName)) {
           submitData.password = formData.password;
         }
-       console.log('Submitting data:', submitData);
+        console.log('Submitting data:', submitData);
         await userService.createUser(submitData);
         onSubmit(submitData);
         toast({
@@ -143,7 +140,7 @@ function UserForm({ user, onSubmit, onCancel }) {
           description: 'User created successfully',
           status: 'success',
           duration: 3000,
-      });
+        });
       } catch (error) {
         console.error('Submission error:', error.response?.data);
         toast({
@@ -185,7 +182,6 @@ function UserForm({ user, onSubmit, onCancel }) {
           />
           <FormErrorMessage>{errors.employeeCode}</FormErrorMessage>
         </FormControl>
-
         <FormControl isInvalid={!!errors.employeeName} isRequired>
           <FormLabel>Employee Name</FormLabel>
           <Input
@@ -197,7 +193,6 @@ function UserForm({ user, onSubmit, onCancel }) {
           />
           <FormErrorMessage>{errors.employeeName}</FormErrorMessage>
         </FormControl>
-
         <FormControl isInvalid={!!errors.department} isRequired>
           <FormLabel>Department</FormLabel>
           <Input
@@ -209,7 +204,6 @@ function UserForm({ user, onSubmit, onCancel }) {
           />
           <FormErrorMessage>{errors.department}</FormErrorMessage>
         </FormControl>
-
         <FormControl isInvalid={!!errors.username} isRequired>
           <FormLabel>Username</FormLabel>
           <Input
@@ -221,7 +215,6 @@ function UserForm({ user, onSubmit, onCancel }) {
           />
           <FormErrorMessage>{errors.username}</FormErrorMessage>
         </FormControl>
-
         <FormControl isInvalid={!!errors.email} isRequired>
           <FormLabel>Email</FormLabel>
           <Input
@@ -234,7 +227,6 @@ function UserForm({ user, onSubmit, onCancel }) {
           />
           <FormErrorMessage>{errors.email}</FormErrorMessage>
         </FormControl>
-
         <FormControl isInvalid={!!errors.roleId} isRequired>
           <FormLabel>Role</FormLabel>
           <Select
@@ -251,8 +243,7 @@ function UserForm({ user, onSubmit, onCancel }) {
           </Select>
           <FormErrorMessage>{errors.roleId}</FormErrorMessage>
         </FormControl>
-
-        {['admin', 'user'].includes(roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase()) && (
+        {roles.find(role => role.id === parseInt(formData.roleId, 10))?.name.toLowerCase() !== 'rc' && (
           <>
             <FormControl isInvalid={!!errors.password} isRequired={!user}>
               <FormLabel>Password</FormLabel>
@@ -275,7 +266,6 @@ function UserForm({ user, onSubmit, onCancel }) {
               </InputGroup>
               <FormErrorMessage>{errors.password}</FormErrorMessage>
             </FormControl>
-
             <FormControl isInvalid={!!errors.confirmPassword} isRequired={!user}>
               <FormLabel>Confirm Password</FormLabel>
               <InputGroup>
@@ -299,7 +289,6 @@ function UserForm({ user, onSubmit, onCancel }) {
             </FormControl>
           </>
         )}
-
         <HStack spacing={3} width="full" justify="flex-end" pt={4}>
           <Button variant="outline" onClick={onCancel}>
             Cancel

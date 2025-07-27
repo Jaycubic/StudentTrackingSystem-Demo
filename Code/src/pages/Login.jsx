@@ -35,7 +35,6 @@ function Login() {
     'linear-gradient(to bottom, #136a8a, #267871)',
     'linear-gradient(to bottom, #485563, #29323c)'
   );
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -45,13 +44,17 @@ function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isVerificationStep, setIsVerificationStep] = useState(false);
-  const [twoFAStep, setTwoFAStep] = useState(null); // null, 'setup', 'verify'
+  const [twoFAStep, setTwoFAStep] = useState(null);
   const [secret, setSecret] = useState('');
   const [userId, setUserId] = useState(null);
   const [isProcessing, setIsProcessing] = useState(true);
   const [forgotPasswordStep, setForgotPasswordStep] = useState(null);
   const [resetUserId, setResetUserId] = useState(null);
   const [resetToken, setResetToken] = useState(null);
+  const [isGoogleVerificationStep, setIsGoogleVerificationStep] = useState(false);
+  const [googleUserId, setGoogleUserId] = useState(null);
+  const [googleVerificationCode, setGoogleVerificationCode] = useState('');
+
   const navigate = useNavigate();
   const toast = useToast();
   const location = useLocation();
@@ -92,7 +95,6 @@ function Login() {
     e.preventDefault();
     setError('');
     setIsLoading(true);
-
     try {
       const response = await authService.login(email, password);
       if (response.message === 'verify') {
@@ -120,27 +122,22 @@ function Login() {
     e.preventDefault();
     setError('');
     setIsLoading(true);
-
     try {
       const response = await fetch('https://studenttracking.in:5173/api/auth/verify-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, code }),
       });
-
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
         const text = await response.text();
         console.error('Non-JSON response:', text);
         throw new Error('Server did not return JSON');
       }
-
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || 'Error verifying code');
       }
-
       if (data.message === '2fa_setup') {
         setTwoFAStep('setup');
         setSecret(data.secret);
@@ -164,20 +161,18 @@ function Login() {
     }
   };
 
-  const handleResendCode = async () => {
+  const handleResendCode = async (resendUserId) => {
     setIsLoading(true);
     try {
       const response = await fetch('https://studenttracking.in:5173/api/auth/resend-verification-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId: resendUserId }),
       });
-
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || 'Error resending verification code');
       }
-
       toast({ title: 'Verification code resent', status: 'success', duration: 3000 });
     } catch (err) {
       console.error('Resend code error:', err.message);
@@ -191,21 +186,17 @@ function Login() {
     e.preventDefault();
     setError('');
     setIsLoading(true);
-
     try {
       const response = await fetch('https://studenttracking.in:5173/api/auth/verify-2fa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, code: twoFACode }),
       });
-
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || 'Error verifying 2FA');
       }
-
       const data = await response.json();
-
       if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
@@ -225,19 +216,61 @@ function Login() {
   const handleGoogleSignIn = async (e) => {
     e.preventDefault();
     setError('');
+    if (!email) {
+      setError('Please enter your email first for verification');
+      return;
+    }
     setIsLoading(true);
-
     try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/google');
+      const response = await fetch('https://studenttracking.in:5173/api/auth/initiate-google-signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
       const data = await response.json();
-      if (data.url) {
-        window.location.href = data.url;
+      if (data.status === 'verify') {
+        setIsGoogleVerificationStep(true);
+        setGoogleUserId(data.userId);
+      } else if (data.status === 'not_found') {
+        setError('Email not found. Please contact administrators for registration');
+      } else if (data.status === 'role_not_allowed') {
+        setError('Your role does not support Google Sign-In. Please use email and password to log in');
       } else {
-        setError('Failed to initiate Google Sign-In');
+        setError('An error occurred while initiating Google Sign-In');
       }
     } catch (err) {
-      console.error('Google Sign-In error:', err);
+      console.error('Initiate Google Sign-In error:', err);
       setError('Error initiating Google Sign-In');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyGoogleSignInCode = async (e) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+    try {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-google-signin-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: googleUserId, code: googleVerificationCode }),
+      });
+      const data = await response.json();
+      if (data.status === 'proceed') {
+        const googleResponse = await fetch('https://studenttracking.in:5173/api/auth/google');
+        const googleData = await googleResponse.json();
+        if (googleData.url) {
+          window.location.href = googleData.url;
+        } else {
+          setError('Failed to initiate Google Sign-In');
+        }
+      } else {
+        setError(data.message || 'Invalid verification code');
+      }
+    } catch (err) {
+      console.error('Verify Google Sign-In code error:', err);
+      setError('Error verifying code');
     } finally {
       setIsLoading(false);
     }
@@ -390,15 +423,13 @@ function Login() {
               </Heading>
               <Text color={textColor}>Please enter your credentials</Text>
             </Box>
-
             {error && (
               <Alert status="error" borderRadius="xl">
                 <AlertIcon />
                 {error}
               </Alert>
             )}
-
-            {!isVerificationStep && !twoFAStep && !forgotPasswordStep ? (
+            {!isVerificationStep && !twoFAStep && !forgotPasswordStep && !isGoogleVerificationStep ? (
               <Stack spacing={5}>
                 <FormControl isRequired>
                   <FormLabel>Email</FormLabel>
@@ -421,9 +452,8 @@ function Login() {
                     }}
                   />
                 </FormControl>
-
                 <FormControl>
-                  <FormLabel>Password (Admins only)</FormLabel>
+                  <FormLabel>Password</FormLabel>
                   <InputGroup size="lg">
                     <Input
                       type={showPassword ? 'text' : 'password'}
@@ -454,7 +484,6 @@ function Login() {
                     </InputRightElement>
                   </InputGroup>
                 </FormControl>
-
                 <Text textAlign="center">
                   <Button
                     variant="link"
@@ -464,7 +493,6 @@ function Login() {
                     Forgot Password?
                   </Button>
                 </Text>
-
                 <Button
                   onClick={handleSubmit}
                   colorScheme="vrv"
@@ -477,7 +505,6 @@ function Login() {
                 >
                   Login
                 </Button>
-
                 <Button
                   onClick={handleGoogleSignIn}
                   variant="outline"
@@ -533,7 +560,7 @@ function Login() {
                   Verify Code
                 </Button>
                 <Button
-                  onClick={handleResendCode}
+                  onClick={() => handleResendCode(userId)}
                   variant="link"
                   colorScheme="vrv"
                   size="sm"
@@ -633,7 +660,6 @@ function Login() {
                   borderRadius="lg"
                 >
                   Verify Code
-               cis
                 </Button>
                 <Button
                   variant="link"
@@ -735,6 +761,42 @@ function Login() {
                   onClick={() => setForgotPasswordStep(null)}
                 >
                   Back to Login
+                </Button>
+              </Stack>
+            ) : isGoogleVerificationStep ? (
+              <Stack spacing={5}>
+                <Text textAlign="center">
+                  A verification code has been sent to <strong>{email}</strong>.
+                </Text>
+                <FormControl isRequired>
+                  <FormLabel>Verification Code</FormLabel>
+                  <Input
+                    type="text"
+                    value={googleVerificationCode}
+                    onChange={(e) => setGoogleVerificationCode(e.target.value)}
+                    placeholder="Enter 6-digit code"
+                    maxLength={6}
+                    size="lg"
+                    borderRadius="lg"
+                    bg={bgColor}
+                  />
+                </FormControl>
+                <Button
+                  onClick={handleVerifyGoogleSignInCode}
+                  colorScheme="vrv"
+                  size="lg"
+                  isLoading={isLoading}
+                  borderRadius="lg"
+                >
+                  Verify Code
+                </Button>
+                <Button
+                  onClick={() => handleResendCode(googleUserId)}
+                  variant="link"
+                  colorScheme="vrv"
+                  size="sm"
+                >
+                  Resend Verification Code
                 </Button>
               </Stack>
             ) : null}
