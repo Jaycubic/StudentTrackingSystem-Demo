@@ -135,11 +135,30 @@ function Sidebar() {
         {/* Navigation */}
         <VStack spacing="2" align='stretch' flex="1">
           {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">Main Menu</Text>}
-          {mainNavigation.map(item => (
-            <NavItem key={item.name} item={item} onClose={onDrawerClose} activeItemBg={activeItemBg} hoverBg={hoverBg} isCollapsed={isCollapsed} />
-          ))}
-
-          <Box mt="auto">
+          <Box
+            flex="1"
+            overflowY="auto"
+            sx={{
+              '&::-webkit-scrollbar': {
+                width: '8px',
+              },
+              '&::-webkit-scrollbar-track': {
+                background: 'transparent',
+              },
+              '&::-webkit-scrollbar-thumb': {
+                background: useColorModeValue('blue.500', 'purple.500'),
+                borderRadius: 'full',
+              },
+              '&::-webkit-scrollbar-thumb:hover': {
+                background: useColorModeValue('blue.600', 'purple.600'),
+              },
+            }}
+          >
+            {mainNavigation.map(item => (
+              <NavItem key={item.name} item={item} onClose={onDrawerClose} activeItemBg={activeItemBg} hoverBg={hoverBg} isCollapsed={isCollapsed} />
+            ))}
+          </Box>
+          <Box>
             <Divider my="4" borderColor={borderColor} opacity="0.3" display={{ base: 'none', md: 'block' }} />
             {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">System</Text>}
             {secondaryNavigation.map(item => (
@@ -153,7 +172,7 @@ function Sidebar() {
 
   const NavItem = ({ item, isSecondary = false, onClose, activeItemBg, hoverBg, isCollapsed }) => {
     const isMobile = window.innerWidth < 768;
-    const Content = (
+     const Content = (
       <Tooltip label={isCollapsed ? item.name : ''} placement="right">
         <Flex
           align="center"
