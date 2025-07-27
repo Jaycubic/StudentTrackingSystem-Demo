@@ -38,6 +38,7 @@ const getReportData = async (req, res) => {
       if (search) {
         whereClause[Sequelize.Op.and].push({
           [Sequelize.Op.or]: [
+	    { StudentCvueNo: { [Sequelize.Op.like]: `%${search}%` } },
             { StudentName: { [Sequelize.Op.like]: `%${search}%` } },
             { EmailID: { [Sequelize.Op.like]: `%${search}%` } },
             { Batch: { [Sequelize.Op.like]: `%${search}%` } },
