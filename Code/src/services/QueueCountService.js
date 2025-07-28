@@ -43,6 +43,17 @@ class QueueCountService {
     }
   }
 
+  async getSummaryTableData() {
+    try {
+      const response = await axios.get(`${API_URL}/summary`, {
+        headers: this.getAuthHeaders(),
+      });
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
   handleError(error) {
     const errorDetails = {
       message: error.message,

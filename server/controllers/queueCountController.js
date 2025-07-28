@@ -114,7 +114,52 @@ const getQueueList = async (req, res) => {
   }
 };
 
+// Get summary table data for departments and locations
+const getSummaryTableData = async (req, res) => {
+  try {
+    const counts = await sequelize.query(
+      `SELECT Department, locationName, COUNT(DISTINCT EmployeeId) AS count
+       FROM Queue
+       WHERE status = 'OFF'
+       GROUP BY Department, locationName`,
+      { type: QueryTypes.SELECT }
+    );
+
+    const departments = [...new Set(counts.map(c => c.Department))];
+    const locations = [...new Set(counts.map(c => c.locationName))];
+
+    const data = {};
+    departments.forEach(dept => {
+      data[dept] = {};
+      locations.forEach(loc => {
+        const entry = counts.find(c => c.Department === dept && c.locationName === loc);
+        data[dept][loc] = entry ? parseInt(entry.count) : 0;
+      });
+      data[dept].total = locations.reduce((sum, loc) => sum + (data[dept][loc] || 0), 0);
+    });
+
+    const totals = {};
+    locations.forEach(loc => {
+      totals[loc] = departments.reduce((sum, dept) => sum + (data[dept][loc] || 0), 0);
+    });
+    totals.grandTotal = locations.reduce((sum, loc) => sum + totals[loc], 0);
+
+    const result = {
+      departments,
+      locations,
+      data,
+      totals
+    };
+
+    res.json(result);
+  } catch (error) {
+    console.error("Error in getSummaryTableData:", error);
+    res.status(500).json({ message: "Failed to fetch summary table data", error: error.message });
+  }
+};
+
 module.exports = {
   getQueueCounts,
-  getQueueList
+  getQueueList,
+  getSummaryTableData
 };

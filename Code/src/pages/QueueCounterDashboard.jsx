@@ -39,6 +39,7 @@ import { queueCountService } from '../services/QueueCountService';
 function ReportDayDashboard() {
   const [locations, setLocations] = useState([]);
   const [queueCounts, setQueueCounts] = useState([]);
+  const [summaryData, setSummaryData] = useState(null);
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [queueList, setQueueList] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -54,12 +55,14 @@ function ReportDayDashboard() {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const [locationsData, countsData] = await Promise.all([
+        const [locationsData, countsData, summaryData] = await Promise.all([
           queueCountService.getLocations(),
           queueCountService.getQueueCounts(),
+          queueCountService.getSummaryTableData(),
         ]);
         setLocations(locationsData);
         setQueueCounts(countsData);
+        setSummaryData(summaryData);
         setSelectedLocation(null);
       } catch (error) {
         toast({
@@ -170,40 +173,59 @@ function ReportDayDashboard() {
 
         <Tabs onChange={handleTabChange}>
           <TabList overflowX="auto" whiteSpace="nowrap">
-            <Tab>Summary</Tab>
+            <Tab _selected={{ bg: gradientBg, color: 'white' }}>Summary</Tab>
             {locations.map((location, index) => (
-              <Tab key={index}>{location.locationName} - Device {location.DeviceId}</Tab>
+              <Tab key={index} _selected={{ bg: gradientBg, color: 'white' }}>
+                {location.locationName} - Device {location.DeviceId}
+              </Tab>
             ))}
           </TabList>
 
           <TabPanels>
             {/* Summary Tab */}
             <TabPanel>
-              <VStack spacing={4}>
-                <Text fontSize="lg" fontWeight="bold">Overall Summary</Text>
-                <Table>
-                  <Thead bg={gradientBg}>
-                    <Tr>
-                      <Th color="white">Location</Th>
-                      <Th color="white">Device ID</Th>
-                      <Th color="white">Department</Th>
-                      <Th color="white">Count</Th>
-                    </Tr>
-                  </Thead>
-                  <Tbody>
-                    {queueCounts.map((location, locIndex) => (
-                      Object.entries(location.departments).map(([dept, count], deptIndex) => (
-                        <Tr key={`${locIndex}-${deptIndex}`}>
-                          <Td>{location.locationName}</Td>
-                          <Td>{location.DeviceId}</Td>
-                          <Td>{dept}</Td>
-                          <Td>{count}</Td>
-                        </Tr>
-                      ))
-                    ))}
-                  </Tbody>
-                </Table>
-              </VStack>
+              {summaryData ? (
+                summaryData.departments.length > 0 ? (
+                  <VStack spacing={4}>
+                    <Text fontSize="lg" fontWeight="bold">Overall Summary</Text>
+                    <Box overflowX="auto">
+                      <Table>
+                        <Thead bg={gradientBg}>
+                          <Tr>
+                            <Th color="white">Department</Th>
+                            {summaryData.locations.map(loc => (
+                              <Th key={loc} color="white">{loc}</Th>
+                            ))}
+                            <Th color="white">Total</Th>
+                          </Tr>
+                        </Thead>
+                        <Tbody>
+                          {summaryData.departments.map(dept => (
+                            <Tr key={dept}>
+                              <Td>{dept}</Td>
+                              {summaryData.locations.map(loc => (
+                                <Td key={loc}>{summaryData.data[dept][loc]}</Td>
+                              ))}
+                              <Td><strong>{summaryData.data[dept].total}</strong></Td>
+                            </Tr>
+                          ))}
+                          <Tr>
+                            <Td><strong>Total</strong></Td>
+                            {summaryData.locations.map(loc => (
+                              <Td key={loc}><strong>{summaryData.totals[loc]}</strong></Td>
+                            ))}
+                            <Td><strong>{summaryData.totals.grandTotal}</strong></Td>
+                          </Tr>
+                        </Tbody>
+                      </Table>
+                    </Box>
+                  </VStack>
+                ) : (
+                  <Text>No data available</Text>
+                )
+              ) : (
+                <Text>Loading summary data...</Text>
+              )}
             </TabPanel>
 
             {/* Location Tabs */}

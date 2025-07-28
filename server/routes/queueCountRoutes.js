@@ -16,4 +16,10 @@ router.get(
   queueCountController.getQueueList
 );
 
+router.get(
+  '/summary',
+  validateToken,
+  queueCountController.getSummaryTableData
+);
+
 module.exports = router;
