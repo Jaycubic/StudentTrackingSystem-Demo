@@ -28,6 +28,7 @@ const QueueDashboard = lazy(() => import('./pages/QueueDashboard'))
 const QueueGrabber = lazy(() => import('./pages/QueueGrabber'))
 const DeclarationForm = lazy(() => import('./pages/DeclarationForm'))
 const ReportDay = lazy(() => import('./pages/ReportDay'))
+const QueueCounterDashboard = lazy(() => import('./pages/QueueCounterDashboard'))
 
 // Theme configuration
 const theme = extendTheme({
@@ -93,6 +94,7 @@ function App() {
                 <Route path="/queue-dashboard" element={<QueueDashboard />} />
                 <Route path="/queue-grabber" element={<QueueGrabber />} />
                 <Route path="/report-day" element={<ReportDay />} />
+<Route path="/report-day-dashboard" element={<QueueCounterDashboard />} />
                 <Route path="/" element={<Dashboard />} />
               </Route>
 
