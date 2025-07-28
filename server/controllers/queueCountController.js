@@ -59,7 +59,9 @@ const getQueueCounts = async (req, res) => {
 // Get list of queued members for a specific location and device
 const getQueueList = async (req, res) => {
   try {
-    const { locationName, DeviceId, department, page = 1, limit = 100 } = req.query;
+    const { locationName, DeviceId, department } = req.query;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 100;
     const offset = (page - 1) * limit;
 
     const cachedKey = `queueList:location:${locationName}:device:${DeviceId}:department:${department || 'all'}:page:${page}`;
@@ -85,10 +87,20 @@ const getQueueList = async (req, res) => {
       Queue.count({ where: whereClause })
     ]);
 
+    if (total === 0) {
+      return res.json({
+        message: "No student has visited this location yet",
+        data: [],
+        total: 0,
+        page,
+        totalPages: 0
+      });
+    }
+
     const result = {
       data: queues,
       total,
-      page: parseInt(page),
+      page,
       totalPages: Math.ceil(total / limit)
     };
 

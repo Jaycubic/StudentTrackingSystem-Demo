@@ -32,16 +32,13 @@ async function getEmployeeByCode(code) {
     if (!code) {
       throw new Error("Code parameter is required");
     }
-
     const employee = await EmployeeStudentMaster.findOne({
       where: { EmployeeCode: code },
       attributes: ["EmployeeName", "Batch", "Gender", "DOB", "Email"],
     });
-
     if (!employee) {
       throw new Error("Employee not found");
     }
-
     return employee;
   } catch (error) {
     throw new Error(`Error fetching employee ${code}: ${error.message}`);
@@ -54,7 +51,6 @@ async function createQueue({ EmployeeId, EmployeeName, Gender, Department, Email
     if (!EmployeeId || !EmployeeName || !Gender || !Department || !Email || !locationName || !DeviceId) {
       throw new Error("All required fields must be provided");
     }
-
     const newQueue = await Queue.create({
       EmployeeId,
       EmployeeName,
@@ -65,11 +61,9 @@ async function createQueue({ EmployeeId, EmployeeName, Gender, Department, Email
       DeviceId,
       status,
     });
-
     if (io) {
       io.emit("queueUpdate", newQueue);
     }
-
     return newQueue;
   } catch (error) {
     throw new Error(`Error creating queue entry: ${error.message}`);
@@ -106,52 +100,45 @@ async function pollAttendance() {
       setTimeout(pollAttendance, 100);
       return;
     }
-
     const currentDateTime = getCurrentDateTime();
     const logs = await essl.query(
       `SELECT DeviceLogId, UserId, LogDate, DeviceId
-       FROM DeviceLogs1
-       WHERE DeviceLogId > :lastId 
-       AND DeviceId IN (:deviceIds)
-       AND LogDate >= :currentDateTime
-       ORDER BY DeviceLogId ASC`,
+      FROM DeviceLogs1
+      WHERE DeviceLogId > :lastId
+      AND DeviceId IN (:deviceIds)
+      AND LogDate >= :currentDateTime
+      ORDER BY DeviceLogId ASC`,
       {
         replacements: { lastId, deviceIds, currentDateTime },
         type: QueryTypes.SELECT,
       }
     );
-
     if (logs.length > 0) {
-      for (const log of logs) {
+      const promises = logs.map(async (log) => {
         const { UserId, LogDate, DeviceLogId, DeviceId } = log;
-
         if (processedIds.has(DeviceLogId)) {
           console.log(`Skipping duplicate DeviceLogId: ${DeviceLogId}`);
-          continue;
+          return;
         }
-
         const locationName = deviceIdToLocationMap[DeviceId];
         if (!locationName) {
           console.error(`Location not found for DeviceId: ${DeviceId}`);
-          continue;
+          return;
         }
-
         let employee;
         try {
           employee = await getEmployeeByCode(UserId);
         } catch (error) {
           console.error(error.message);
         }
-
         try {
           const newPunch = await PunchLog.create({
             EmployeeCode: UserId,
             PunchTime: LogDate,
             DeviceId,
           });
-
           if (employee) {
-            await createQueue({
+            const newQueue = await createQueue({
               EmployeeId: UserId,
               EmployeeName: employee.EmployeeName,
               Gender: employee.Gender,
@@ -161,8 +148,10 @@ async function pollAttendance() {
               DeviceId,
               status: "WAIT",
             });
+            if (io) {
+              io.emit("queueUpdate", newQueue);
+            }
           }
-
           if (io) {
             io.emit("punchUpdate", {
               EmployeeCode: UserId,
@@ -172,19 +161,23 @@ async function pollAttendance() {
               EmployeeName: employee ? employee.EmployeeName : null,
             });
           }
+          processedIds.add(DeviceLogId);
+          return DeviceLogId;
         } catch (error) {
           console.error(`Error processing log ${DeviceLogId}:`, error);
         }
-
-        processedIds.add(DeviceLogId);
-        lastId = DeviceLogId;
+      });
+      const results = await Promise.all(promises);
+      const successfulIds = results.filter(id => id !== undefined);
+      if (successfulIds.length > 0) {
+        lastId = Math.max(...successfulIds);
       }
     }
   } catch (error) {
     console.error("Error polling attendance:", error);
   } finally {
     isPolling = false;
-    setTimeout(pollAttendance, 100); // Poll every 100ms continuously
+    setTimeout(pollAttendance, 100);
   }
 }
 

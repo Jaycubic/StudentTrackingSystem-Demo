@@ -34,9 +34,9 @@ import {
   ChevronRightIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
-import { queueCountService } from '../services/QueueCountService'; // Updated import
+import { queueCountService } from '../services/QueueCountService';
 
-function QueueDashboard() {
+function ReportDayDashboard() {
   const [locations, setLocations] = useState([]);
   const [queueCounts, setQueueCounts] = useState([]);
   const [selectedLocation, setSelectedLocation] = useState(null);
@@ -50,7 +50,6 @@ function QueueDashboard() {
   const toast = useToast();
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
-  // Initial data fetch
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
@@ -61,7 +60,7 @@ function QueueDashboard() {
         ]);
         setLocations(locationsData);
         setQueueCounts(countsData);
-        setSelectedLocation(null); // Default to summary tab
+        setSelectedLocation(null);
       } catch (error) {
         toast({
           title: 'Error loading data',
@@ -76,18 +75,16 @@ function QueueDashboard() {
     fetchData();
   }, []);
 
-  // Fetch queue list when location or filters change
   useEffect(() => {
     if (selectedLocation) {
       fetchQueueList();
     }
   }, [selectedLocation, currentPage, filters.department]);
 
-  // Socket.IO connection
   useEffect(() => {
     const socket = io('https://studenttracking.in:5173', {
       withCredentials: true,
-      query: { token: localStorage.getItem('token') }, // Pass token if required
+      query: { token: localStorage.getItem('token') },
     });
 
     socket.on('queueCountsUpdated', (data) => {
@@ -106,7 +103,6 @@ function QueueDashboard() {
       }
     });
 
-    // Cleanup on unmount
     return () => {
       socket.disconnect();
     };
@@ -117,9 +113,20 @@ function QueueDashboard() {
     try {
       const { locationName, DeviceId } = selectedLocation;
       const data = await queueCountService.getQueueList(locationName, DeviceId, filters.department, currentPage);
-      setQueueList(data.data);
-      setTotalCount(data.total);
-      setTotalPages(data.totalPages);
+      if (data.message) {
+        setQueueList([]);
+        setTotalCount(0);
+        setTotalPages(0);
+        toast({
+          title: data.message,
+          status: 'info',
+          duration: 3000,
+        });
+      } else {
+        setQueueList(data.data);
+        setTotalCount(data.total);
+        setTotalPages(data.totalPages);
+      }
     } catch (error) {
       toast({
         title: 'Error loading queue list',
@@ -154,7 +161,7 @@ function QueueDashboard() {
       <Card variant="outline" bg="white" overflow="hidden">
         <Box px={6} py={4}>
           <Text fontSize="2xl" fontWeight="bold" color="gray.700">
-            Queue Dashboard
+            Report Day Dashboard
           </Text>
           <Text color="gray.600" fontSize="sm">
             Manage and view queue information by location
@@ -162,7 +169,7 @@ function QueueDashboard() {
         </Box>
 
         <Tabs onChange={handleTabChange}>
-          <TabList>
+          <TabList overflowX="auto" whiteSpace="nowrap">
             <Tab>Summary</Tab>
             {locations.map((location, index) => (
               <Tab key={index}>{location.locationName} - Device {location.DeviceId}</Tab>
@@ -205,23 +212,25 @@ function QueueDashboard() {
                 <VStack spacing={4}>
                   <Text fontSize="lg" fontWeight="bold">{location.locationName} - Device {location.DeviceId}</Text>
                   {/* Department Summary Table */}
-                  <Table>
-                    <Thead bg={gradientBg}>
-                      <Tr>
-                        <Th color="white">Department</Th>
-                        <Th color="white">Count</Th>
-                      </Tr>
-                    </Thead>
-                    <Tbody>
-                      {queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId)?.departments &&
-                        Object.entries(queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId).departments).map(([dept, count], deptIndex) => (
-                          <Tr key={deptIndex}>
-                            <Td>{dept}</Td>
-                            <Td>{count}</Td>
-                          </Tr>
-                        ))}
-                    </Tbody>
-                  </Table>
+                  <Box w="50%">
+                    <Table>
+                      <Thead bg={gradientBg}>
+                        <Tr>
+                          <Th color="white">Department</Th>
+                          <Th color="white">Count</Th>
+                        </Tr>
+                      </Thead>
+                      <Tbody>
+                        {queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId)?.departments &&
+                          Object.entries(queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId).departments).map(([dept, count], deptIndex) => (
+                            <Tr key={deptIndex}>
+                              <Td>{dept}</Td>
+                              <Td>{count}</Td>
+                            </Tr>
+                          ))}
+                      </Tbody>
+                    </Table>
+                  </Box>
 
                   {/* Filters */}
                   <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
@@ -250,7 +259,7 @@ function QueueDashboard() {
                   </Stack>
 
                   {/* Queue List Table */}
-                  <Box>
+                  <Box w="full" overflowX="auto">
                     <Table>
                       <Thead bg={gradientBg}>
                         <Tr>
@@ -320,4 +329,4 @@ function QueueDashboard() {
   );
 }
 
-export default QueueDashboard;
+export default ReportDayDashboard;
