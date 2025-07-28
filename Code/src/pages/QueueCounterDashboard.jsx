@@ -167,7 +167,7 @@ function ReportDayDashboard() {
             Report Day Dashboard
           </Text>
           <Text color="gray.600" fontSize="sm">
-            Manage and view queue information by location
+            Manage and view Reporting information by location
           </Text>
         </Box>
 
@@ -192,7 +192,7 @@ function ReportDayDashboard() {
                       <Table>
                         <Thead bg={gradientBg}>
                           <Tr>
-                            <Th color="white">Department</Th>
+                            <Th color="white">Batch</Th>
                             {summaryData.locations.map(loc => (
                               <Th key={loc} color="white">{loc}</Th>
                             ))}
@@ -238,7 +238,7 @@ function ReportDayDashboard() {
                     <Table>
                       <Thead bg={gradientBg}>
                         <Tr>
-                          <Th color="white">Department</Th>
+                          <Th color="white">Batch</Th>
                           <Th color="white">Count</Th>
                         </Tr>
                       </Thead>
@@ -261,14 +261,14 @@ function ReportDayDashboard() {
                         <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
                       </InputLeftElement>
                       <Input
-                        placeholder="Search employees..."
+                        placeholder="Search students..."
                         value={filters.search}
                         onChange={e => setFilters({ ...filters, search: e.target.value })}
                       />
                     </InputGroup>
 
                     <Select
-                      placeholder="Filter by Department"
+                      placeholder="Filter by Batch"
                       value={filters.department}
                       onChange={e => setFilters({ ...filters, department: e.target.value })}
                       maxW={{ md: '200px' }}
@@ -285,10 +285,10 @@ function ReportDayDashboard() {
                     <Table>
                       <Thead bg={gradientBg}>
                         <Tr>
-                          <Th color="white">Employee ID</Th>
-                          <Th color="white">Employee Name</Th>
+                          <Th color="white">Student ID</Th>
+                          <Th color="white">Student Name</Th>
                           <Th color="white">Gender</Th>
-                          <Th color="white">Department</Th>
+                          <Th color="white">Batch</Th>
                         </Tr>
                       </Thead>
                       <Tbody>
