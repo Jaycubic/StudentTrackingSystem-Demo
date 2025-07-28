@@ -1,5 +1,6 @@
 const { getIo } = require('../socket');
 const Queue = require("../models/Queue");
+const StudentData = require("../models/StudentData");
 const { Sequelize, QueryTypes } = require("sequelize");
 const sequelize = require("../config/database");
 const redis = require('redis');
@@ -158,8 +159,66 @@ const getSummaryTableData = async (req, res) => {
   }
 };
 
+// Get summary data for reported students grouped by batch
+const getReportedStudentsSummary = async (req, res) => {
+  try {
+    const summary = await sequelize.query(
+      `SELECT Batch, COUNT(DISTINCT \`Student Cvue No.\`) as count, SUM(IFNULL(AccompanyWith, 0)) as totalAccompanied
+       FROM studentdata
+       WHERE Reported = 1
+       GROUP BY Batch`,
+      { type: QueryTypes.SELECT }
+    );
+    res.json(summary);
+  } catch (error) {
+    console.error("Error in getReportedStudentsSummary:", error);
+    res.status(500).json({ message: "Failed to fetch reported students summary", error: error.message });
+  }
+};
+
+// Get list of reported students with pagination and optional batch filter
+const getReportedStudentsList = async (req, res) => {
+  try {
+    const { page = 1, limit = '100', batch } = req.query;
+    const parsedLimit = parseInt(limit) || 100; // Fix: Parse limit to integer
+    const offset = (parseInt(page) - 1) * parsedLimit;
+
+    let whereClause = { Reported: 1 };
+    if (batch) {
+      whereClause.Batch = batch;
+    }
+
+    const [students, total] = await Promise.all([
+      StudentData.findAll({
+        where: whereClause,
+        attributes: ['StudentCvueNo', 'StudentName', 'Gender', 'Batch', 'AccompanyWith'],
+        limit: parsedLimit,
+        offset,
+        raw: true,
+      }),
+      StudentData.count({ where: whereClause })
+    ]);
+
+    const result = {
+      data: students.map(student => ({
+        ...student,
+        AccompanyWith: student.AccompanyWith || 0
+      })),
+      total,
+      page: parseInt(page),
+      totalPages: Math.ceil(total / parsedLimit)
+    };
+
+    res.json(result);
+  } catch (error) {
+    console.error("Error in getReportedStudentsList:", error);
+    res.status(500).json({ message: "Failed to fetch reported students list", error: error.message });
+  }
+};
 module.exports = {
   getQueueCounts,
   getQueueList,
-  getSummaryTableData
+  getSummaryTableData,
+  getReportedStudentsSummary,
+  getReportedStudentsList
 };

@@ -54,6 +54,29 @@ class QueueCountService {
     }
   }
 
+  async getReportedStudentsSummary() {
+    try {
+      const response = await axios.get(`${API_URL}/reported-summary`, {
+        headers: this.getAuthHeaders(),
+      });
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async getReportedStudentsList(page = 1, limit = 100, batch) {
+    try {
+      const response = await axios.get(`${API_URL}/reported-list`, {
+        params: { page, limit, batch },
+        headers: this.getAuthHeaders(),
+      });
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
   handleError(error) {
     const errorDetails = {
       message: error.message,

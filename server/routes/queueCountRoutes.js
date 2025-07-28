@@ -22,4 +22,16 @@ router.get(
   queueCountController.getSummaryTableData
 );
 
+router.get(
+  '/reported-summary',
+  validateToken,
+  queueCountController.getReportedStudentsSummary
+);
+
+router.get(
+  '/reported-list',
+  validateToken,
+  queueCountController.getReportedStudentsList
+);
+
 module.exports = router;

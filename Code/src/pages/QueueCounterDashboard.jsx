@@ -47,6 +47,12 @@ function ReportDayDashboard() {
   const [totalPages, setTotalPages] = useState(1);
   const [filters, setFilters] = useState({ search: '', department: '' });
   const [isLoading, setIsLoading] = useState(true);
+  const [reportedSummaryData, setReportedSummaryData] = useState(null);
+  const [reportedList, setReportedList] = useState([]);
+  const [reportedTotalCount, setReportedTotalCount] = useState(0);
+  const [reportedCurrentPage, setReportedCurrentPage] = useState(1);
+  const [reportedTotalPages, setReportedTotalPages] = useState(1);
+  const [selectedTab, setSelectedTab] = useState('summary');
 
   const toast = useToast();
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
@@ -79,10 +85,16 @@ function ReportDayDashboard() {
   }, []);
 
   useEffect(() => {
-    if (selectedLocation) {
+    if (selectedTab === 'location' && selectedLocation) {
       fetchQueueList();
     }
   }, [selectedLocation, currentPage, filters.department]);
+
+  useEffect(() => {
+    if (selectedTab === 'studentReported') {
+      fetchReportedList();
+    }
+  }, [reportedCurrentPage, filters.department]);
 
   useEffect(() => {
     const socket = io('https://studenttracking.in:5173', {
@@ -142,21 +154,70 @@ function ReportDayDashboard() {
     }
   };
 
+  const fetchReportedSummary = async () => {
+    try {
+      const data = await queueCountService.getReportedStudentsSummary();
+      setReportedSummaryData(data);
+    } catch (error) {
+      toast({
+        title: 'Error loading reported summary',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    }
+  };
+
+  const fetchReportedList = async () => {
+    setIsLoading(true);
+    try {
+      const data = await queueCountService.getReportedStudentsList(reportedCurrentPage, 100, filters.department);
+      setReportedList(data.data);
+      setReportedTotalCount(data.total);
+      setReportedTotalPages(data.totalPages);
+    } catch (error) {
+      toast({
+        title: 'Error loading reported list',
+        description: error.message,
+        status: 'error',
+        duration: 3000,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleTabChange = (index) => {
     if (index === 0) {
+      setSelectedTab('summary');
       setSelectedLocation(null);
+    } else if (index === 1) {
+      setSelectedTab('studentReported');
+      setSelectedLocation(null);
+      fetchReportedSummary();
+      fetchReportedList();
     } else {
-      setSelectedLocation(locations[index - 1]);
+      setSelectedTab('location');
+      setSelectedLocation(locations[index - 2]);
       setCurrentPage(1);
+      fetchQueueList();
     }
   };
 
   const goToPreviousPage = () => {
-    if (currentPage > 1) setCurrentPage(currentPage - 1);
+    if (selectedTab === 'studentReported') {
+      if (reportedCurrentPage > 1) setReportedCurrentPage(reportedCurrentPage - 1);
+    } else {
+      if (currentPage > 1) setCurrentPage(currentPage - 1);
+    }
   };
 
   const goToNextPage = () => {
-    if (currentPage < totalPages) setCurrentPage(currentPage + 1);
+    if (selectedTab === 'studentReported') {
+      if (reportedCurrentPage < reportedTotalPages) setReportedCurrentPage(reportedCurrentPage + 1);
+    } else {
+      if (currentPage < totalPages) setCurrentPage(currentPage + 1);
+    }
   };
 
   return (
@@ -174,6 +235,7 @@ function ReportDayDashboard() {
         <Tabs onChange={handleTabChange}>
           <TabList overflowX="auto" whiteSpace="nowrap">
             <Tab _selected={{ bg: gradientBg, color: 'white' }}>Summary</Tab>
+            <Tab _selected={{ bg: gradientBg, color: 'white' }}>Student Reported</Tab>
             {locations.map((location, index) => (
               <Tab key={index} _selected={{ bg: gradientBg, color: 'white' }}>
                 {location.locationName} - Device {location.DeviceId}
@@ -228,6 +290,135 @@ function ReportDayDashboard() {
               )}
             </TabPanel>
 
+            {/* Student Reported Tab */}
+            <TabPanel>
+              <VStack spacing={4}>
+                <Text fontSize="lg" fontWeight="bold">Reported Students Summary</Text>
+                {reportedSummaryData ? (
+                  reportedSummaryData.length > 0 ? (
+                    <Table>
+                      <Thead bg={gradientBg}>
+                        <Tr>
+                          <Th color="white">Batch</Th>
+                          <Th color="white">Count</Th>
+                          <Th color="white">Total Accompanied</Th>
+                        </Tr>
+                      </Thead>
+                      <Tbody>
+                        {reportedSummaryData.map((item, index) => (
+                          <Tr key={index}>
+                            <Td>{item.Batch}</Td>
+                            <Td>{item.count}</Td>
+                            <Td>{item.totalAccompanied}</Td>
+                          </Tr>
+                        ))}
+                      </Tbody>
+                    </Table>
+                  ) : (
+                    <Text>No reported students</Text>
+                  )
+                ) : (
+                  <Text>Loading summary...</Text>
+                )}
+
+                {/* Filters */}
+                <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
+                  <InputGroup maxW={{ md: '300px' }}>
+                    <InputLeftElement pointerEvents="none">
+                      <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+                    </InputLeftElement>
+                    <Input
+                      placeholder={selectedTab === 'studentReported' ? "Search students..." : "Search employees..."}
+                      value={filters.search}
+                      onChange={e => setFilters({ ...filters, search: e.target.value })}
+                    />
+                  </InputGroup>
+
+                  <Select
+                    placeholder={selectedTab === 'studentReported' ? "Filter by Batch" : "Filter by Department"}
+                    value={filters.department}
+                    onChange={e => setFilters({ ...filters, department: e.target.value })}
+                    maxW={{ md: '200px' }}
+                  >
+                    {selectedTab === 'studentReported' && reportedSummaryData ? (
+                      reportedSummaryData.map(item => (
+                        <option key={item.Batch} value={item.Batch}>{item.Batch}</option>
+                      ))
+                    ) : (
+                      selectedTab === 'location' && selectedLocation && queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId)?.departments &&
+                      Object.keys(queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId).departments).map(dept => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))
+                    )}
+                  </Select>
+                </Stack>
+
+                {/* Reported List Table */}
+                <Box w="full" overflowX="auto">
+                  <Table>
+                    <Thead bg={gradientBg}>
+                      <Tr>
+                        <Th color="white">Student ID</Th>
+                        <Th color="white">Student Name</Th>
+                        <Th color="white">Gender</Th>
+                        <Th color="white">Batch</Th>
+                        <Th color="white">Accompanied With</Th>
+                      </Tr>
+                    </Thead>
+                    <Tbody>
+                      {isLoading ? (
+                        <Tr>
+                          <Td colSpan={5} textAlign="center" py={8}>
+                            <Spinner size="sm" mr={2} /> Loading...
+                          </Td>
+                        </Tr>
+                      ) : reportedList.length === 0 ? (
+                        <Tr>
+                          <Td colSpan={5} textAlign="center" py={8}>
+                            No students found
+                          </Td>
+                        </Tr>
+                      ) : (
+                        reportedList.map((student, index) => (
+                          <Tr key={index}>
+                            <Td>{student.StudentCvueNo}</Td>
+                            <Td>{student.StudentName}</Td>
+                            <Td>{student.Gender}</Td>
+                            <Td>{student.Batch}</Td>
+                            <Td>{student.AccompanyWith}</Td>
+                          </Tr>
+                        ))
+                      )}
+                    </Tbody>
+                  </Table>
+                </Box>
+
+                {/* Pagination */}
+                <Flex justify="space-between" align="center" mt={4}>
+                  <Text color="gray.600" fontSize="sm">
+                    Showing {reportedList.length} of {reportedTotalCount} students
+                  </Text>
+                  <ButtonGroup isAttached>
+                    <IconButton
+                      icon={<ChevronLeftIcon className="h-5 w-5" />}
+                      onClick={goToPreviousPage}
+                      isDisabled={reportedCurrentPage === 1}
+                      aria-label="Previous page"
+                    />
+                    <Button minWidth="100px">
+                      Page {reportedCurrentPage} of {reportedTotalPages}
+                    </Button>
+                    <IconButton
+                      icon={<ChevronRightIcon className="h-5 w-5" />}
+                      onClick={goToNextPage}
+                      isDisabled={reportedCurrentPage === reportedTotalPages}
+                      aria-label="Next page"
+                    />
+                  </ButtonGroup>
+                </Flex>
+              </VStack>
+            </TabPanel>
+
             {/* Location Tabs */}
             {locations.map((location, index) => (
               <TabPanel key={index}>
@@ -261,22 +452,28 @@ function ReportDayDashboard() {
                         <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
                       </InputLeftElement>
                       <Input
-                        placeholder="Search students..."
+                        placeholder={selectedTab === 'studentReported' ? "Search students..." : "Search employees..."}
                         value={filters.search}
                         onChange={e => setFilters({ ...filters, search: e.target.value })}
                       />
                     </InputGroup>
 
                     <Select
-                      placeholder="Filter by Batch"
+                      placeholder={selectedTab === 'studentReported' ? "Filter by Batch" : "Filter by Department"}
                       value={filters.department}
                       onChange={e => setFilters({ ...filters, department: e.target.value })}
                       maxW={{ md: '200px' }}
                     >
-                      {queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId)?.departments &&
-                        Object.keys(queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId).departments).map(dept => (
+                      {selectedTab === 'studentReported' && reportedSummaryData ? (
+                        reportedSummaryData.map(item => (
+                          <option key={item.Batch} value={item.Batch}>{item.Batch}</option>
+                        ))
+                      ) : (
+                        selectedTab === 'location' && selectedLocation && queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId)?.departments &&
+                        Object.keys(queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId).departments).map(dept => (
                           <option key={dept} value={dept}>{dept}</option>
-                        ))}
+                        ))
+                      )}
                     </Select>
                   </Stack>
 
