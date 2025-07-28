@@ -53,7 +53,6 @@ function ReportDayDashboard() {
   const [reportedCurrentPage, setReportedCurrentPage] = useState(1);
   const [reportedTotalPages, setReportedTotalPages] = useState(1);
   const [selectedTab, setSelectedTab] = useState('summary');
-
   const toast = useToast();
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
@@ -101,11 +100,9 @@ function ReportDayDashboard() {
       withCredentials: true,
       query: { token: localStorage.getItem('token') },
     });
-
     socket.on('queueCountsUpdated', (data) => {
       setQueueCounts(data);
     });
-
     socket.on('queueListUpdated', (data) => {
       if (
         selectedLocation &&
@@ -117,13 +114,16 @@ function ReportDayDashboard() {
         setTotalPages(data.data.totalPages);
       }
     });
-
     return () => {
       socket.disconnect();
     };
   }, [selectedLocation]);
 
   const fetchQueueList = async () => {
+    if (!selectedLocation) {
+      console.warn('selectedLocation is null');
+      return;
+    }
     setIsLoading(true);
     try {
       const { locationName, DeviceId } = selectedLocation;
@@ -231,7 +231,6 @@ function ReportDayDashboard() {
             Manage and view Reporting information by location
           </Text>
         </Box>
-
         <Tabs onChange={handleTabChange}>
           <TabList overflowX="auto" whiteSpace="nowrap">
             <Tab _selected={{ bg: gradientBg, color: 'white' }}>Summary</Tab>
@@ -242,7 +241,6 @@ function ReportDayDashboard() {
               </Tab>
             ))}
           </TabList>
-
           <TabPanels>
             {/* Summary Tab */}
             <TabPanel>
@@ -289,7 +287,6 @@ function ReportDayDashboard() {
                 <Text>Loading summary data...</Text>
               )}
             </TabPanel>
-
             {/* Student Reported Tab */}
             <TabPanel>
               <VStack spacing={4}>
@@ -320,7 +317,6 @@ function ReportDayDashboard() {
                 ) : (
                   <Text>Loading summary...</Text>
                 )}
-
                 {/* Filters */}
                 <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
                   <InputGroup maxW={{ md: '300px' }}>
@@ -333,7 +329,6 @@ function ReportDayDashboard() {
                       onChange={e => setFilters({ ...filters, search: e.target.value })}
                     />
                   </InputGroup>
-
                   <Select
                     placeholder={selectedTab === 'studentReported' ? "Filter by Batch" : "Filter by Department"}
                     value={filters.department}
@@ -352,7 +347,6 @@ function ReportDayDashboard() {
                     )}
                   </Select>
                 </Stack>
-
                 {/* Reported List Table */}
                 <Box w="full" overflowX="auto">
                   <Table>
@@ -392,7 +386,6 @@ function ReportDayDashboard() {
                     </Tbody>
                   </Table>
                 </Box>
-
                 {/* Pagination */}
                 <Flex justify="space-between" align="center" mt={4}>
                   <Text color="gray.600" fontSize="sm">
@@ -418,65 +411,41 @@ function ReportDayDashboard() {
                 </Flex>
               </VStack>
             </TabPanel>
-
             {/* Location Tabs */}
             {locations.map((location, index) => (
               <TabPanel key={index}>
                 <VStack spacing={4}>
-                  <Text fontSize="lg" fontWeight="bold">{location.locationName} - Device {location.DeviceId}</Text>
-                  {/* Department Summary Table */}
-                  <Box w="50%">
-                    <Table>
-                      <Thead bg={gradientBg}>
-                        <Tr>
-                          <Th color="white">Batch</Th>
-                          <Th color="white">Count</Th>
-                        </Tr>
-                      </Thead>
-                      <Tbody>
-                        {queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId)?.departments &&
-                          Object.entries(queueCounts.find(loc => loc.locationName === location.locationName && loc.DeviceId === location.DeviceId).departments).map(([dept, count], deptIndex) => (
-                            <Tr key={deptIndex}>
-                              <Td>{dept}</Td>
-                              <Td>{count}</Td>
-                            </Tr>
-                          ))}
-                      </Tbody>
-                    </Table>
-                  </Box>
-
-                  {/* Filters */}
-                  <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
-                    <InputGroup maxW={{ md: '300px' }}>
-                      <InputLeftElement pointerEvents="none">
-                        <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-                      </InputLeftElement>
-                      <Input
-                        placeholder={selectedTab === 'studentReported' ? "Search students..." : "Search employees..."}
-                        value={filters.search}
-                        onChange={e => setFilters({ ...filters, search: e.target.value })}
-                      />
-                    </InputGroup>
-
-                    <Select
-                      placeholder={selectedTab === 'studentReported' ? "Filter by Batch" : "Filter by Department"}
-                      value={filters.department}
-                      onChange={e => setFilters({ ...filters, department: e.target.value })}
-                      maxW={{ md: '200px' }}
-                    >
-                      {selectedTab === 'studentReported' && reportedSummaryData ? (
-                        reportedSummaryData.map(item => (
-                          <option key={item.Batch} value={item.Batch}>{item.Batch}</option>
-                        ))
-                      ) : (
-                        selectedTab === 'location' && selectedLocation && queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId)?.departments &&
-                        Object.keys(queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId).departments).map(dept => (
-                          <option key={dept} value={dept}>{dept}</option>
-                        ))
-                      )}
-                    </Select>
-                  </Stack>
-
+                  <Flex justify="space-between" w="full" align="center">
+                    {/* Filters on the left */}
+                    <Stack direction={{ base: 'column', md: 'row' }} spacing={4}>
+                      <InputGroup maxW={{ md: '300px' }}>
+                        <InputLeftElement pointerEvents="none">
+                          <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+                        </InputLeftElement>
+                        <Input
+                          placeholder="Search employees..."
+                          value={filters.search}
+                          onChange={e => setFilters({ ...filters, search: e.target.value })}
+                        />
+                      </InputGroup>
+                      <Select
+                        placeholder="Filter by Department"
+                        value={filters.department}
+                        onChange={e => setFilters({ ...filters, department: e.target.value })}
+                        maxW={{ md: '200px' }}
+                      >
+                        {selectedTab === 'location' && selectedLocation && queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId)?.departments &&
+                          Object.keys(queueCounts.find(loc => loc.locationName === selectedLocation.locationName && loc.DeviceId === selectedLocation.DeviceId).departments).map(dept => (
+                            <option key={dept} value={dept}>{dept}</option>
+                          ))
+                        }
+                      </Select>
+                    </Stack>
+                    {/* Title on the right */}
+                    <Text fontSize="lg" fontWeight="bold">
+                      {location.locationName} - Device {location.DeviceId}
+                    </Text>
+                  </Flex>
                   {/* Queue List Table */}
                   <Box w="full" overflowX="auto">
                     <Table>
@@ -514,7 +483,6 @@ function ReportDayDashboard() {
                       </Tbody>
                     </Table>
                   </Box>
-
                   {/* Pagination */}
                   <Flex justify="space-between" align="center" mt={4}>
                     <Text color="gray.600" fontSize="sm">

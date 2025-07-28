@@ -46,7 +46,6 @@ const getQueueCounts = async (req, res) => {
     }, {});
 
     const formattedResult = Object.values(result);
-
     await redisClient.setEx(cachedKey, 600, JSON.stringify(formattedResult));
     const io = getIo();
     io.emit('queueCountsUpdated', formattedResult);
@@ -57,7 +56,7 @@ const getQueueCounts = async (req, res) => {
   }
 };
 
-// Get list of queued members for a specific location and device
+// Get list of queued members for a specific location and device with status 'OFF'
 const getQueueList = async (req, res) => {
   try {
     const { locationName, DeviceId, department } = req.query;
@@ -65,14 +64,14 @@ const getQueueList = async (req, res) => {
     const limit = parseInt(req.query.limit) || 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `queueList:location:${locationName}:device:${DeviceId}:department:${department || 'all'}:page:${page}`;
+    const cachedKey = `queueList:location:${locationName}:device:${DeviceId}:department:${department || 'all'}:status:OFF:page:${page}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log('Serving queueList from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
-    let whereClause = { locationName, DeviceId };
+    let whereClause = { locationName, DeviceId, status: 'OFF' };
     if (department) {
       whereClause.Department = department;
     }
@@ -128,8 +127,8 @@ const getSummaryTableData = async (req, res) => {
 
     const departments = [...new Set(counts.map(c => c.Department))];
     const locations = [...new Set(counts.map(c => c.locationName))];
-
     const data = {};
+
     departments.forEach(dept => {
       data[dept] = {};
       locations.forEach(loc => {
@@ -180,7 +179,7 @@ const getReportedStudentsSummary = async (req, res) => {
 const getReportedStudentsList = async (req, res) => {
   try {
     const { page = 1, limit = '100', batch } = req.query;
-    const parsedLimit = parseInt(limit) || 100; // Fix: Parse limit to integer
+    const parsedLimit = parseInt(limit) || 100;
     const offset = (parseInt(page) - 1) * parsedLimit;
 
     let whereClause = { Reported: 1 };
@@ -215,6 +214,7 @@ const getReportedStudentsList = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch reported students list", error: error.message });
   }
 };
+
 module.exports = {
   getQueueCounts,
   getQueueList,
