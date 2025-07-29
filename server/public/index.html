@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <title>Student Photo Upload</title>
+    <title>FLAME STS</title>
+    <link rel="icon" href="FLAME.png" type="image/png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
@@ -17,11 +18,9 @@
         .animate-pulse {
             animation: pulse 2s infinite;
         }
-    <style>
         .photo-frame {
             width: 300px;
             height: 400px;
-            border: 2px dashed #6366f1;
             border-radius: 16px;
             display: flex;
             justify-content: center;
@@ -48,6 +47,9 @@
             height: 266px;
             border: 2px dashed rgba(255, 255, 255, 0.7);
             pointer-events: none;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
         }
         .progress-bar {
             height: 6px;
@@ -72,8 +74,15 @@
 </head>
 <body class="bg-gradient-to-br from-indigo-50 to-purple-50 min-h-screen font-sans">
     <div class="container mx-auto px-4 py-6 max-w-md">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl font-bold text-indigo-600">FLAME STS</h1>
+        </header>
+        
         <!-- Verification Step -->
         <div id="verification-step" class="bg-white rounded-2xl shadow-lg p-6 animate__animated animate__fadeIn">
+            <div class="flex justify-center mb-4">
+                <img src="FLAME.png" alt="FLAME STS Logo" class="w-24">
+            </div>
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-indigo-600">Student Verification</h1>
                 <p class="text-gray-600 mt-2">Please enter your student ID to continue</p>
@@ -106,6 +115,9 @@
         
         <!-- Photo Upload Step (Initially Hidden) -->
         <div id="photo-step" class="hidden bg-white rounded-xl shadow-md p-6 mt-6 animate__animated animate__fadeIn">
+            <div class="flex justify-center mb-4">
+                <img src="FLAME.png" alt="FLAME STS Logo" class="w-24">
+            </div>
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-indigo-600">Upload Profile Photo</h1>
                 <p class="text-gray-600 mt-2">Please take or upload your photo for ID card</p>
@@ -136,7 +148,7 @@
                     <ul class="text-sm text-gray-700 space-y-1">
                         <li class="flex items-start">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mt-0.5 mr-2 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4:evenodd" clip-rule="evenodd" />
                             </svg>
                             <span>ID size (2x2 inches or 35x45 mm)</span>
                         </li>
@@ -147,7 +159,7 @@
                             <span>Clear face with neutral expression</span>
                         </li>
                         <li class="flex items-start">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mt-0.5 mr-2 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-f mt-0.5 mr-2 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                             </svg>
                             <span>Plain light-colored background</span>
@@ -204,7 +216,7 @@
                         <span id="upload-percentage">0%</span>
                     </div>
                     <div class="progress-bar">
-                        <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+                        <div id="progress-fill Mennonite-width: 0%"></div>
                     </div>
                 </div>
             </div>
@@ -212,6 +224,9 @@
         
         <!-- Success Message (Initially Hidden) -->
         <div id="success-message" class="hidden bg-white rounded-xl shadow-md p-6 mt-6 text-center animate__animated animate__fadeIn">
+            <div class="flex justify-center mb-4">
+                <img src="FLAME.png" alt="FLAME STS Logo" class="w-24">
+            </div>
             <div class="mb-4">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-green-500 animate__animated animate__bounceIn" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />

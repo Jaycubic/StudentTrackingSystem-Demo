@@ -13,8 +13,11 @@ const storage = multer.diskStorage({
     cb(null, uploadPath);
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, `${uniqueSuffix}-${file.originalname}`);
+    const studentId = req.user.studentId; // From validateToken middleware
+    const fileExt = path.extname(file.originalname).toLowerCase();
+    const filename = `${studentId}${fileExt}`;
+    console.log(`Saving file to: ${path.join(uploadPath, filename)}`);
+    cb(null, filename);
   },
 });
 
@@ -52,7 +55,7 @@ exports.deletePhoto = (req, res) => {
   const { filename, uploadTime } = req.body;
   const currentTime = Date.now();
   const timeElapsed = currentTime - uploadTime;
-  if (timeElapsed > 60000) { // 1 minute in milliseconds
+  if (timeElapsed > 60000) {
     return res.status(403).json({ message: 'Cannot delete photo after 1 minute' });
   }
   const filePath = path.join(uploadPath, filename);
@@ -68,7 +71,7 @@ exports.editPhoto = (req, res) => {
   const { uploadTime } = req.body;
   const currentTime = Date.now();
   const timeElapsed = currentTime - uploadTime;
-  if (timeElapsed > 60000) { // 1 minute in milliseconds
+  if (timeElapsed > 60000) {
     return res.status(403).json({ message: 'Cannot edit photo after 1 minute' });
   }
   upload(req, res, (err) => {
