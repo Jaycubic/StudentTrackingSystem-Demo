@@ -16,8 +16,13 @@ const storage = multer.diskStorage({
     const studentId = req.user.studentId; // From validateToken middleware
     const fileExt = path.extname(file.originalname).toLowerCase();
     const filename = `${studentId}${fileExt}`;
-    console.log(`Saving file to: ${path.join(uploadPath, filename)}`);
-    cb(null, filename);
+    const filePath = path.join(uploadPath, filename);
+    if (fs.existsSync(filePath)) {
+      cb(new Error('Photo already exists'), null);
+    } else {
+      console.log(`Saving file to: ${filePath}`);
+      cb(null, filename);
+    }
   },
 });
 
@@ -37,6 +42,11 @@ const upload = multer({
 exports.uploadPhoto = (req, res) => {
   upload(req, res, (err) => {
     if (err) {
+      if (err.message === 'Photo already exists') {
+        return res.status(409).json({ 
+          message: 'You have already successfully uploaded a photo. For any changes, please contact the Program Office Member for assistance.' 
+        });
+      }
       return res.status(400).json({ message: err.message });
     }
     if (!req.file) {
