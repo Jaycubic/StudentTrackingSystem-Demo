@@ -73,6 +73,7 @@ app.use("/api/pdf", pdfRoute);
 app.use("/api/footer",footerRoutes);
 app.use('/api/queue-dashboard', queueDashboardRoutes);
 app.use('/api/queue-count', queueCountRoutes);
+app.use('/api/photo', require('./routes/photoRoutes'));
 app.use(EmployeeRoute);
 app.use("/keys", require("./routes/keyRoutes"));
 app.use('/api/counters', require('./routes/counterRoutes'));
