@@ -85,6 +85,10 @@ exports.submitWellbeingForm = async (req, res) => {
       // Uppercase the program
       const programUpper = formData.program.trim().toUpperCase();
 
+      // Handle new fields
+      const studentSignature = formData.studentSignature || null;
+      const consentForm = formData.consentForm === 'true';
+
       // CREATE the record
       const declaration = await WellbeingDeclaration.create({
         studentId:                    formData.studentId,
@@ -105,6 +109,8 @@ exports.submitWellbeingForm = async (req, res) => {
         parentContact:                formData.parentContact,
         parentEmail:                  formData.parentEmail,
         signature:                    formData.signature,
+        studentSignature:             studentSignature,
+        consentForm:                  consentForm,
         supportingDocuments,
         submissionId
       }, { performedBy: formData.studentId });

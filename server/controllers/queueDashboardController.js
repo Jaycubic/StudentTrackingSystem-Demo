@@ -7,7 +7,6 @@ const { Op } = require("sequelize");
 
 // Socket.io instance from server.js
 let io;
-
 exports.setIo = (socketIo) => {
   io = socketIo;
 };
@@ -33,13 +32,10 @@ exports.createQueue = async (req, res) => {
       return res.status(400).json({ message: "User is not associated with a counter or location" });
     }
     const deviceId = user.Counter.Department.Location.DeviceId;
-
     const { EmployeeId, EmployeeName, Gender, Department, Email, locationName, status = 'WAIT' } = req.body;
-
     if (!EmployeeId || !EmployeeName || !Gender || !Department || !Email || !locationName) {
       return res.status(400).json({ message: "All required fields must be provided" });
     }
-
     const newQueue = await Queue.create({
       EmployeeId,
       EmployeeName,
@@ -316,6 +312,76 @@ exports.moveQueueToCounter = async (req, res) => {
     res.status(200).json({ message: "Queue moved to new counter successfully", queue });
   } catch (error) {
     console.error("Error moving queue to new counter:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+// New function to get all waiting queues in location for Special Counter
+exports.getWaitingQueuesSpecial = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const user = await User.findByPk(userId, {
+      include: [
+        {
+          model: Counter,
+          include: [
+            {
+              model: Department,
+              include: [Location]
+            }
+          ]
+        }
+      ]
+    });
+    if (!user || !user.Counter || !user.Counter.Department || !user.Counter.Department.Location) {
+      return res.status(400).json({ message: "User is not associated with a counter or location" });
+    }
+    const deviceId = user.Counter.Department.Location.DeviceId;
+    const queues = await Queue.findAll({
+      where: { status: 'WAIT', DeviceId: deviceId },
+      order: [['createdAt', 'ASC']],
+    });
+    res.status(200).json(queues);
+  } catch (error) {
+    console.error("Error fetching special waiting queues:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+// New function to get all active queues in location for Special Counter
+exports.getActiveQueuesSpecial = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const user = await User.findByPk(userId, {
+      include: [
+        {
+          model: Counter,
+          include: [
+            {
+              model: Department,
+              include: [Location]
+            }
+          ]
+        }
+      ]
+    });
+    if (!user || !user.Counter || !user.Counter.Department || !user.Counter.Department.Location) {
+      return res.status(400).json({ message: "User is not associated with a counter or location" });
+    }
+    const deviceId = user.Counter.Department.Location.DeviceId;
+    const queues = await Queue.findAll({
+      where: { status: 'ON', DeviceId: deviceId },
+      include: [
+        {
+          model: Counter,
+          attributes: ['CounterName']
+        }
+      ],
+      order: [['updatedAt', 'DESC']],
+    });
+    res.status(200).json(queues);
+  } catch (error) {
+    console.error("Error fetching special active queues:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 };

@@ -120,6 +120,28 @@ class QueueDashboardService {
       throw error;
     }
   }
+
+  async getWaitingQueuesSpecial() {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.get(`${API_URL}/waiting-special`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching special waiting queues:', error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async getActiveQueuesSpecial() {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.get(`${API_URL}/active-special`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching special active queues:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 }
 
 export const queueDashboardService = new QueueDashboardService();

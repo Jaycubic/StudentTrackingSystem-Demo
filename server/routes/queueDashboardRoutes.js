@@ -26,5 +26,7 @@ router.put('/:id/off', validateToken, queueDashboardController.setQueueOff);
 router.delete('/:id', validateToken, queueDashboardController.deleteQueue);
 router.get('/counters', validateToken, queueDashboardController.getDepartmentCounters);
 router.put('/:id/move', validateToken, queueDashboardController.moveQueueToCounter);
+router.get('/waiting-special', validateToken, queueDashboardController.getWaitingQueuesSpecial);
+router.get('/active-special', validateToken, queueDashboardController.getActiveQueuesSpecial);
 
 module.exports = router;

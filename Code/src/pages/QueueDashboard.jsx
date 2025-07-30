@@ -38,6 +38,7 @@ function QueueDashboard() {
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString());
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [fontSize, setFontSize] = useState('md');
+  const [isSpecialCounter, setIsSpecialCounter] = useState(false);
   const toast = useToast();
   const audio = useMemo(
     () => new Audio('https://studenttracking.in:5173/api/queue-dashboard/sounds/ding-dong.wav'),
@@ -51,15 +52,26 @@ function QueueDashboard() {
   // fetch & socket
   const fetchData = useCallback(async () => {
     try {
+      // Fetch counters to determine if user is on Special Counter
+      const counters = await queueDashboardService.getDepartmentCounters();
+      const userCounter = counters.find(c => c.id === localStorage.getItem('counterId')); // Assuming counterId is stored
+      const isSpecial = userCounter && userCounter.CounterName === "Special Counter";
+      setIsSpecialCounter(isSpecial);
+
+      const waitingFn = isSpecial ? queueDashboardService.getWaitingQueuesSpecial : queueDashboardService.getWaitingQueues;
+      const activeFn = isSpecial ? queueDashboardService.getActiveQueuesSpecial : queueDashboardService.getActiveQueues;
+
       const [waiting, newActive] = await Promise.all([
-        queueDashboardService.getWaitingQueues(),
-        queueDashboardService.getActiveQueuesForDashboard(),
+        waitingFn(),
+        activeFn(),
       ]);
+
       const prevActiveMap = new Map(prevActiveQueuesRef.current.map(q => [q.id, q.CounterId]));
       const updatedActive = newActive.map(q => ({
         ...q,
         counterChanged: prevActiveMap.has(q.id) && prevActiveMap.get(q.id) !== q.CounterId
       }));
+
       setWaitingQueues(waiting);
       setActiveQueues(updatedActive);
     } catch (e) {
@@ -82,9 +94,7 @@ function QueueDashboard() {
     const clockTimer = setInterval(() => {
       setCurrentTime(new Date().toLocaleTimeString());
     }, 1000);
-
     setTimeout(() => setVideoVisible(true), 15000);
-
     return () => {
       socket.off('queueUpdate');
       socket.off('grabGesture');

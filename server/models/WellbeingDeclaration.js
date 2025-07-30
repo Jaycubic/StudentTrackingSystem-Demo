@@ -81,6 +81,14 @@ const WellbeingDeclaration = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: false,
     },
+    studentSignature: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    consentForm: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
     supportingDocuments: {
       type: DataTypes.TEXT,
       allowNull: true,
