@@ -143,6 +143,15 @@ function StudentStatusTracking() {
   };
 
   const handleSubmit = async () => {
+    if (!editForm.StudentStatus) {
+      toast({
+        title: 'Error',
+        description: 'Please select a status to proceed',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
     try {
       const updateData = { StudentStatus: editForm.StudentStatus };
       if (editForm.StudentStatus === 'WITHDRAWAL COMPLETED') {
@@ -414,6 +423,7 @@ function StudentStatusTracking() {
                     value={editForm.StudentStatus}
                     onChange={e => setEditForm({ ...editForm, StudentStatus: e.target.value })}
                   >
+                    <option value="">Select Status</option>
                     <option value="ACTIVE">ACTIVE</option>
                     <option value="LOA">LOA</option>
                     <option value="STUDY ABROAD">STUDY ABROAD</option>
