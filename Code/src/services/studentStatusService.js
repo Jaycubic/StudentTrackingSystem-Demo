@@ -35,6 +35,17 @@ class StudentStatusService {
       throw error;
     }
   }
+
+  async getStudentStatusCounts() {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.get(`${API_URL}/counts`, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching student status counts:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 }
 
 export const studentStatusService = new StudentStatusService();

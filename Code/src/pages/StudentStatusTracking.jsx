@@ -35,17 +35,47 @@ import {
   useBreakpointValue,
   ButtonGroup,
   Button,
+  SimpleGrid,
+  Icon,
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PencilSquareIcon,
   MagnifyingGlassIcon,
+  UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { studentStatusService } from '../services/studentStatusService';
 
+// StatCard component similar to Dashboard
+function StatCard({ title, stat, icon, color }) {
+  const bgColor = useColorModeValue('white', 'gray.800');
+  const textColor = useColorModeValue(color, color);
+  return (
+    <Card bg={bgColor} border="1px solid" borderColor="#304945">
+      <Box p={4}>
+        <HStack spacing={4}>
+          <Box p={3} bg="gray.100" borderRadius="lg">
+            <Icon as={icon} boxSize={6} color={color} />
+          </Box>
+          <Box flex={1}>
+            <Text fontSize="sm" color={textColor}>{title}</Text>
+            <Text fontSize="2xl" fontWeight="bold" color={textColor}>{stat}</Text>
+          </Box>
+        </HStack>
+      </Box>
+    </Card>
+  );
+}
+
 function StudentStatusTracking() {
   const [students, setStudents] = useState([]);
+  const [statusCounts, setStatusCounts] = useState({
+    ACTIVE: 0,
+    LOA: 0,
+    'STUDY ABROAD': 0,
+    'WITHDRAWAL COMPLETED': 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -71,13 +101,25 @@ function StudentStatusTracking() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
+  // Colors similar to dashboard
+  const COLORS = {
+    active: '#2563eb',      // Blue
+    loa: '#f97316',         // Orange
+    studyAbroad: '#10b981', // Green
+    withdrawn: '#ef4444',   // Red
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const studentsData = await studentStatusService.getStudentStatusData(currentPage, filters);
+        const [studentsData, counts] = await Promise.all([
+          studentStatusService.getStudentStatusData(currentPage, filters),
+          studentStatusService.getStudentStatusCounts(),
+        ]);
         setStudents(studentsData);
-        setTotalPages(Math.ceil(1000 / 100)); // Assuming a large dataset; adjust as needed
+        setStatusCounts(counts);
+        setTotalPages(Math.ceil(1000 / 100)); // Adjust as needed
       } catch (error) {
         toast({
           title: 'Error loading data',
@@ -116,6 +158,8 @@ function StudentStatusTracking() {
         s.StudentCvueNo === selectedStudent.StudentCvueNo ? { ...s, ...updateData } : s
       );
       setStudents(updatedStudents);
+      const counts = await studentStatusService.getStudentStatusCounts();
+      setStatusCounts(counts);
       onClose();
       toast({
         title: 'Success',
@@ -172,6 +216,33 @@ function StudentStatusTracking() {
               />
             </ButtonGroup>
           </Flex>
+          {/* Statistics Cards */}
+          <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} spacing={6} mb={6}>
+            <StatCard
+              title="Active Students"
+              stat={statusCounts.ACTIVE}
+              icon={UserGroupIcon}
+              color={COLORS.active}
+            />
+            <StatCard
+              title="LOA Students"
+              stat={statusCounts.LOA}
+              icon={UserGroupIcon}
+              color={COLORS.loa}
+            />
+            <StatCard
+              title="Study Abroad Students"
+              stat={statusCounts['STUDY ABROAD']}
+              icon={UserGroupIcon}
+              color={COLORS.studyAbroad}
+            />
+            <StatCard
+              title="Withdrawn Students"
+              stat={statusCounts['WITHDRAWAL COMPLETED']}
+              icon={UserGroupIcon}
+              color={COLORS.withdrawn}
+            />
+          </SimpleGrid>
           <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
             <InputGroup maxW={{ md: '300px' }}>
               <InputLeftElement pointerEvents="none">

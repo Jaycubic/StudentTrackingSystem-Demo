@@ -84,6 +84,75 @@ const getStudentStatusData = async (req, res) => {
   }
 };
 
+// Get student status counts
+const getStudentStatusCounts = async (req, res) => {
+  try {
+    const cachedKey = 'studentStatusCounts';
+    const cachedData = await redisClient.get(cachedKey);
+    if (cachedData) {
+      console.log('Serving studentStatusCounts from Redis cache');
+      return res.json(JSON.parse(cachedData));
+    }
+
+    const counts = await StudentData.findAll({
+      attributes: [
+        'StudentStatus',
+        [Sequelize.fn('COUNT', Sequelize.col('StudentStatus')), 'count']
+      ],
+      group: ['StudentStatus'],
+      raw: true,
+    });
+
+    const statusCounts = {
+      ACTIVE: 0,
+      LOA: 0,
+      'STUDY ABROAD': 0,
+      'WITHDRAWAL COMPLETED': 0,
+    };
+
+    counts.forEach(item => {
+      if (item.StudentStatus in statusCounts) {
+        statusCounts[item.StudentStatus] = parseInt(item.count);
+      }
+    });
+
+    await redisClient.setEx(cachedKey, 600, JSON.stringify(statusCounts));
+    res.json(statusCounts);
+  } catch (error) {
+    console.error('Error in getStudentStatusCounts:', error);
+    res.status(500).json({ message: 'Failed to fetch student status counts', error: error.message });
+  }
+};
+
+// Update student status
+const updateStudentStatus = async (req, res) => {
+  try {
+    const { StudentCvueNo } = req.params;
+    const { StudentStatus, WithDrawnDate, WithDrawnReason, WithDrawnComment } = req.body;
+    const updateData = { StudentStatus };
+    if (StudentStatus === 'WITHDRAWAL COMPLETED') {
+      updateData.WithDrawnDate = WithDrawnDate;
+      updateData.WithDrawnReason = WithDrawnReason;
+      updateData.WithDrawnComment = WithDrawnComment;
+    }
+    const [updated] = await StudentData.update(updateData, {
+      where: { StudentCvueNo },
+    });
+    if (updated === 0) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    await redisClient.del('studentStatusCounts'); // Invalidate counts cache
+    const io = getIo();
+    io.emit('studentStatusUpdated', { StudentCvueNo, ...updateData });
+    res.json({ message: "Student status updated successfully" });
+  } catch (error) {
+    console.error('Error in updateStudentStatus:', error);
+    res.status(500).json({ message: 'Failed to update student status', error: error.message });
+  }
+};
+
 module.exports = {
   getStudentStatusData,
+  getStudentStatusCounts,
+  updateStudentStatus,
 };
