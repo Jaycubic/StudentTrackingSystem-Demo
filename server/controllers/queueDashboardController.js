@@ -316,7 +316,7 @@ exports.moveQueueToCounter = async (req, res) => {
   }
 };
 
-// New function to get all waiting queues in location for Special Counter
+// Modified function to get all waiting queues in location for Special Counter
 exports.getWaitingQueuesSpecial = async (req, res) => {
   try {
     const userId = req.user.userId;
@@ -327,19 +327,23 @@ exports.getWaitingQueuesSpecial = async (req, res) => {
           include: [
             {
               model: Department,
-              include: [Location]
+              attributes: ['departmentName', 'locationName']
             }
           ]
         }
       ]
     });
-    if (!user || !user.Counter || !user.Counter.Department || !user.Counter.Department.Location) {
-      return res.status(400).json({ message: "User is not associated with a counter or location" });
+    if (!user || !user.Counter || !user.Counter.Department) {
+      return res.status(400).json({ message: "User is not associated with a counter or department" });
     }
-    const deviceId = user.Counter.Department.Location.DeviceId;
+    // Verify counterName is "Special Counter"
+    if (user.Counter.CounterName !== "Special Counter") {
+      return res.status(403).json({ message: "This endpoint is restricted to Special Counter" });
+    }
+    const locationName = user.Counter.Department.locationName;
     const queues = await Queue.findAll({
-      where: { status: 'WAIT', DeviceId: deviceId },
-      order: [['createdAt', 'ASC']],
+      where: { status: 'WAIT', locationName: locationName },
+      order: [['createdAt', 'ASC']]
     });
     res.status(200).json(queues);
   } catch (error) {
@@ -348,7 +352,7 @@ exports.getWaitingQueuesSpecial = async (req, res) => {
   }
 };
 
-// New function to get all active queues in location for Special Counter
+// Modified function to get all active queues in location for Special Counter
 exports.getActiveQueuesSpecial = async (req, res) => {
   try {
     const userId = req.user.userId;
@@ -359,25 +363,29 @@ exports.getActiveQueuesSpecial = async (req, res) => {
           include: [
             {
               model: Department,
-              include: [Location]
+              attributes: ['departmentName', 'locationName']
             }
           ]
         }
       ]
     });
-    if (!user || !user.Counter || !user.Counter.Department || !user.Counter.Department.Location) {
-      return res.status(400).json({ message: "User is not associated with a counter or location" });
+    if (!user || !user.Counter || !user.Counter.Department) {
+      return res.status(400).json({ message: "User is not associated with a counter or department" });
     }
-    const deviceId = user.Counter.Department.Location.DeviceId;
+    // Verify counterName is "Special Counter"
+    if (user.Counter.CounterName !== "Special Counter") {
+      return res.status(403).json({ message: "This endpoint is restricted to Special Counter" });
+    }
+    const locationName = user.Counter.Department.locationName;
     const queues = await Queue.findAll({
-      where: { status: 'ON', DeviceId: deviceId },
+      where: { status: 'ON', locationName: locationName },
       include: [
         {
           model: Counter,
           attributes: ['CounterName']
         }
       ],
-      order: [['updatedAt', 'DESC']],
+      order: [['updatedAt', 'DESC']]
     });
     res.status(200).json(queues);
   } catch (error) {

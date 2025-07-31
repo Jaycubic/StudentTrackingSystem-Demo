@@ -4,85 +4,108 @@ import axios from 'axios';
 const API_URL = 'https://studenttracking.in:5173/api/queue-dashboard';
 
 class QueueDashboardService {
-  getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.warn('No token found in localStorage');
-    }
-    return { Authorization: `Bearer ${token}` };
+  // Grab raw token
+  getToken() {
+    return localStorage.getItem('token');
   }
 
-  // decode counterId from JWT payload
-  getCounterIdFromToken() {
-    const token = localStorage.getItem('token');
+  // Decode JWT payload
+  getDecodedToken() {
+    const token = this.getToken();
     if (!token) return null;
     try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      return payload.counterId || null;
+      const payload = token.split('.')[1];
+      return JSON.parse(atob(payload));
     } catch (e) {
-      console.error('Failed to parse token payload', e);
+      console.warn('Failed to decode token', e);
       return null;
     }
   }
 
+  // Extract counterId directly from JWT
+  getCounterId() {
+    const decoded = this.getDecodedToken();
+    return decoded?.counterId ?? null;
+  }
+
+  // Standard Auth header
+  getAuthHeaders() {
+    const token = this.getToken();
+    return token
+      ? { Authorization: `Bearer ${token}` }
+      : {};
+  }
+
   async createQueue(queueData) {
     const headers = this.getAuthHeaders();
-    return (await axios.post(API_URL, queueData, { headers })).data;
+    const res = await axios.post(API_URL, queueData, { headers });
+    return res.data;
   }
 
   async getWaitingQueues() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/waiting`, { headers })).data;
+    const res = await axios.get(`${API_URL}/waiting`, { headers });
+    return res.data;
   }
 
   async getActiveQueues() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/active`, { headers })).data;
+    const res = await axios.get(`${API_URL}/active`, { headers });
+    return res.data;
   }
 
   async getActiveQueuesForDashboard() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/active-dashboard`, { headers })).data;
+    const res = await axios.get(`${API_URL}/active-dashboard`, { headers });
+    return res.data;
   }
 
   async getCompletedQueues() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/completed`, { headers })).data;
+    const res = await axios.get(`${API_URL}/completed`, { headers });
+    return res.data;
   }
 
   async setQueueOn(id) {
     const headers = this.getAuthHeaders();
-    return (await axios.put(`${API_URL}/${id}/on`, {}, { headers })).data;
+    const res = await axios.put(`${API_URL}/${id}/on`, {}, { headers });
+    return res.data;
   }
 
   async setQueueOff(id) {
     const headers = this.getAuthHeaders();
-    return (await axios.put(`${API_URL}/${id}/off`, {}, { headers })).data;
+    const res = await axios.put(`${API_URL}/${id}/off`, {}, { headers });
+    return res.data;
   }
 
   async deleteQueue(id) {
     const headers = this.getAuthHeaders();
-    return (await axios.delete(`${API_URL}/${id}`, { headers })).data;
+    const res = await axios.delete(`${API_URL}/${id}`, { headers });
+    return res.data;
   }
 
   async getDepartmentCounters() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/counters`, { headers })).data;
+    const res = await axios.get(`${API_URL}/counters`, { headers });
+    return res.data;
   }
 
   async moveQueueToCounter(id, newCounterId) {
     const headers = this.getAuthHeaders();
-    return (await axios.put(`${API_URL}/${id}/move`, { newCounterId }, { headers })).data;
+    const res = await axios.put(`${API_URL}/${id}/move`, { newCounterId }, { headers });
+    return res.data;
   }
 
   async getWaitingQueuesSpecial() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/waiting-special`, { headers })).data;
+    const res = await axios.get(`${API_URL}/waiting-special`, { headers });
+    return res.data;
   }
 
   async getActiveQueuesSpecial() {
     const headers = this.getAuthHeaders();
-    return (await axios.get(`${API_URL}/active-special`, { headers })).data;
+    const res = await axios.get(`${API_URL}/active-special`, { headers });
+    return res.data;
   }
 }
 
