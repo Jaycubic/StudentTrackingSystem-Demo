@@ -80,6 +80,7 @@ app.use('/api/photo', require('./routes/photoRoutes'));
 app.use(EmployeeRoute);
 app.use("/keys", require("./routes/keyRoutes"));
 app.use('/api/counters', require('./routes/counterRoutes'));
+app.use('/api/student-status', require('./routes/studentStatusRoutes'));
 app.use('/api/activity-tracker', require('./routes/activityTrackerRoutes'));
 app.use('/api/formauth', require('./routes/formauthRoutes'));
 app.use('/api/settings', require('./routes/settingsRoutes'));

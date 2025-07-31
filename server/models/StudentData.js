@@ -32,6 +32,22 @@ const StudentData = sequelize.define(
       type: DataTypes.STRING,
       allowNull: true,
     },
+    StudentStatus: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    WithDrawnDate: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    WithDrawnReason: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    WithDrawnComment: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
     Gender: {
       type: DataTypes.STRING,
       allowNull: true,
