@@ -5,6 +5,7 @@ const cron = require("node-cron");
 require('dotenv').config();
 const https = require('https');
 const fs = require('fs');
+const helmet = require('helmet');
 
 // Import database connection
 const sequelize = require("./config/database.js");
@@ -39,6 +40,8 @@ const simpleAuthRoutes = require('./routes/simpleauth');
 const queueCountRoutes = require('./routes/queueCountRoutes');
 
 const app = express();
+
+app.use(helmet());
 
 // Load SSL certificates
 const sslOptions = {
