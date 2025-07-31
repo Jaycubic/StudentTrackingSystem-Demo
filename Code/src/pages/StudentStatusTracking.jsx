@@ -86,16 +86,13 @@ function StudentStatusTracking() {
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-
   const [filters, setFilters] = useState({
     search: '',
     studentStatus: '',
   });
-
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const displayMode = useBreakpointValue({ base: 'mobile', md: 'desktop' });
-
   const bgColor = useColorModeValue('white', 'gray.800');
   const textColor = useColorModeValue('gray.600', 'gray.300');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
@@ -103,10 +100,10 @@ function StudentStatusTracking() {
 
   // Colors similar to dashboard
   const COLORS = {
-    active: '#2563eb',      // Blue
-    loa: '#f97316',         // Orange
+    active: '#2563eb', // Blue
+    loa: '#f97316', // Orange
     studyAbroad: '#10b981', // Green
-    withdrawn: '#ef4444',   // Red
+    withdrawn: '#ef4444', // Red
   };
 
   useEffect(() => {
@@ -216,6 +213,7 @@ function StudentStatusTracking() {
               />
             </ButtonGroup>
           </Flex>
+
           {/* Statistics Cards */}
           <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} spacing={6} mb={6}>
             <StatCard
@@ -243,6 +241,7 @@ function StudentStatusTracking() {
               color={COLORS.withdrawn}
             />
           </SimpleGrid>
+
           <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
             <InputGroup maxW={{ md: '300px' }}>
               <InputLeftElement pointerEvents="none">
@@ -267,10 +266,12 @@ function StudentStatusTracking() {
               <option value="WITHDRAWAL COMPLETED">WITHDRAWAL COMPLETED</option>
             </Select>
           </Stack>
+
           <Text color={textColor} fontSize="sm" mb={4}>
             Showing {students.length} students
           </Text>
         </Box>
+
         <Box>
           {displayMode === 'desktop' ? (
             <Box overflowX="auto" maxHeight="calc(100vh - 300px)" position="relative">

@@ -20,20 +20,17 @@ const getStudentStatusData = async (req, res) => {
     const studentStatus = req.query.studentStatus || '';
     const limit = 100;
     const offset = (page - 1) * limit;
-
     const cachedKey = `studentStatusData:page:${page}:search:${search}:studentStatus:${studentStatus}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving studentStatusData page ${page} with search "${search}" and studentStatus "${studentStatus}" from Redis cache`);
       return res.json(JSON.parse(cachedData));
     }
-
     let whereClause = {};
     if (search || studentStatus) {
       whereClause = {
         [Sequelize.Op.and]: [],
       };
-
       if (search) {
         whereClause[Sequelize.Op.and].push({
           [Sequelize.Op.or]: [
@@ -48,12 +45,10 @@ const getStudentStatusData = async (req, res) => {
           ],
         });
       }
-
       if (studentStatus) {
         whereClause[Sequelize.Op.and].push({ StudentStatus: studentStatus });
       }
     }
-
     const students = await StudentData.findAll({
       attributes: [
         'StudentName',
@@ -73,7 +68,6 @@ const getStudentStatusData = async (req, res) => {
       limit,
       offset,
     });
-
     await redisClient.setEx(cachedKey, 600, JSON.stringify(students));
     const io = getIo();
     io.emit('studentStatusDataUpdated', { page, search, studentStatus, data: students });
@@ -93,7 +87,6 @@ const getStudentStatusCounts = async (req, res) => {
       console.log('Serving studentStatusCounts from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
-
     const counts = await StudentData.findAll({
       attributes: [
         'StudentStatus',
@@ -102,20 +95,17 @@ const getStudentStatusCounts = async (req, res) => {
       group: ['StudentStatus'],
       raw: true,
     });
-
     const statusCounts = {
       ACTIVE: 0,
       LOA: 0,
       'STUDY ABROAD': 0,
       'WITHDRAWAL COMPLETED': 0,
     };
-
     counts.forEach(item => {
       if (item.StudentStatus in statusCounts) {
         statusCounts[item.StudentStatus] = parseInt(item.count);
       }
     });
-
     await redisClient.setEx(cachedKey, 600, JSON.stringify(statusCounts));
     res.json(statusCounts);
   } catch (error) {
@@ -124,26 +114,47 @@ const getStudentStatusCounts = async (req, res) => {
   }
 };
 
-// Update student status
+// Update student status (Modified)
 const updateStudentStatus = async (req, res) => {
   try {
     const { StudentCvueNo } = req.params;
     const { StudentStatus, WithDrawnDate, WithDrawnReason, WithDrawnComment } = req.body;
+
+    // Validate StudentStatus
+    if (!StudentStatus || typeof StudentStatus !== 'string' || StudentStatus.trim() === '') {
+      return res.status(400).json({ message: "StudentStatus is required and must be a non-empty string" });
+    }
+
+    // Parse StudentCvueNo to integer
+    const studentCvueNoInt = parseInt(StudentCvueNo, 10);
+    if (isNaN(studentCvueNoInt)) {
+      return res.status(400).json({ message: "Invalid StudentCvueNo" });
+    }
+
     const updateData = { StudentStatus };
     if (StudentStatus === 'WITHDRAWAL COMPLETED') {
       updateData.WithDrawnDate = WithDrawnDate;
       updateData.WithDrawnReason = WithDrawnReason;
       updateData.WithDrawnComment = WithDrawnComment;
     }
+
+    // Log the update attempt
+    console.log(`Updating StudentCvueNo: ${studentCvueNoInt} with data:`, updateData);
+
     const [updated] = await StudentData.update(updateData, {
-      where: { StudentCvueNo },
+      where: { StudentCvueNo: studentCvueNoInt },
     });
+
+    // Log the result
+    console.log(`Rows updated: ${updated}`);
+
     if (updated === 0) {
       return res.status(404).json({ message: "Student not found" });
     }
+
     await redisClient.del('studentStatusCounts'); // Invalidate counts cache
     const io = getIo();
-    io.emit('studentStatusUpdated', { StudentCvueNo, ...updateData });
+    io.emit('studentStatusUpdated', { StudentCvueNo: studentCvueNoInt, ...updateData });
     res.json({ message: "Student status updated successfully" });
   } catch (error) {
     console.error('Error in updateStudentStatus:', error);
