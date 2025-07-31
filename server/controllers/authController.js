@@ -213,6 +213,7 @@ const authController = {
             username: user.username,
             email: user.email,
             role: user.Role.name,
+            counterId: user.CounterId,
           },
         });
       } else {
@@ -283,6 +284,7 @@ const authController = {
           username: user.username,
           email: user.email,
           role: user.Role.name,
+          counterId: user.CounterId,
         },
       });
     } catch (error) {
@@ -346,6 +348,7 @@ const authController = {
           username: user.username,
           email: user.email,
           role: user.Role.name,
+          counterId: user.CounterId,
         }))}`
       );
     } catch (error) {
