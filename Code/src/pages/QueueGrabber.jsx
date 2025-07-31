@@ -180,7 +180,7 @@ function QueueGrabber() {
                           leftIcon={<Icon as={FaHandPaper} />}
                           onClick={() => handleSetQueueOn(queue.id)}
                         >
-                          Grab
+                          Select
                         </Button>
                       </Td>
                     </Tr>

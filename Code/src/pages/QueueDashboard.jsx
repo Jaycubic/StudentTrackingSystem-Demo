@@ -38,46 +38,22 @@ function QueueDashboard() {
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString());
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [fontSize, setFontSize] = useState('md');
-  const [isSpecialCounter, setIsSpecialCounter] = useState(false);
   const toast = useToast();
   const audio = useMemo(
     () => new Audio('https://studenttracking.in:5173/api/queue-dashboard/sounds/ding-dong.wav'),
     []
   );
   const prevActiveQueuesRef = useRef([]);
+
+  // toggle zoom + video
   const [videoVisible, setVideoVisible] = useState(false);
 
-  // Determine if the user is on "Special Counter"
-  useEffect(() => {
-    const determineSpecialCounter = async () => {
-      try {
-        const myCounterId = queueDashboardService.getCounterId();
-        if (!myCounterId) {
-          console.error('No counterId found in JWT');
-          return;
-        }
-        const counters = await queueDashboardService.getDepartmentCounters();
-        const userCounter = counters.find(c => c.id === myCounterId);
-        if (userCounter && userCounter.CounterName === "Special Counter") {
-          setIsSpecialCounter(true);
-        } else {
-          setIsSpecialCounter(false);
-        }
-      } catch (e) {
-        console.error('Error determining special counter:', e);
-      }
-    };
-    determineSpecialCounter();
-  }, []);
-
-  // Fetch data based on counter type
+  // fetch & socket
   const fetchData = useCallback(async () => {
     try {
-      const waitingFn = isSpecialCounter ? queueDashboardService.getWaitingQueuesSpecial : queueDashboardService.getWaitingQueues;
-      const activeFn = isSpecialCounter ? queueDashboardService.getActiveQueuesSpecial : queueDashboardService.getActiveQueuesForDashboard;
       const [waiting, newActive] = await Promise.all([
-        waitingFn(),
-        activeFn(),
+        queueDashboardService.getWaitingQueues(),
+        queueDashboardService.getActiveQueuesForDashboard(),
       ]);
       const prevActiveMap = new Map(prevActiveQueuesRef.current.map(q => [q.id, q.CounterId]));
       const updatedActive = newActive.map(q => ({
@@ -89,7 +65,7 @@ function QueueDashboard() {
     } catch (e) {
       console.error('Failed to fetch queue data:', e);
     }
-  }, [isSpecialCounter]);
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -106,7 +82,9 @@ function QueueDashboard() {
     const clockTimer = setInterval(() => {
       setCurrentTime(new Date().toLocaleTimeString());
     }, 1000);
+
     setTimeout(() => setVideoVisible(true), 15000);
+
     return () => {
       socket.off('queueUpdate');
       socket.off('grabGesture');
@@ -119,6 +97,7 @@ function QueueDashboard() {
     prevActiveQueuesRef.current = activeQueues.map(q => ({ id: q.id, CounterId: q.CounterId }));
   }, [activeQueues]);
 
+  // handlers
   const handleSetQueueOn = id => queueDashboardService.setQueueOn(id).then(fetchData).catch(console.error);
   const handleSetQueueOff = id => queueDashboardService.setQueueOff(id).then(fetchData).catch(console.error);
   const handleDeleteQueue = async id => {
@@ -132,6 +111,7 @@ function QueueDashboard() {
     }
   };
 
+  // responsive fonts
   useEffect(() => {
     const upd = () => {
       const w = window.innerWidth;
@@ -144,6 +124,7 @@ function QueueDashboard() {
 
   return (
     <Box position="relative" p={{ base: 4, md: 8 }} bg={useColorModeValue('gray.50','gray.800')}>
+      {/* inline CSS */}
       <style>{`
         @keyframes scrollUp { 0% {transform:translateY(0);} 100% {transform:translateY(-50%);} }
         .scroll-container { overflow:hidden; height:300px; }
@@ -158,6 +139,7 @@ function QueueDashboard() {
         .heartbeat { animation:heartbeat 1s ease-in-out; }
       `}</style>
 
+      {/* Header */}
       <Card mb={4} shadow="md" borderWidth="1px">
         <CardBody>
           <HStack justify="space-between">
@@ -169,7 +151,9 @@ function QueueDashboard() {
         </CardBody>
       </Card>
 
+      {/* Grid */}
       <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
+        {/* Waiting */}
         <Card shadow="md" borderWidth="1px">
           <CardHeader>
             <HStack justify="space-between">
@@ -203,6 +187,7 @@ function QueueDashboard() {
           </CardBody>
         </Card>
 
+        {/* Active */}
         <Card shadow="md" borderWidth="1px" className={videoVisible ? 'zoom-active' : 'normal-active'}>
           <CardHeader>
             <Text fontSize={fontSize==='xl'?'xl':'lg'} fontWeight="bold">
@@ -233,6 +218,7 @@ function QueueDashboard() {
         </Card>
       </SimpleGrid>
 
+      {/* Video frame fixed bottom-right */}
       {videoVisible && (
         <Box
           position="fixed"
@@ -259,6 +245,7 @@ function QueueDashboard() {
         </Box>
       )}
 
+      {/* Modal */}
       <Modal isOpen={isOpen} onClose={onClose}>
         <ModalOverlay/>
         <ModalContent>

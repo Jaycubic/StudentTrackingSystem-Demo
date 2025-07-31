@@ -1,9 +1,10 @@
-const Queue = require("../models/Queue");
-const User = require("../models/User");
-const Counter = require("../models/counter");
+// controllers/queueDashboardController.js
+const Queue      = require("../models/Queue");
+const User       = require("../models/User");
+const Counter    = require("../models/counter");
 const Department = require("../models/Department");
-const Location = require("../models/Location");
-const { Op } = require("sequelize");
+const Location   = require("../models/Location");
+const { Op }     = require("sequelize");
 
 // Socket.io instance from server.js
 let io;
@@ -32,15 +33,15 @@ exports.createQueue = async (req, res) => {
       return res.status(400).json({ message: "User is not associated with a counter or location" });
     }
     const deviceId = user.Counter.Department.Location.DeviceId;
-    const { EmployeeId, EmployeeName, Gender, Department, Email, locationName, status = 'WAIT' } = req.body;
-    if (!EmployeeId || !EmployeeName || !Gender || !Department || !Email || !locationName) {
+    const { EmployeeId, EmployeeName, Gender, Department: dept, Email, locationName, status = 'WAIT' } = req.body;
+    if (!EmployeeId || !EmployeeName || !Gender || !dept || !Email || !locationName) {
       return res.status(400).json({ message: "All required fields must be provided" });
     }
     const newQueue = await Queue.create({
       EmployeeId,
       EmployeeName,
       Gender,
-      Department,
+      Department: dept,
       Email,
       locationName,
       DeviceId: deviceId,
@@ -90,19 +91,14 @@ exports.getWaitingQueues = async (req, res) => {
 exports.getActiveQueues = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const user = await User.findByPk(userId);
+    const user   = await User.findByPk(userId);
     if (!user || !user.CounterId) {
       return res.status(400).json({ message: "User is not associated with a counter" });
     }
     const counterId = user.CounterId;
     const queues = await Queue.findAll({
       where: { status: 'ON', CounterId: counterId },
-      include: [
-        {
-          model: Counter,
-          attributes: ['CounterName']
-        }
-      ],
+      include: [{ model: Counter, attributes: ['CounterName'] }],
       order: [['updatedAt', 'DESC']],
     });
     res.status(200).json(queues);
@@ -135,12 +131,7 @@ exports.getActiveQueuesForDashboard = async (req, res) => {
     const deviceId = user.Counter.Department.Location.DeviceId;
     const queues = await Queue.findAll({
       where: { status: 'ON', DeviceId: deviceId },
-      include: [
-        {
-          model: Counter,
-          attributes: ['CounterName']
-        }
-      ],
+      include: [{ model: Counter, attributes: ['CounterName'] }],
       order: [['updatedAt', 'DESC']],
     });
     res.status(200).json(queues);
@@ -174,11 +165,7 @@ exports.getCompletedQueues = async (req, res) => {
     const queues = await Queue.findAll({
       where: { status: 'OFF', DeviceId: deviceId },
       include: [
-        {
-          model: Counter,
-          attributes: ['CounterName'],
-          required: false // Allow queues with null CounterId
-        }
+        { model: Counter, attributes: ['CounterName'], required: false }
       ],
       order: [['updatedAt', 'DESC']],
     });
@@ -193,13 +180,13 @@ exports.getCompletedQueues = async (req, res) => {
 exports.setQueueOn = async (req, res) => {
   try {
     const queueId = req.params.id;
-    const userId = req.user.userId;
-    const user = await User.findByPk(userId);
+    const userId  = req.user.userId;
+    const user    = await User.findByPk(userId);
     if (!user || !user.CounterId) {
       return res.status(400).json({ message: "User is not associated with a counter" });
     }
     const counterId = user.CounterId;
-    const queue = await Queue.findByPk(queueId);
+    const queue     = await Queue.findByPk(queueId);
     if (!queue) {
       return res.status(404).json({ message: "Queue entry not found" });
     }
@@ -219,13 +206,13 @@ exports.setQueueOn = async (req, res) => {
 exports.setQueueOff = async (req, res) => {
   try {
     const queueId = req.params.id;
-    const userId = req.user.userId;
-    const user = await User.findByPk(userId);
+    const userId  = req.user.userId;
+    const user    = await User.findByPk(userId);
     if (!user || !user.CounterId) {
       return res.status(400).json({ message: "User is not associated with a counter" });
     }
     const counterId = user.CounterId;
-    const queue = await Queue.findByPk(queueId);
+    const queue     = await Queue.findByPk(queueId);
     if (!queue) {
       return res.status(404).json({ message: "Queue entry not found" });
     }
@@ -245,7 +232,7 @@ exports.setQueueOff = async (req, res) => {
 exports.deleteQueue = async (req, res) => {
   try {
     const queueId = req.params.id;
-    const queue = await Queue.findByPk(queueId);
+    const queue   = await Queue.findByPk(queueId);
     if (!queue) {
       return res.status(404).json({ message: "Queue entry not found" });
     }
@@ -265,9 +252,7 @@ exports.deleteQueue = async (req, res) => {
 exports.getDepartmentCounters = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const user = await User.findByPk(userId, {
-      include: [Counter]
-    });
+    const user   = await User.findByPk(userId, { include: [Counter] });
     if (!user || !user.Counter) {
       return res.status(400).json({ message: "User is not associated with a counter" });
     }
@@ -286,12 +271,10 @@ exports.getDepartmentCounters = async (req, res) => {
 // Move queue to another counter
 exports.moveQueueToCounter = async (req, res) => {
   try {
-    const queueId = req.params.id;
+    const queueId       = req.params.id;
     const { newCounterId } = req.body;
-    const userId = req.user.userId;
-    const user = await User.findByPk(userId, {
-      include: [Counter]
-    });
+    const userId        = req.user.userId;
+    const user          = await User.findByPk(userId, { include: [Counter] });
     if (!user || !user.CounterId) {
       return res.status(400).json({ message: "User is not associated with a counter" });
     }
@@ -316,34 +299,36 @@ exports.moveQueueToCounter = async (req, res) => {
   }
 };
 
-// Modified function to get all waiting queues in location for Special Counter
+// ─── modified ───
+
+// Removed any CounterName check — always use counterId → DepartmentName → locationName → Queue
+
 exports.getWaitingQueuesSpecial = async (req, res) => {
   try {
-    const userId = req.user.userId;
-    const user = await User.findByPk(userId, {
-      include: [
-        {
-          model: Counter,
-          include: [
-            {
-              model: Department,
-              attributes: ['departmentName', 'locationName']
-            }
-          ]
-        }
-      ]
+    const counterId = req.user.counterId;
+    if (!counterId) {
+      return res.status(400).json({ message: "No counterId found in token" });
+    }
+    // 1) Lookup Counter → get DepartmentName
+    const counter = await Counter.findByPk(counterId, {
+      attributes: ['DepartmentName']
     });
-    if (!user || !user.Counter || !user.Counter.Department) {
-      return res.status(400).json({ message: "User is not associated with a counter or department" });
+    if (!counter) {
+      return res.status(400).json({ message: "Counter not found" });
     }
-    // Verify counterName is "Special Counter"
-    if (user.Counter.CounterName !== "Special Counter") {
-      return res.status(403).json({ message: "This endpoint is restricted to Special Counter" });
+    // 2) Lookup Department → get locationName
+    const dept = await Department.findOne({
+      where: { departmentName: counter.DepartmentName },
+      attributes: ['locationName']
+    });
+    if (!dept) {
+      return res.status(400).json({ message: "Department not found" });
     }
-    const locationName = user.Counter.Department.locationName;
+    const locName = dept.locationName;
+    // 3) Fetch WAIT queues by locationName
     const queues = await Queue.findAll({
-      where: { status: 'WAIT', locationName: locationName },
-      order: [['createdAt', 'ASC']]
+      where: { status: 'WAIT', locationName: locName },
+      order: [['createdAt','ASC']]
     });
     res.status(200).json(queues);
   } catch (error) {
@@ -352,40 +337,30 @@ exports.getWaitingQueuesSpecial = async (req, res) => {
   }
 };
 
-// Modified function to get all active queues in location for Special Counter
 exports.getActiveQueuesSpecial = async (req, res) => {
   try {
-    const userId = req.user.userId;
-    const user = await User.findByPk(userId, {
-      include: [
-        {
-          model: Counter,
-          include: [
-            {
-              model: Department,
-              attributes: ['departmentName', 'locationName']
-            }
-          ]
-        }
-      ]
+    const counterId = req.user.counterId;
+    if (!counterId) {
+      return res.status(400).json({ message: "No counterId found in token" });
+    }
+    const counter = await Counter.findByPk(counterId, {
+      attributes: ['DepartmentName']
     });
-    if (!user || !user.Counter || !user.Counter.Department) {
-      return res.status(400).json({ message: "User is not associated with a counter or department" });
+    if (!counter) {
+      return res.status(400).json({ message: "Counter not found" });
     }
-    // Verify counterName is "Special Counter"
-    if (user.Counter.CounterName !== "Special Counter") {
-      return res.status(403).json({ message: "This endpoint is restricted to Special Counter" });
+    const dept = await Department.findOne({
+      where: { departmentName: counter.DepartmentName },
+      attributes: ['locationName']
+    });
+    if (!dept) {
+      return res.status(400).json({ message: "Department not found" });
     }
-    const locationName = user.Counter.Department.locationName;
+    const locName = dept.locationName;
     const queues = await Queue.findAll({
-      where: { status: 'ON', locationName: locationName },
-      include: [
-        {
-          model: Counter,
-          attributes: ['CounterName']
-        }
-      ],
-      order: [['updatedAt', 'DESC']]
+      where: { status: 'ON', locationName: locName },
+      include: [{ model: Counter, attributes: ['CounterName'] }],
+      order: [['updatedAt','DESC']]
     });
     res.status(200).json(queues);
   } catch (error) {
