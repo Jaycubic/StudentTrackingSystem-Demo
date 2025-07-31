@@ -114,7 +114,7 @@ const getStudentStatusCounts = async (req, res) => {
   }
 };
 
-// Update student status (Modified)
+// Update student status
 const updateStudentStatus = async (req, res) => {
   try {
     const { StudentCvueNo } = req.params;
@@ -131,8 +131,20 @@ const updateStudentStatus = async (req, res) => {
       return res.status(400).json({ message: "Invalid StudentCvueNo" });
     }
 
+    // Fetch current student data
+    const student = await StudentData.findOne({ where: { StudentCvueNo: studentCvueNoInt } });
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
     const updateData = { StudentStatus };
-    if (StudentStatus === 'WITHDRAWAL COMPLETED') {
+
+    // Check if previous status was WITHDRAWAL COMPLETED and new status is ACTIVE, LOA, or STUDY ABROAD
+    if (student.StudentStatus === 'WITHDRAWAL COMPLETED' && ['ACTIVE', 'LOA', 'STUDY ABROAD'].includes(StudentStatus)) {
+      updateData.WithDrawnDate = null;
+      updateData.WithDrawnReason = null;
+      updateData.WithDrawnComment = null;
+    } else if (StudentStatus === 'WITHDRAWAL COMPLETED') {
       updateData.WithDrawnDate = WithDrawnDate;
       updateData.WithDrawnReason = WithDrawnReason;
       updateData.WithDrawnComment = WithDrawnComment;
