@@ -4,7 +4,6 @@ const queueController = require('../controllers/queueController');
 const { validateToken, requireAdmin } = require('../middleware/auth');
 
 // Routes requiring admin privileges
-router.post('/', validateToken, requireAdmin, queueController.createQueue);
 router.put('/:id', validateToken, requireAdmin, queueController.updateQueue);
 router.delete('/:id', validateToken, requireAdmin, queueController.deleteQueue);
 router.put('/:id/off', validateToken, requireAdmin, queueController.setQueueOff);

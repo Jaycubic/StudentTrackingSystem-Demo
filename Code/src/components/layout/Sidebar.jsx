@@ -123,29 +123,31 @@ function Sidebar() {
       />
 
       <Flex direction="column" h="full">
-        {/* Logo and Text */}
-        <Flex align="center" px={isCollapsed ? "2" : "6"} mb="8" overflow="hidden" transition="all 0.3s ease-in-out">
+        {/* Logo */}
+        <Flex
+          justify="center"
+          align="center"
+          px={isCollapsed ? "2" : "6"}
+          mb="8"
+          overflow="hidden"
+          transition="all 0.3s ease-in-out"
+        >
           <Image
-            boxSize={isCollapsed ? "40px" : "60px"}
+            boxSize={isCollapsed ? "60px" : "80px"}
             src={Logo}
             alt="FLAME Logo"
-            fallbackSrc="https://via.placeholder.com/36"
+            fallbackSrc="https://via.placeholder.com/80"
             bg="white"
             borderRadius="md"
             objectFit="contain"
             transition="transform 0.3s ease-in-out"
             _hover={{ transform: "scale(1.05)" }}
           />
-          {!isCollapsed && (
-            <Box ml="4">
-              <Text fontSize="lg" fontWeight="bold" letterSpacing="tight"></Text>
-            </Box>
-          )}
         </Flex>
 
         {/* Navigation */}
         <VStack spacing="2" align='stretch' flex="1">
-          {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">Main Menu</Text>}
+          {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2" textAlign="center">Main Menu</Text>}
           <Box
             flex="1"
             overflowY="auto"

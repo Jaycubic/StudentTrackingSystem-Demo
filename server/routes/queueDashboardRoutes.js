@@ -16,7 +16,6 @@ router.get('/sounds/ding-dong.wav', (req, res) => {
   });
 });
 
-router.post('/', validateToken, queueDashboardController.createQueue);
 router.get('/waiting', validateToken, queueDashboardController.getWaitingQueues);
 router.get('/active', validateToken, queueDashboardController.getActiveQueues);
 router.get('/active-dashboard', validateToken, queueDashboardController.getActiveQueuesForDashboard);

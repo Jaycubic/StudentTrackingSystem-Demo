@@ -8,35 +8,6 @@ exports.setIo = (socketIo) => {
   io = socketIo;
 };
 
-// Create a new queue entry
-exports.createQueue = async (req, res) => {
-  try {
-    const { EmployeeId, EmployeeName, Gender, Department, Email, locationName, DeviceId, status = 'WAIT' } = req.body;
-
-    if (!EmployeeId || !EmployeeName || !Gender || !Department || !Email || !locationName || !DeviceId) {
-      return res.status(400).json({ message: "All required fields must be provided" });
-    }
-
-    const newQueue = await Queue.create({
-      EmployeeId,
-      EmployeeName,
-      Gender,
-      Department,
-      Email,
-      locationName,
-      DeviceId,
-      status
-    });
-    io.emit('queueUpdate', newQueue); // Emit queueUpdate
-    res.status(201).json({ message: "Queue entry created successfully", newQueue });
-  } catch (error) {
-    if (error.name === 'SequelizeValidationError') {
-      return res.status(400).json({ message: error.errors[0].message });
-    }
-    console.error("Error creating queue entry:", error);
-    res.status(500).json({ message: "Internal server error" });
-  }
-};
 
 // Get all queue entries
 exports.getAllQueues = async (req, res) => {

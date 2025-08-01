@@ -12,52 +12,6 @@ exports.setIo = (socketIo) => {
   io = socketIo;
 };
 
-// Create a new queue entry scoped to user's DeviceId
-exports.createQueue = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const user = await User.findByPk(userId, {
-      include: [
-        {
-          model: Counter,
-          include: [
-            {
-              model: Department,
-              include: [Location]
-            }
-          ]
-        }
-      ]
-    });
-    if (!user || !user.Counter || !user.Counter.Department || !user.Counter.Department.Location) {
-      return res.status(400).json({ message: "User is not associated with a counter or location" });
-    }
-    const deviceId = user.Counter.Department.Location.DeviceId;
-
-    const { EmployeeId, EmployeeName, Gender, Department, Email, locationName, status = 'WAIT' } = req.body;
-
-    if (!EmployeeId || !EmployeeName || !Gender || !Department || !Email || !locationName) {
-      return res.status(400).json({ message: "All required fields must be provided" });
-    }
-
-    const newQueue = await Queue.create({
-      EmployeeId,
-      EmployeeName,
-      Gender,
-      Department,
-      Email,
-      locationName,
-      DeviceId: deviceId,
-      status
-    });
-    io.emit('queueUpdate', newQueue);
-    res.status(201).json({ message: "Queue entry created successfully", newQueue });
-  } catch (error) {
-    console.error("Error creating queue entry:", error);
-    res.status(500).json({ message: "Internal server error" });
-  }
-};
-
 // Get waiting queues for user's DeviceId
 exports.getWaitingQueues = async (req, res) => {
   try {
