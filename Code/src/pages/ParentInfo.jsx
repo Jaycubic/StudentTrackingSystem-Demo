@@ -21,7 +21,6 @@ import {
   Stack,
   Spinner,
   Tooltip,
-  HStack,
   Modal,
   ModalOverlay,
   ModalContent,
@@ -34,18 +33,11 @@ import {
   useBreakpointValue,
   ButtonGroup,
   Button,
-  AlertDialog,
-  AlertDialogOverlay,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogBody,
-  AlertDialogFooter,
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PencilSquareIcon,
-  TrashIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import ParentInfoService from '../services/ParentInfoService';
@@ -66,14 +58,10 @@ function ParentInfo() {
   const [filters, setFilters] = useState({ search: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [deleteStudentId, setDeleteStudentId] = useState(null);
-
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
-  const { isOpen: isDeleteOpen, onOpen: onDeleteOpen, onClose: onDeleteClose } = useDisclosure();
   const cancelRef = useRef();
   const displayMode = useBreakpointValue({ base: 'mobile', md: 'desktop' });
-
   const bgColor = useColorModeValue('white', 'gray.800');
   const textColor = useColorModeValue('gray.600', 'gray.300');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
@@ -128,33 +116,6 @@ function ParentInfo() {
       toast({
         title: 'Success',
         description: 'Student updated successfully',
-        status: 'success',
-        duration: 2000,
-      });
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: error.message,
-        status: 'error',
-        duration: 3000,
-      });
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      await ParentInfoService.deleteStudent(deleteStudentId);
-      const [studentsData, total] = await Promise.all([
-        ParentInfoService.getParentDetails(currentPage, filters),
-        ParentInfoService.getTotalCount(filters),
-      ]);
-      setStudents(studentsData);
-      setTotalCount(total);
-      setTotalPages(Math.ceil(total / 100));
-      onDeleteClose();
-      toast({
-        title: 'Success',
-        description: 'Student deleted successfully',
         status: 'success',
         duration: 2000,
       });
@@ -284,29 +245,15 @@ function ParentInfo() {
                           <Text fontSize="sm" color={textColor}>{student.MotherMobileNo || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
-                          <HStack spacing={2}>
-                            <Tooltip label="Edit student" hasArrow>
-                              <IconButton
-                                icon={<PencilSquareIcon className="h-4 w-4" />}
-                                variant="ghost"
-                                colorScheme="blue"
-                                size="sm"
-                                onClick={() => handleEditClick(student)}
-                              />
-                            </Tooltip>
-                            <Tooltip label="Delete student" hasArrow>
-                              <IconButton
-                                icon={<TrashIcon className="h-4 w-4" />}
-                                variant="ghost"
-                                colorScheme="red"
-                                size="sm"
-                                onClick={() => {
-                                  setDeleteStudentId(student.id);
-                                  onDeleteOpen();
-                                }}
-                              />
-                            </Tooltip>
-                          </HStack>
+                          <Tooltip label="Edit student" hasArrow>
+                            <IconButton
+                              icon={<PencilSquareIcon className="h-4 w-4" />}
+                              variant="ghost"
+                              colorScheme="blue"
+                              size="sm"
+                              onClick={() => handleEditClick(student)}
+                            />
+                          </Tooltip>
                         </Td>
                       </Tr>
                     ))
@@ -337,25 +284,13 @@ function ParentInfo() {
                       <Text fontSize="sm">Mother Name: {student.MotherName || 'N/A'}</Text>
                       <Text fontSize="sm">Mother Email: {student.MotherEmailID || 'N/A'}</Text>
                       <Text fontSize="sm">Mother Mobile: {student.MotherMobileNo || 'N/A'}</Text>
-                      <HStack spacing={2}>
-                        <IconButton
-                          icon={<PencilSquareIcon className="h-4 w-4" />}
-                          variant="outline"
-                          colorScheme="blue"
-                          size="sm"
-                          onClick={() => handleEditClick(student)}
-                        />
-                        <IconButton
-                          icon={<TrashIcon className="h-4 w-4" />}
-                          variant="outline"
-                          colorScheme="red"
-                          size="sm"
-                          onClick={() => {
-                            setDeleteStudentId(student.id);
-                            onDeleteOpen();
-                          }}
-                        />
-                      </HStack>
+                      <IconButton
+                        icon={<PencilSquareIcon className="h-4 w-4" />}
+                        variant="outline"
+                        colorScheme="blue"
+                        size="sm"
+                        onClick={() => handleEditClick(student)}
+                      />
                     </VStack>
                   </Card>
                 ))
@@ -364,7 +299,6 @@ function ParentInfo() {
           )}
         </Box>
       </Card>
-
       <Modal isOpen={isOpen} onClose={onClose}>
         <ModalOverlay />
         <ModalContent>
@@ -435,31 +369,6 @@ function ParentInfo() {
           </ModalFooter>
         </ModalContent>
       </Modal>
-
-      <AlertDialog
-        isOpen={isDeleteOpen}
-        leastDestructiveRef={cancelRef}
-        onClose={onDeleteClose}
-      >
-        <AlertDialogOverlay>
-          <AlertDialogContent>
-            <AlertDialogHeader fontSize="lg" fontWeight="bold">
-              Delete Student
-            </AlertDialogHeader>
-            <AlertDialogBody>
-              Are you sure you want to delete this student? This action cannot be undone.
-            </AlertDialogBody>
-            <AlertDialogFooter>
-              <Button ref={cancelRef} onClick={onDeleteClose}>
-                Cancel
-              </Button>
-              <Button colorScheme="red" onClick={handleDelete} ml={3}>
-                Delete
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialogOverlay>
-      </AlertDialog>
     </Box>
   );
 }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+
 import {
   Box,
   Table,
@@ -35,22 +36,17 @@ import {
   useBreakpointValue,
   ButtonGroup,
   Button,
-  AlertDialog,
-  AlertDialogOverlay,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogBody,
-  AlertDialogFooter,
   Icon,
 } from '@chakra-ui/react';
+
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PencilSquareIcon,
-  TrashIcon,
   MagnifyingGlassIcon,
   KeyIcon,
 } from '@heroicons/react/24/outline';
+
 import studentHouseTrackingService from '../services/studentHouseTrackingService';
 import { userService } from '../services/userService';
 import { authService } from '../services/authService';
@@ -66,27 +62,21 @@ function StudentHouseTracking() {
   const [editForm, setEditForm] = useState({ RCName: '', HousingBlock: '', Status: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [deleteStudentId, setDeleteStudentId] = useState(null);
   const [keyActionStudent, setKeyActionStudent] = useState(null);
   const [keyStatus, setKeyStatus] = useState(null);
-
   const currentUser = authService.getCurrentUser();
   const isRC = currentUser && currentUser.role === 'RC';
   const userRcName = isRC ? currentUser.username : null;
-
   const [filters, setFilters] = useState({
     search: '',
     rcName: isRC ? userRcName : '',
     inout: ''
   });
-
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
-  const { isOpen: isDeleteOpen, onOpen: onDeleteOpen, onClose: onDeleteClose } = useDisclosure();
   const { isOpen: isKeyModalOpen, onOpen: onKeyModalOpen, onClose: onKeyModalClose } = useDisclosure();
   const cancelRef = useRef();
   const displayMode = useBreakpointValue({ base: 'mobile', md: 'desktop' });
-
   const bgColor = useColorModeValue('white', 'gray.800');
   const textColor = useColorModeValue('gray.600', 'gray.300');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
@@ -172,33 +162,6 @@ function StudentHouseTracking() {
       toast({
         title: 'Success',
         description: 'Student updated successfully',
-        status: 'success',
-        duration: 2000,
-      });
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: error.message,
-        status: 'error',
-        duration: 3000,
-      });
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      await studentHouseTrackingService.deleteStudent(deleteStudentId);
-      const [studentsData, total] = await Promise.all([
-        studentHouseTrackingService.getHousingDetails(currentPage, filters),
-        studentHouseTrackingService.getTotalCount(filters),
-      ]);
-      setStudents(studentsData);
-      setTotalCount(total);
-      setTotalPages(Math.ceil(total / 100));
-      onDeleteClose();
-      toast({
-        title: 'Success',
-        description: 'Student deleted successfully',
         status: 'success',
         duration: 2000,
       });
@@ -298,7 +261,7 @@ function StudentHouseTracking() {
           <Flex justify="space-between" align="center" mb={4}>
             <Box>
               <Text fontSize="2xl" fontWeight="bold" color="gray.700">
-                Student House Tracking
+                Student Housing
               </Text>
               <Text color={textColor} fontSize="sm">
                 Manage student housing records
@@ -427,18 +390,6 @@ function StudentHouseTracking() {
                                 onClick={() => handleEditClick(student)}
                               />
                             </Tooltip>
-                            <Tooltip label="Delete student" hasArrow>
-                              <IconButton
-                                icon={<TrashIcon className="h-4 w-4" />}
-                                variant="ghost"
-                                colorScheme="red"
-                                size="sm"
-                                onClick={() => {
-                                  setDeleteStudentId(student.id);
-                                  onDeleteOpen();
-                                }}
-                              />
-                            </Tooltip>
                             <Tooltip label="Manage key" hasArrow>
                               <IconButton
                                 icon={<KeyIcon className="h-4 w-4" />}
@@ -489,16 +440,6 @@ function StudentHouseTracking() {
                           onClick={() => handleEditClick(student)}
                         />
                         <IconButton
-                          icon={<TrashIcon className="h-4 w-4" />}
-                          variant="outline"
-                          colorScheme="red"
-                          size="sm"
-                          onClick={() => {
-                            setDeleteStudentId(student.id);
-                            onDeleteOpen();
-                          }}
-                        />
-                        <IconButton
                           icon={<KeyIcon className="h-4 w-4" />}
                           variant="outline"
                           colorScheme="green"
@@ -514,7 +455,6 @@ function StudentHouseTracking() {
           )}
         </Box>
       </Card>
-
       <Modal isOpen={isOpen} onClose={onClose}>
         <ModalOverlay />
         <ModalContent>
@@ -568,32 +508,6 @@ function StudentHouseTracking() {
           </ModalFooter>
         </ModalContent>
       </Modal>
-
-      <AlertDialog
-        isOpen={isDeleteOpen}
-        leastDestructiveRef={cancelRef}
-        onClose={onDeleteClose}
-      >
-        <AlertDialogOverlay>
-          <AlertDialogContent>
-            <AlertDialogHeader fontSize="lg" fontWeight="bold">
-              Delete Student
-            </AlertDialogHeader>
-            <AlertDialogBody>
-              Are you sure you want to delete this student? This action cannot be undone.
-            </AlertDialogBody>
-            <AlertDialogFooter>
-              <Button ref={cancelRef} onClick={onDeleteClose}>
-                Cancel
-              </Button>
-              <Button colorScheme="red" onClick={handleDelete} ml={3}>
-                Delete
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialogOverlay>
-      </AlertDialog>
-
       <Modal isOpen={isKeyModalOpen} onClose={onKeyModalClose}>
         <ModalOverlay />
         <ModalContent>

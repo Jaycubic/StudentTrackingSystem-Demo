@@ -21,9 +21,14 @@ const setIo = (socketIo) => {
   console.log("Socket.IO set in syncAttendance");
 };
 
-// Function to get the current date and time
+// Function to get the current date and time (ISO string)
 function getCurrentDateTime() {
   return new Date().toISOString();
+}
+
+// Function to get the ISO timestamp for exactly 1 minute ago
+function getThresholdDateTime() {
+  return new Date(Date.now() - 60 * 1000).toISOString();
 }
 
 // Fetch employee by code with optimized attributes
@@ -93,26 +98,31 @@ async function pollAttendance() {
     return;
   }
   isPolling = true;
+
   try {
-    const deviceIds = Object.keys(deviceIdToLocationMap).map(id => parseInt(id));
+    const deviceIds = Object.keys(deviceIdToLocationMap).map(id => parseInt(id, 10));
     if (deviceIds.length === 0) {
       console.log('No devices to poll.');
       setTimeout(pollAttendance, 100);
       return;
     }
-    const currentDateTime = getCurrentDateTime();
+
+    // Compute the 1-minute-ago threshold
+    const thresholdDateTime = getThresholdDateTime();
+
     const logs = await essl.query(
       `SELECT DeviceLogId, UserId, LogDate, DeviceId
-      FROM DeviceLogs1
-      WHERE DeviceLogId > :lastId
-      AND DeviceId IN (:deviceIds)
-      AND LogDate >= :currentDateTime
-      ORDER BY DeviceLogId ASC`,
+       FROM DeviceLogs1
+       WHERE DeviceLogId > :lastId
+         AND DeviceId IN (:deviceIds)
+         AND LogDate >= :thresholdDateTime
+       ORDER BY DeviceLogId ASC;`,
       {
-        replacements: { lastId, deviceIds, currentDateTime },
+        replacements: { lastId, deviceIds, thresholdDateTime },
         type: QueryTypes.SELECT,
       }
     );
+
     if (logs.length > 0) {
       const promises = logs.map(async (log) => {
         const { UserId, LogDate, DeviceLogId, DeviceId } = log;
@@ -120,23 +130,27 @@ async function pollAttendance() {
           console.log(`Skipping duplicate DeviceLogId: ${DeviceLogId}`);
           return;
         }
+
         const locationName = deviceIdToLocationMap[DeviceId];
         if (!locationName) {
           console.error(`Location not found for DeviceId: ${DeviceId}`);
           return;
         }
+
         let employee;
         try {
           employee = await getEmployeeByCode(UserId);
         } catch (error) {
           console.error(error.message);
         }
+
         try {
           const newPunch = await PunchLog.create({
             EmployeeCode: UserId,
             PunchTime: LogDate,
             DeviceId,
           });
+
           if (employee) {
             const newQueue = await createQueue({
               EmployeeId: UserId,
@@ -152,6 +166,7 @@ async function pollAttendance() {
               io.emit("queueUpdate", newQueue);
             }
           }
+
           if (io) {
             io.emit("punchUpdate", {
               EmployeeCode: UserId,
@@ -161,18 +176,22 @@ async function pollAttendance() {
               EmployeeName: employee ? employee.EmployeeName : null,
             });
           }
+
           processedIds.add(DeviceLogId);
           return DeviceLogId;
+
         } catch (error) {
           console.error(`Error processing log ${DeviceLogId}:`, error);
         }
       });
+
       const results = await Promise.all(promises);
       const successfulIds = results.filter(id => id !== undefined);
       if (successfulIds.length > 0) {
         lastId = Math.max(...successfulIds);
       }
     }
+
   } catch (error) {
     console.error("Error polling attendance:", error);
   } finally {
@@ -183,11 +202,11 @@ async function pollAttendance() {
 
 // Start polling after initializing device map
 function startSyncAttendance() {
-  initDeviceMap().then(() => {
-    pollAttendance();
-  }).catch(error => {
-    console.error('Error starting sync attendance:', error);
-  });
+  initDeviceMap()
+    .then(() => pollAttendance())
+    .catch(error => {
+      console.error('Error starting sync attendance:', error);
+    });
 }
 
 // Manually trigger sync
