@@ -1,6 +1,8 @@
 /* eslint-disable react/prop-types */
+
 import { NavLink, useNavigate } from 'react-router-dom'
-import { 
+
+import {
   Box,
   VStack,
   Flex,
@@ -17,9 +19,10 @@ import {
   useDisclosure,
   Tooltip,
 } from '@chakra-ui/react'
-import { 
-  HomeIcon, 
-  UserGroupIcon,  
+
+import {
+  HomeIcon,
+  UserGroupIcon,
   ChartBarIcon,
   Cog6ToothIcon,
   ArrowLeftOnRectangleIcon,
@@ -32,12 +35,15 @@ import {
   AcademicCapIcon,
   MapPinIcon,
   UsersIcon,
-  IdentificationIcon, 
+  IdentificationIcon,
   QueueListIcon,
   ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline'
+
 import { authService } from '../../services/authService'
+
 import { useState } from 'react'
+
 import Logo from '../../assets/img/FLAME.png' // Import the logo
 
 function Sidebar() {
@@ -79,8 +85,9 @@ function Sidebar() {
     { name: 'Report Day Dashboard', href: '/report-day-dashboard', icon: ChartBarIcon, roles: ['admin', 'AdminLite', 'user'] },
     { name: 'Documentation & License', href: '/profile', icon: QueueListIcon, roles: ['admin', 'RC', 'user', 'AdminLite', 'Council'] },
   ]
+
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
-  
+
   const secondaryNavigation = [
     { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
     { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
@@ -117,19 +124,21 @@ function Sidebar() {
 
       <Flex direction="column" h="full">
         {/* Logo and Text */}
-        <Flex align="center" px="6" mb="8" overflow="hidden" transition="all 0.3s ease-in-out">
+        <Flex align="center" px={isCollapsed ? "2" : "6"} mb="8" overflow="hidden" transition="all 0.3s ease-in-out">
           <Image
-            h={isCollapsed ? "8" : "12"}
-            w="auto"
+            boxSize={isCollapsed ? "40px" : "60px"}
             src={Logo}
             alt="FLAME Logo"
             fallbackSrc="https://via.placeholder.com/36"
+            bg="white"
+            borderRadius="md"
+            objectFit="contain"
             transition="transform 0.3s ease-in-out"
             _hover={{ transform: "scale(1.05)" }}
           />
           {!isCollapsed && (
             <Box ml="4">
-              <Text fontSize="lg" fontWeight="bold" letterSpacing="tight">FLAME University</Text>
+              <Text fontSize="lg" fontWeight="bold" letterSpacing="tight"></Text>
             </Box>
           )}
         </Flex>
@@ -174,7 +183,8 @@ function Sidebar() {
 
   const NavItem = ({ item, isSecondary = false, onClose, activeItemBg, hoverBg, isCollapsed }) => {
     const isMobile = window.innerWidth < 768;
-     const Content = (
+
+    const Content = (
       <Tooltip label={isCollapsed ? item.name : ''} placement="right">
         <Flex
           align="center"

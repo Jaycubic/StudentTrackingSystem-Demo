@@ -109,86 +109,101 @@ async function pollAttendance() {
 
     // Compute the 1-minute-ago threshold
     const thresholdDateTime = getThresholdDateTime();
+    const thresholdMs = Date.now() - 60 * 1000;
 
+    // Fetch *any* logs newer than lastId, but we'll client-filter before processing
     const logs = await essl.query(
       `SELECT DeviceLogId, UserId, LogDate, DeviceId
        FROM DeviceLogs1
        WHERE DeviceLogId > :lastId
          AND DeviceId IN (:deviceIds)
-         AND LogDate >= :thresholdDateTime
        ORDER BY DeviceLogId ASC;`,
       {
-        replacements: { lastId, deviceIds, thresholdDateTime },
+        replacements: { lastId, deviceIds },
         type: QueryTypes.SELECT,
       }
     );
 
     if (logs.length > 0) {
-      const promises = logs.map(async (log) => {
-        const { UserId, LogDate, DeviceLogId, DeviceId } = log;
-        if (processedIds.has(DeviceLogId)) {
-          console.log(`Skipping duplicate DeviceLogId: ${DeviceLogId}`);
-          return;
+      // Strictly drop anything older than 60s
+      const freshLogs = logs.filter(log => {
+        const logMs = new Date(log.LogDate).getTime();
+        if (isNaN(logMs) || logMs < thresholdMs) {
+          console.warn(`🔒 Dropping old log ${log.DeviceLogId} (LogDate=${log.LogDate})`);
+          return false;
         }
-
-        const locationName = deviceIdToLocationMap[DeviceId];
-        if (!locationName) {
-          console.error(`Location not found for DeviceId: ${DeviceId}`);
-          return;
-        }
-
-        let employee;
-        try {
-          employee = await getEmployeeByCode(UserId);
-        } catch (error) {
-          console.error(error.message);
-        }
-
-        try {
-          const newPunch = await PunchLog.create({
-            EmployeeCode: UserId,
-            PunchTime: LogDate,
-            DeviceId,
-          });
-
-          if (employee) {
-            const newQueue = await createQueue({
-              EmployeeId: UserId,
-              EmployeeName: employee.EmployeeName,
-              Gender: employee.Gender,
-              Department: employee.Batch,
-              Email: employee.Email,
-              locationName,
-              DeviceId,
-              status: "WAIT",
-            });
-            if (io) {
-              io.emit("queueUpdate", newQueue);
-            }
-          }
-
-          if (io) {
-            io.emit("punchUpdate", {
-              EmployeeCode: UserId,
-              PunchTime: LogDate,
-              id: newPunch.id,
-              DeviceId,
-              EmployeeName: employee ? employee.EmployeeName : null,
-            });
-          }
-
-          processedIds.add(DeviceLogId);
-          return DeviceLogId;
-
-        } catch (error) {
-          console.error(`Error processing log ${DeviceLogId}:`, error);
-        }
+        return true;
       });
 
-      const results = await Promise.all(promises);
-      const successfulIds = results.filter(id => id !== undefined);
-      if (successfulIds.length > 0) {
-        lastId = Math.max(...successfulIds);
+      if (freshLogs.length === 0) {
+        console.log("🔒 All fetched logs are older than 1 minute — skipping.");
+      } else {
+        const promises = freshLogs.map(async (log) => {
+          const { UserId, LogDate, DeviceLogId, DeviceId } = log;
+          if (processedIds.has(DeviceLogId)) {
+            console.log(`Skipping duplicate DeviceLogId: ${DeviceLogId}`);
+            return;
+          }
+
+          const locationName = deviceIdToLocationMap[DeviceId];
+          if (!locationName) {
+            console.error(`Location not found for DeviceId: ${DeviceId}`);
+            return;
+          }
+
+          let employee;
+          try {
+            employee = await getEmployeeByCode(UserId);
+          } catch (error) {
+            console.error(error.message);
+          }
+
+          try {
+            const newPunch = await PunchLog.create({
+              EmployeeCode: UserId,
+              PunchTime: LogDate,
+              DeviceId,
+            });
+
+            if (employee) {
+              const newQueue = await createQueue({
+                EmployeeId: UserId,
+                EmployeeName: employee.EmployeeName,
+                Gender: employee.Gender,
+                Department: employee.Batch,
+                Email: employee.Email,
+                locationName,
+                DeviceId,
+                status: "WAIT",
+              });
+              if (io) {
+                io.emit("queueUpdate", newQueue);
+              }
+            }
+
+            if (io) {
+              io.emit("punchUpdate", {
+                EmployeeCode: UserId,
+                PunchTime: LogDate,
+                id: newPunch.id,
+                DeviceId,
+                EmployeeName: employee ? employee.EmployeeName : null,
+              });
+            }
+
+            processedIds.add(DeviceLogId);
+            return DeviceLogId;
+
+          } catch (error) {
+            console.error(`Error processing log ${DeviceLogId}:`, error);
+          }
+        });
+
+        const results = await Promise.all(promises);
+        const successfulIds = results.filter(id => id !== undefined);
+        if (successfulIds.length > 0) {
+          lastId = Math.max(...successfulIds);
+        }
       }
     }
 
