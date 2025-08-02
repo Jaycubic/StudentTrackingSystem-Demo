@@ -35,7 +35,7 @@ async function getEmployeeByCode(code) {
 
 // Create queue entry
 async function createQueue({ EmployeeId, EmployeeName, Gender, Department, Email, locationName, DeviceId, status = "WAIT" }) {
-  if (!EmployeeId || !EmployeeName || !Gender || !Department || !Email || !locationName || !DeviceId) {
+  if (!EmployeeId || !EmployeeName || !Department || !locationName || !DeviceId) {
     throw new Error("All required fields must be provided");
   }
 
