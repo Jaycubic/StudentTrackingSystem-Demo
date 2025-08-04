@@ -423,7 +423,7 @@ function StudentInfoTable() {
           ) : (
             <VStack spacing={4} px={4} py={2}>
               {isLoading ? (
-                <Flex justify="center" align="center" py={8}>
+                <Flex direction="center" align="center" py={8}>
                   <Spinner size="sm" mr={2} /><Text>Loading...</Text>
                 </Flex>
               ) : students.length === 0 ? (
@@ -555,12 +555,21 @@ function StudentInfoTable() {
                     style={{ display: 'none' }}
                   />
                 </Box>
-                <VStack align="start" spacing={2}>
-                  <Text fontWeight="bold" color="teal.500">{modalStudent.StudentName}</Text>
-                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo}</Text>
+                <VStack align="start" spacing={3}>
+                  <Text fontWeight="bold" fontSize="lg" color="teal.500">{modalStudent.StudentName || 'N/A'}</Text>
+                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
+                  <Text color={textColor}>Email: {modalStudent.EmailID || 'N/A'}</Text>
+                  <Text color={textColor}>Contact: {modalStudent.ContactNo || 'N/A'}</Text>
                   <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
-                  <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
-                  <Text color={textColor}>House: {modalStudent.House || 'N/A'}</Text>
+                  <Text color={textColor}>Batch: {modalStudent.Batch || 'N/A'}</Text>
+                  <Text fontWeight="semibold" mt={4} color="gray.700">Father's Details</Text>
+                  <Text color={textColor}>Name: {modalStudent.FatherName || 'N/A'}</Text>
+                  <Text color={textColor}>Email: {modalStudent.FatherEmailID || 'N/A'}</Text>
+                  <Text color={textColor}>Mobile: {modalStudent.FatherMobileNo || 'N/A'}</Text>
+                  <Text fontWeight="semibold" mt={4} color="gray.700">Mother's Details</Text>
+                  <Text color={textColor}>Name: {modalStudent.MotherName || 'N/A'}</Text>
+                  <Text color={textColor}>Email: {modalStudent.MotherEmailID || 'N/A'}</Text>
+                  <Text color={textColor}>Mobile: {modalStudent.MotherMobileNo || 'N/A'}</Text>
                 </VStack>
               </Flex>
             )}
