@@ -23,10 +23,10 @@ class QueueCountService {
     }
   }
 
-  async getQueueList(locationName, DeviceId, department, page = 1, limit = 100) {
+  async getQueueList(locationName, DeviceId, department, page = 1, limit = 100, date) {
     try {
       const response = await axios.get(`${API_URL}/list`, {
-        params: { locationName, DeviceId, department, page, limit },
+        params: { locationName, DeviceId, department, page, limit, date },
         headers: this.getAuthHeaders(),
       });
       return response.data;
@@ -43,9 +43,10 @@ class QueueCountService {
     }
   }
 
-  async getSummaryTableData() {
+  async getSummaryTableData(date) {
     try {
       const response = await axios.get(`${API_URL}/summary`, {
+        params: { date },
         headers: this.getAuthHeaders(),
       });
       return response.data;

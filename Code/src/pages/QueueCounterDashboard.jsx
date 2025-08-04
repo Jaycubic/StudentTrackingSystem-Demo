@@ -45,7 +45,7 @@ function ReportDayDashboard() {
   const [totalCount, setTotalCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [filters, setFilters] = useState({ search: '', department: '' });
+  const [filters, setFilters] = useState({ search: '', department: '', date: '' });
   const [isLoading, setIsLoading] = useState(true);
   const [reportedSummaryData, setReportedSummaryData] = useState(null);
   const [reportedList, setReportedList] = useState([]);
@@ -53,6 +53,7 @@ function ReportDayDashboard() {
   const [reportedCurrentPage, setReportedCurrentPage] = useState(1);
   const [reportedTotalPages, setReportedTotalPages] = useState(1);
   const [selectedTab, setSelectedTab] = useState('summary');
+  const [summaryDate, setSummaryDate] = useState('');
   const toast = useToast();
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
@@ -63,7 +64,7 @@ function ReportDayDashboard() {
         const [locationsData, countsData, summaryData] = await Promise.all([
           queueCountService.getLocations(),
           queueCountService.getQueueCounts(),
-          queueCountService.getSummaryTableData(),
+          queueCountService.getSummaryTableData(summaryDate),
         ]);
         setLocations(locationsData);
         setQueueCounts(countsData);
@@ -81,13 +82,13 @@ function ReportDayDashboard() {
       }
     };
     fetchData();
-  }, []);
+  }, [summaryDate]);
 
   useEffect(() => {
     if (selectedTab === 'location' && selectedLocation) {
       fetchQueueList();
     }
-  }, [selectedLocation, currentPage, filters.department]);
+  }, [selectedLocation, currentPage, filters.department, filters.date]);
 
   useEffect(() => {
     if (selectedTab === 'studentReported') {
@@ -127,7 +128,7 @@ function ReportDayDashboard() {
     setIsLoading(true);
     try {
       const { locationName, DeviceId } = selectedLocation;
-      const data = await queueCountService.getQueueList(locationName, DeviceId, filters.department, currentPage);
+      const data = await queueCountService.getQueueList(locationName, DeviceId, filters.department, currentPage, 100, filters.date);
       if (data.message) {
         setQueueList([]);
         setTotalCount(0);
@@ -216,7 +217,7 @@ function ReportDayDashboard() {
     if (selectedTab === 'studentReported') {
       if (reportedCurrentPage < reportedTotalPages) setReportedCurrentPage(reportedCurrentPage + 1);
     } else {
-      if (currentPage < totalPages) setCurrentPage(currentPage + 1);
+      if (currentPage < totalPages) setCurrentPage(currentPage - 1);
     }
   };
 
@@ -247,34 +248,39 @@ function ReportDayDashboard() {
               {summaryData ? (
                 summaryData.departments.length > 0 ? (
                   <VStack spacing={4}>
-                    <Text fontSize="lg" fontWeight="bold">Overall Summary</Text>
+                    <Flex justify="space-between" w="full" align="center">
+                      <Text fontSize="lg" fontWeight="bold">Overall Summary</Text>
+                      <Input
+                        type="date"
+                        value={summaryDate}
+                        onChange={e => setSummaryDate(e.target.value)}
+                        maxW="200px"
+                      />
+                    </Flex>
                     <Box overflowX="auto">
                       <Table>
                         <Thead bg={gradientBg}>
                           <Tr>
-                            <Th color="white">Batch</Th>
+                            <Th color="white" textAlign="center">Batch</Th>
                             {summaryData.locations.map(loc => (
-                              <Th key={loc} color="white">{loc}</Th>
+                              <Th key={loc} color="white" textAlign="center">{loc}</Th>
                             ))}
-                            <Th color="white">Total</Th>
                           </Tr>
                         </Thead>
                         <Tbody>
                           {summaryData.departments.map(dept => (
                             <Tr key={dept}>
-                              <Td>{dept}</Td>
+                              <Td textAlign="center">{dept}</Td>
                               {summaryData.locations.map(loc => (
-                                <Td key={loc}>{summaryData.data[dept][loc]}</Td>
+                                <Td key={loc} textAlign="center">{summaryData.data[dept][loc]}</Td>
                               ))}
-                              <Td><strong>{summaryData.data[dept].total}</strong></Td>
                             </Tr>
                           ))}
                           <Tr>
-                            <Td><strong>Total</strong></Td>
+                            <Td textAlign="center"><strong>Total</strong></Td>
                             {summaryData.locations.map(loc => (
-                              <Td key={loc}><strong>{summaryData.totals[loc]}</strong></Td>
+                              <Td key={loc} textAlign="center"><strong>{summaryData.totals[loc]}</strong></Td>
                             ))}
-                            <Td><strong>{summaryData.totals.grandTotal}</strong></Td>
                           </Tr>
                         </Tbody>
                       </Table>
@@ -440,6 +446,12 @@ function ReportDayDashboard() {
                           ))
                         }
                       </Select>
+                      <Input
+                        type="date"
+                        value={filters.date}
+                        onChange={e => setFilters({ ...filters, date: e.target.value })}
+                        maxW="200px"
+                      />
                     </Stack>
                     {/* Title on the right */}
                     <Text fontSize="lg" fontWeight="bold">

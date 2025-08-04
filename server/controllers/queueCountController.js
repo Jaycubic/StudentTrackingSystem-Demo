@@ -1,7 +1,7 @@
 const { getIo } = require('../socket');
 const Queue = require("../models/Queue");
 const StudentData = require("../models/StudentData");
-const { Sequelize, QueryTypes } = require("sequelize");
+const { Sequelize, QueryTypes, Op } = require("sequelize");
 const sequelize = require("../config/database");
 const redis = require('redis');
 require('dotenv').config();
@@ -59,12 +59,12 @@ const getQueueCounts = async (req, res) => {
 // Get list of queued members for a specific location and device with status 'OFF'
 const getQueueList = async (req, res) => {
   try {
-    const { locationName, DeviceId, department } = req.query;
+    const { locationName, DeviceId, department, date } = req.query;
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `queueList:location:${locationName}:device:${DeviceId}:department:${department || 'all'}:status:OFF:page:${page}`;
+    const cachedKey = `queueList:location:${locationName}:device:${DeviceId}:department:${department || 'all'}:status:OFF:page:${page}:date:${date || 'all'}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log('Serving queueList from Redis cache');
@@ -75,11 +75,18 @@ const getQueueList = async (req, res) => {
     if (department) {
       whereClause.Department = department;
     }
+    if (date) {
+      const startDate = new Date(date);
+      startDate.setHours(0, 0, 0, 0);
+      const endDate = new Date(date);
+      endDate.setHours(23, 59, 59, 999);
+      whereClause.createdAt = { [Op.between]: [startDate, endDate] };
+    }
 
     const [queues, total] = await Promise.all([
       Queue.findAll({
         where: whereClause,
-        attributes: ['EmployeeId', 'EmployeeName', 'Gender', 'Department'],
+        attributes: ['EmployeeId', 'EmployeeName', 'Gender', 'Department', 'createdAt'],
         limit,
         offset,
         raw: true,
@@ -117,10 +124,20 @@ const getQueueList = async (req, res) => {
 // Get summary table data for departments and locations
 const getSummaryTableData = async (req, res) => {
   try {
+    const { date } = req.query;
+    let whereClause = "WHERE status = 'OFF'";
+    if (date) {
+      const startDate = new Date(date);
+      startDate.setHours(0, 0, 0, 0);
+      const endDate = new Date(date);
+      endDate.setHours(23, 59, 59, 999);
+      whereClause += ` AND createdAt >= '${startDate.toISOString()}' AND createdAt <= '${endDate.toISOString()}'`;
+    }
+
     const counts = await sequelize.query(
       `SELECT Department, locationName, COUNT(DISTINCT EmployeeId) AS count
        FROM Queue
-       WHERE status = 'OFF'
+       ${whereClause}
        GROUP BY Department, locationName`,
       { type: QueryTypes.SELECT }
     );
