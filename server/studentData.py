@@ -52,6 +52,7 @@ def fetch_essl_students():
       [Status]              AS Status,
       [Gender]              AS Gender,
       [Batch]               AS Batch,
+      [Email ID]            AS EmailID,
       [IN-OUT]              AS INOUT,
       [Device Name]         AS DeviceName,
       [Last Punch Date]     AS LastPunchDate,
@@ -81,6 +82,7 @@ def sync_with_local_database(df):
             "status":  row['Status'],
             "gender":  row['Gender'],
             "batch":   row['Batch'],
+            "email":   row['EmailID'],
             "inout":   clean_value(row['INOUT']),
             "devname": clean_value(row['DeviceName']),
             "lpdate":  clean_value(row['LastPunchDate']),
@@ -90,22 +92,40 @@ def sync_with_local_database(df):
 
     sql = text("""
     INSERT INTO studentdata (
-      `Student Cvue No.`, `Student Name`, `Status`, `Gender`, `Batch`,
-      `IN-OUT`, `Device Name`, `Last Punch Date`, DeviceId, `No.of Days`
+      `Student Cvue No.`,
+      `Student Name`,
+      `Status`,
+      `Gender`,
+      `Batch`,
+      `Email ID`,
+      `IN-OUT`,
+      `Device Name`,
+      `Last Punch Date`,
+      DeviceId,
+      `No.of Days`
     ) VALUES (
-      :cvno, :name, :status, :gender, :batch,
+      :cvno, :name, :status, :gender, :batch, :email,
       :inout, :devname, :lpdate, :did, :nod
     )
     ON DUPLICATE KEY UPDATE
-      `Student Name`       = VALUES(`Student Name`),
-      `Status`             = VALUES(`Status`),
-      `Gender`             = VALUES(`Gender`),
-      `Batch`              = VALUES(`Batch`),
-      `IN-OUT`             = VALUES(`IN-OUT`),
-      `Device Name`        = VALUES(`Device Name`),
-      `Last Punch Date`    = VALUES(`Last Punch Date`),
-      DeviceId             = VALUES(DeviceId),
-      `No.of Days`         = VALUES(`No.of Days`)
+      `Student Name`    = VALUES(`Student Name`),
+      `Status`          = VALUES(`Status`),
+      `Gender`          = VALUES(`Gender`),
+      `Batch`           = CASE
+                            WHEN `Batch` IS NULL OR `Batch` = ''
+                            THEN VALUES(`Batch`)
+                            ELSE `Batch`
+                          END,
+      `Email ID`        = CASE
+                            WHEN `Email ID` IS NULL OR `Email ID` = ''
+                            THEN VALUES(`Email ID`)
+                            ELSE `Email ID`
+                          END,
+      `IN-OUT`          = VALUES(`IN-OUT`),
+      `Device Name`     = VALUES(`Device Name`),
+      `Last Punch Date` = VALUES(`Last Punch Date`),
+      DeviceId          = VALUES(DeviceId),
+      `No.of Days`      = VALUES(`No.of Days`)
     """)
 
     try:
