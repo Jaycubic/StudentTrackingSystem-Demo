@@ -15,6 +15,7 @@ class AuthService {
           return data;
         } else if (data.message === 'success') {
           localStorage.setItem('token', data.token);
+          localStorage.setItem('expiresAt', data.expiresAt);
           localStorage.setItem('user', JSON.stringify(data.user));
           this.setAutoLogout();
           return data;
@@ -46,6 +47,7 @@ class AuthService {
   logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    localStorage.removeItem('expiresAt');
   }
 
   getCurrentUser() {
@@ -68,37 +70,22 @@ class AuthService {
     return user && roles.includes(user.role);
   }
 
-  getTokenExpiration(encryptedToken) {
-    try {
-      const bytes = CryptoJS.AES.decrypt(encryptedToken, process.env.TOKEN_ENCRYPTION_KEY);
-      const token = bytes.toString(CryptoJS.enc.Utf8);
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      return payload.exp;
-    } catch (e) {
-      return null;
-    }
-  }
-
   isTokenExpired() {
-    const encryptedToken = localStorage.getItem('token');
-    if (!encryptedToken) return true;
-    const exp = this.getTokenExpiration(encryptedToken);
-    if (!exp) return true;
-    return exp < Date.now() / 1000;
+    const expiresAt = localStorage.getItem('expiresAt');
+    if (!expiresAt) return true;
+    return parseInt(expiresAt, 10) < Date.now() / 1000;
   }
 
   setAutoLogout() {
-    const encryptedToken = localStorage.getItem('token');
-    if (encryptedToken) {
-      const exp = this.getTokenExpiration(encryptedToken);
-      if (exp) {
-        const now = Date.now() / 1000;
-        const timeLeft = (exp - now) * 1000;
-        if (timeLeft > 0) {
-          setTimeout(() => {
-            this.logout();
-          }, timeLeft);
-        }
+    const expiresAt = localStorage.getItem('expiresAt');
+    if (expiresAt) {
+      const exp = parseInt(expiresAt, 10);
+      const now = Date.now() / 1000;
+      const timeLeft = (exp - now) * 1000;
+      if (timeLeft > 0) {
+        setTimeout(() => {
+          this.logout();
+        }, timeLeft);
       }
     }
   }

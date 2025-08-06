@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react'; 
 import {
   Box,
   Button,
@@ -64,10 +64,12 @@ function Login() {
     const query = new URLSearchParams(location.search);
     const token = query.get('token');
     const user = query.get('user');
+    const expiresAt = query.get('expiresAt');
     const errorMsg = query.get('error');
-    if (token && user) {
+    if (token && user && expiresAt) {
       localStorage.setItem('token', token);
       localStorage.setItem('user', user);
+      localStorage.setItem('expiresAt', expiresAt);
       toast({ title: 'Login Successful', status: 'success', duration: 3000 });
       navigate('/');
     } else if (errorMsg) {
@@ -104,9 +106,10 @@ function Login() {
         window.location.href = response.url;
       } else if (response.message === 'success') {
         localStorage.setItem('token', response.token);
+        localStorage.setItem('expiresAt', response.expiresAt);
         localStorage.setItem('user', JSON.stringify(response.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
-        navigate('/'); // Ensure navigation happens here
+        navigate('/');
       } else {
         setError(response.message || 'Login failed');
       }
@@ -133,7 +136,7 @@ function Login() {
         const text = await response.text();
         console.error('Non-JSON response:', text);
         throw new Error('Server did not return JSON');
-      }
+       }
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.message || 'Error verifying code');
@@ -147,6 +150,7 @@ function Login() {
         setIsVerificationStep(false);
       } else if (data.message === 'success') {
         localStorage.setItem('token', data.token);
+        localStorage.setItem('expiresAt', data.expiresAt);
         localStorage.setItem('user', JSON.stringify(data.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');
@@ -199,6 +203,7 @@ function Login() {
       const data = await response.json();
       if (data.message === 'success') {
         localStorage.setItem('token', data.token);
+        localStorage.setItem('expiresAt', data.expiresAt);
         localStorage.setItem('user', JSON.stringify(data.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');

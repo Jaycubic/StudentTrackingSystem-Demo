@@ -92,7 +92,7 @@ const getFingerprintHash = (deviceId, userAgent, salt) => {
   return CryptoJS.SHA256(raw).toString();
 };
 
-// Generate encrypted JWT with fingerprint
+// Generate encrypted JWT with fingerprint and expiration
 const generateEncryptedToken = (user, req) => {
   const deviceId = req.body.deviceId || 'unknown';
   const userAgent = req.headers['user-agent'] || '';
@@ -103,10 +103,13 @@ const generateEncryptedToken = (user, req) => {
     fpHash: fingerprintHash
   };
   const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '24h' });
+  const decoded = jwt.decode(token);
+  const exp = decoded.exp;
   if (!process.env.TOKEN_ENCRYPTION_KEY) {
     throw new Error('TOKEN_ENCRYPTION_KEY is not set');
   }
-  return CryptoJS.AES.encrypt(token, process.env.TOKEN_ENCRYPTION_KEY).toString();
+  const encryptedToken = CryptoJS.AES.encrypt(token, process.env.TOKEN_ENCRYPTION_KEY).toString();
+  return { encryptedToken, exp };
 };
 
 // Define roles that require Google Sign-In
@@ -231,10 +234,11 @@ const authController = {
           console.error('JWT_SECRET is not set');
           return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
         }
-        const encryptedToken = generateEncryptedToken(user, req);
+        const { encryptedToken, exp } = generateEncryptedToken(user, req);
         return res.json({
           message: 'success',
           token: encryptedToken,
+          expiresAt: exp,
           user: {
             id: user.id,
             username: user.username,
@@ -298,10 +302,11 @@ const authController = {
         console.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
-      const encryptedToken = generateEncryptedToken(user, req);
+      const { encryptedToken, exp } = generateEncryptedToken(user, req);
       return res.json({
         message: 'success',
         token: encryptedToken,
+        expiresAt: exp,
         user: {
           id: user.id,
           username: user.username,
@@ -347,7 +352,7 @@ const authController = {
       }
       if (!googleSignInRoles.includes(user.Role.name)) {
         const errorMessage = 'Your role does not support Google Sign-In. Please use email and password to log in.';
-        return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
+        return res.redirect(`${PROCESS.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
       }
       await user.update({
         access_token: tokens.access_token,
@@ -358,11 +363,11 @@ const authController = {
         console.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
-      const encryptedToken = generateEncryptedToken(user, req);
+      const { encryptedToken, exp } = generateEncryptedToken(user, req);
       const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
       return res.redirect(
         302,
-        `${frontendUrl}/login?token=${encodeURIComponent(encryptedToken)}&user=${encodeURIComponent(JSON.stringify({
+        `${frontendUrl}/login?token=${encodeURIComponent(encryptedToken)}&expiresAt=${exp}&user=${encodeURIComponent(JSON.stringify({
           id: user.id,
           username: user.username,
           email: user.email,
