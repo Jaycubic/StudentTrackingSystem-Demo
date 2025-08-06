@@ -68,8 +68,10 @@ class AuthService {
     return user && roles.includes(user.role);
   }
 
-  getTokenExpiration(token) {
+  getTokenExpiration(encryptedToken) {
     try {
+      const bytes = CryptoJS.AES.decrypt(encryptedToken, process.env.TOKEN_ENCRYPTION_KEY);
+      const token = bytes.toString(CryptoJS.enc.Utf8);
       const payload = JSON.parse(atob(token.split('.')[1]));
       return payload.exp;
     } catch (e) {
@@ -78,17 +80,17 @@ class AuthService {
   }
 
   isTokenExpired() {
-    const token = localStorage.getItem('token');
-    if (!token) return true;
-    const exp = this.getTokenExpiration(token);
+    const encryptedToken = localStorage.getItem('token');
+    if (!encryptedToken) return true;
+    const exp = this.getTokenExpiration(encryptedToken);
     if (!exp) return true;
     return exp < Date.now() / 1000;
   }
 
   setAutoLogout() {
-    const token = localStorage.getItem('token');
-    if (token) {
-      const exp = this.getTokenExpiration(token);
+    const encryptedToken = localStorage.getItem('token');
+    if (encryptedToken) {
+      const exp = this.getTokenExpiration(encryptedToken);
       if (exp) {
         const now = Date.now() / 1000;
         const timeLeft = (exp - now) * 1000;

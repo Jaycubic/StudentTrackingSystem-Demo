@@ -106,7 +106,7 @@ function Login() {
         localStorage.setItem('token', response.token);
         localStorage.setItem('user', JSON.stringify(response.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
-        navigate('/');
+        navigate('/'); // Ensure navigation happens here
       } else {
         setError(response.message || 'Login failed');
       }

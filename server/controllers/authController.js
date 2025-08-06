@@ -5,7 +5,16 @@ const { google } = require('googleapis');
 const nodemailer = require('nodemailer');
 const speakeasy = require('speakeasy');
 const crypto = require('crypto');
+const CryptoJS = require('crypto-js');
+const redis = require('redis');
 require('dotenv').config();
+
+// Redis client setup
+const redisClient = redis.createClient({
+  url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
+  password: process.env.REDIS_PASSWORD || undefined,
+});
+redisClient.connect().catch(console.error);
 
 // Google OAuth2 setup
 const oAuth2Client = new google.auth.OAuth2(
@@ -77,6 +86,29 @@ const verify2FACode = (secret, code) => {
   });
 };
 
+// Device fingerprint hashing function
+const getFingerprintHash = (deviceId, userAgent, salt) => {
+  const raw = `${deviceId}|${userAgent}|${salt}`;
+  return CryptoJS.SHA256(raw).toString();
+};
+
+// Generate encrypted JWT with fingerprint
+const generateEncryptedToken = (user, req) => {
+  const deviceId = req.body.deviceId || 'unknown';
+  const userAgent = req.headers['user-agent'] || '';
+  const fingerprintHash = getFingerprintHash(deviceId, userAgent, user.id.toString());
+  const payload = {
+    userId: user.id,
+    role: user.Role.name,
+    fpHash: fingerprintHash
+  };
+  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '24h' });
+  if (!process.env.TOKEN_ENCRYPTION_KEY) {
+    throw new Error('TOKEN_ENCRYPTION_KEY is not set');
+  }
+  return CryptoJS.AES.encrypt(token, process.env.TOKEN_ENCRYPTION_KEY).toString();
+};
+
 // Define roles that require Google Sign-In
 const googleSignInRoles = ['RC'];
 
@@ -131,7 +163,6 @@ const authController = {
       if (googleSignInRoles.includes(user.Role.name)) {
         return res.status(403).json({ message: 'Please use Google Sign-In for your role' });
       }
-      // Apply admin workflow to both admin and user roles
       if (user.Role.name === 'admin' || user.Role.name === 'user') {
         if (!password) {
           return res.status(400).json({ message: 'Password is required for this role' });
@@ -200,14 +231,10 @@ const authController = {
           console.error('JWT_SECRET is not set');
           return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
         }
-        const token = jwt.sign(
-          { userId: user.id, role: user.Role.name },
-          process.env.JWT_SECRET,
-          { expiresIn: '24h' }
-        );
+        const encryptedToken = generateEncryptedToken(user, req);
         return res.json({
           message: 'success',
-          token,
+          token: encryptedToken,
           user: {
             id: user.id,
             username: user.username,
@@ -271,14 +298,10 @@ const authController = {
         console.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
-      const token = jwt.sign(
-        { userId: user.id, role: user.Role.name },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
-      );
+      const encryptedToken = generateEncryptedToken(user, req);
       return res.json({
         message: 'success',
-        token,
+        token: encryptedToken,
         user: {
           id: user.id,
           username: user.username,
@@ -335,15 +358,11 @@ const authController = {
         console.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
-      const token = jwt.sign(
-        { userId: user.id, role: user.Role.name },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
-      );
+      const encryptedToken = generateEncryptedToken(user, req);
       const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
       return res.redirect(
         302,
-        `${frontendUrl}/login?token=${encodeURIComponent(token)}&user=${encodeURIComponent(JSON.stringify({
+        `${frontendUrl}/login?token=${encodeURIComponent(encryptedToken)}&user=${encodeURIComponent(JSON.stringify({
           id: user.id,
           username: user.username,
           email: user.email,
@@ -358,7 +377,25 @@ const authController = {
   },
 
   async logout(req, res) {
+    const encryptedToken = req.headers.authorization?.split(' ')[1];
+    if (!encryptedToken) {
+      return res.status(400).json({ message: 'No token provided' });
+    }
     try {
+      const bytes = CryptoJS.AES.decrypt(encryptedToken, process.env.TOKEN_ENCRYPTION_KEY);
+      const token = bytes.toString(CryptoJS.enc.Utf8);
+      if (!token) {
+        return res.status(400).json({ message: 'Invalid token' });
+      }
+      const decoded = jwt.decode(token);
+      if (!decoded || !decoded.exp) {
+        return res.status(400).json({ message: 'Invalid token' });
+      }
+      const currentTime = Math.floor(Date.now() / 1000);
+      const ttl = decoded.exp - currentTime;
+      if (ttl > 0) {
+        await redisClient.set(token, 'revoked', { EX: ttl });
+      }
       res.json({ message: 'Logged out successfully' });
     } catch (error) {
       console.error('Logout error:', error);
