@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-
 import {
   Box,
   Table,
@@ -38,7 +37,6 @@ import {
   Button,
   Icon,
 } from '@chakra-ui/react';
-
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -46,7 +44,6 @@ import {
   MagnifyingGlassIcon,
   KeyIcon,
 } from '@heroicons/react/24/outline';
-
 import studentHouseTrackingService from '../services/studentHouseTrackingService';
 import { userService } from '../services/userService';
 import { authService } from '../services/authService';
@@ -81,6 +78,23 @@ function StudentHouseTracking() {
   const textColor = useColorModeValue('gray.600', 'gray.300');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
+
+  const getInOutBgColor = (inout, noOfDays) => {
+    if (inout === 'OUT') {
+      return 'orange.100';
+    } else if (inout === 'IN' && noOfDays != null) {
+      if (noOfDays === 0) {
+        return 'green.100';
+      } else if (noOfDays >= 1 && noOfDays <= 2) {
+        return 'yellow.100';
+      } else if (noOfDays >= 3 && noOfDays <= 5) {
+        return 'orange.100';
+      } else if (noOfDays > 5) {
+        return 'red.100';
+      }
+    }
+    return 'inherit';
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -170,7 +184,7 @@ function StudentHouseTracking() {
         title: 'Error',
         description: error.message,
         status: 'error',
-        duration: 3000,
+        duration3000,
       });
     }
   };
@@ -374,9 +388,9 @@ function StudentHouseTracking() {
                           <Text fontSize="sm" color={textColor}>{student.Status || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>{student.NoOfDays || 'N/A'}</Text>
+                          <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor} bg={student.INOUT === 'OUT' ? 'orange.100' : 'inherit'}>
+                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
                           <Text fontSize="sm" color={textColor}>{student.INOUT || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
@@ -427,8 +441,8 @@ function StudentHouseTracking() {
                       <Text fontSize="sm">RC: {student.RCName || 'N/A'}</Text>
                       <Text fontSize="sm">Block: {student.HousingBlock || 'N/A'}</Text>
                       <Text fontSize="sm">Status: {student.Status || 'N/A'}</Text>
-                      <Text fontSize="sm">Days: {student.NoOfDays || 'N/A'}</Text>
-                      <Text fontSize="sm" bg={student.INOUT === 'OUT' ? 'orange.100' : 'inherit'}>
+                      <Text fontSize="sm">Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
+                      <Text fontSize="sm" bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
                         IN/OUT: {student.INOUT || 'N/A'}
                       </Text>
                       <HStack spacing={2}>
@@ -462,7 +476,7 @@ function StudentHouseTracking() {
           <ModalCloseButton />
           <ModalBody>
             {selectedStudent && (
-              <VStack spacing={4}>
+             <VStack spacing={4}>
                 <Text fontWeight="bold">{selectedStudent.StudentName}</Text>
                 <FormControl>
                   <FormLabel>RC Name</FormLabel>

@@ -47,6 +47,24 @@ function TrackingInfo() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
+  const getInOutBgColor = (inout, noOfDays) => {
+    const days = noOfDays != null ? Number(noOfDays) : null;
+    if (inout === 'OUT') {
+      return 'orange.100';
+    } else if (inout === 'IN' && days != null) {
+      if (days === 0) {
+        return 'green.100';
+      } else if (days >= 1 && days <= 2) {
+        return 'yellow.100';
+      } else if (days >= 3 && days <= 5) {
+        return 'orange.100';
+      } else if (days > 5) {
+        return 'red.100';
+      }
+    }
+    return 'inherit';
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
@@ -178,11 +196,11 @@ function TrackingInfo() {
                             <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
                           </VStack>
                         </Td>
-                        <Td borderColor={borderColor} bg={student.INOUT === 'OUT' ? 'orange.100' : 'inherit'}>
+                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
                           <Text fontSize="sm" color={textColor}>{student.INOUT || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>{student.NoOfDays || 'N/A'}</Text>
+                          <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
                           <Text fontSize="sm" color={textColor}>{student.DeviceName || 'N/A'}</Text>
@@ -216,8 +234,10 @@ function TrackingInfo() {
                         <Text fontWeight="medium">{student.StudentName || 'N/A'}</Text>
                         <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
                       </VStack>
-                      <Text fontSize="sm">IN/OUT: {student.INOUT || 'N/A'}</Text>
-                      <Text fontSize="sm">Days: {student.NoOfDays || 'N/A'}</Text>
+                      <Box bg={getInOutBgColor(student.INOUT, student.NoOfDays)} p={1} borderRadius="md">
+                        <Text fontSize="sm" color={textColor}>IN/OUT: {student.INOUT || 'N/A'}</Text>
+                      </Box>
+                      <Text fontSize="sm">Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                       <Text fontSize="sm">Device: {student.DeviceName || 'N/A'}</Text>
                       <Text fontSize="sm">Last Punch: {student.LastPunchDate || 'N/A'}</Text>
                       <Text fontSize="sm">Device ID: {student.DeviceId || 'N/A'}</Text>

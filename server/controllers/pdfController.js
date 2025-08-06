@@ -29,8 +29,8 @@ const sendGenerationReportEmail = async (userId, numberOfIds) => {
     `;
     await transporter.sendMail({
       from: `"FLAME STS" <${process.env.EMAIL_USER}>`,
-      to: 'jofrey.joseph@flame.edu.in',
-      cc: 'jofreyjohnmrutu01@gmail.com',
+      to: 'adminsctsc@flame.edu.in',
+      cc: 'adminsctsc@flame.edu.in',
       subject: 'ID Card Generation Report',
       html: emailContent,
     });
