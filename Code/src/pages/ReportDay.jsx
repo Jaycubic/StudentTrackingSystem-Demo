@@ -294,18 +294,22 @@ function ReportDay() {
                     <Td borderColor={borderColor}>
                       {editingId === student.id ? (
                         <IconButton
-                          icon={<CheckIcon className="h-4 w-4" />}
-                          variant="ghost"
+                          icon={<CheckIcon className="h-5 w-5" />}
+                          variant="solid"
                           colorScheme="green"
-                          size="sm"
+                          size="lg"
+                          borderRadius="full"
+                          boxShadow="md"
                           onClick={() => handleSaveClick(student)}
                         />
                       ) : (
                         <IconButton
-                          icon={<PencilSquareIcon className="h-4 w-4" />}
-                          variant="ghost"
+                          icon={<PencilSquareIcon className="h-5 w-5" />}
+                          variant="solid"
                           colorScheme="blue"
-                          size="sm"
+                          size="lg"
+                          borderRadius="full"
+                          boxShadow="md"
                           onClick={() => handleEditClick(student)}
                         />
                       )}

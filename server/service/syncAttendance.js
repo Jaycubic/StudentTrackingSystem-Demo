@@ -39,6 +39,19 @@ async function createQueue({ EmployeeId, EmployeeName, Gender, Department, Email
     throw new Error("All required fields must be provided");
   }
 
+  // Check if the queue entry already exists
+  const existingQueue = await Queue.findOne({
+    where: {
+      EmployeeId,
+      locationName,
+    },
+  });
+
+  if (existingQueue) {
+    console.log(`Queue entry already exists for EmployeeId: ${EmployeeId} at location: ${locationName}`);
+    return existingQueue; // Return the existing entry instead of creating a new one
+  }
+
   const newQueue = await Queue.create({
     EmployeeId,
     EmployeeName,

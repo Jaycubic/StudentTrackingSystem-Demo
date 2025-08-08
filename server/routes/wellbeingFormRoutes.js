@@ -3,14 +3,13 @@ const express = require('express');
 const path    = require('path');
 const router  = express.Router();
 const ctrl    = require('../controllers/wellbeingFormController');
-const { validateToken } = require('../middleware/auth');
 
 // Submit, read, update, delete
-router.post('/submit',    validateToken, ctrl.submitWellbeingForm);
-router.get('/',           validateToken, ctrl.getAllDeclarations);
-router.get('/:id',        validateToken, ctrl.getDeclarationById);
-router.put('/:id',        validateToken, ctrl.updateDeclaration);
-router.delete('/:id',     validateToken, ctrl.deleteDeclaration);
+router.post('/submit', ctrl.submitWellbeingForm);
+router.get('/', ctrl.getAllDeclarations);
+router.get('/:id', ctrl.getDeclarationById);
+router.put('/:id', ctrl.updateDeclaration);
+router.delete('/:id', ctrl.deleteDeclaration);
 
 // Serve supportingDocuments statically
 const uploadPath = '/opt/View/StudentTrackingSystem/server/formattachments';
