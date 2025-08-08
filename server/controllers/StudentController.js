@@ -627,7 +627,6 @@ const getParentsInfo = async (req, res) => {
 };
 
 
-// Get all student data in terms of Student Info with search
 const getStudentInfo = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -691,6 +690,7 @@ const getStudentInfo = async (req, res) => {
         "MotherName",
         "MotherEmailID",
         "MotherMobileNo",
+        "BloodGroup"
       ],
       where: whereClause,
       raw: true,
@@ -707,6 +707,7 @@ const getStudentInfo = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch student info", error: error.message });
   }
 };
+
 
 // Get all student data in terms of Housing Details
 const getHousingDetails = async (req, res) => {
