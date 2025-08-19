@@ -394,7 +394,7 @@ function StudentInfoTable() {
                   <Th color="white" borderColor="white">Student Info</Th>
                   <Th color="white" borderColor="white">Batch</Th>
                   <Th color="white" borderColor="white">DOB</Th>
-                  <Th color="white" borderColor="white">House</Th>
+                  <Th color="white" borderColor="white">Blood Group</Th>
                   <Th color="white" borderColor="white">Actions</Th>
                 </Tr>
               </Thead>
@@ -447,7 +447,7 @@ function StudentInfoTable() {
                         <Text fontSize="sm" color={textColor}>{formatDate(student.DOB)}</Text>
                       </Td>
                       <Td borderColor={borderColor}>
-                        <Text fontSize="sm" color={textColor}>{student.House || 'N/A'}</Text>
+                        <Text fontSize="sm" color={textColor}>{student.BloodGroup || 'N/A'}</Text>
                       </Td>
                       <Td borderColor={borderColor}>
                         <Tooltip label="View details" hasArrow>
@@ -532,7 +532,7 @@ function StudentInfoTable() {
                   <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
                   <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
                   <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
-                  <Text color={textColor}>House: {modalStudent.House || 'N/A'}</Text>
+                  <Text color={textColor}>Blood Group: {modalStudent.BloodGroup || 'N/A'}</Text>
                 </VStack>
               </Flex>
             )}

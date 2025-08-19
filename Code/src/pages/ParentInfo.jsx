@@ -48,6 +48,7 @@ function ParentInfo() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({
+    id: '',
     FatherName: '',
     FatherEmailID: '',
     FatherMobileNo: '',
@@ -95,6 +96,7 @@ function ParentInfo() {
   const handleEditClick = (student) => {
     setSelectedStudent(student);
     setEditForm({
+      id: student.id,
       FatherName: student.FatherName || '',
       FatherEmailID: student.FatherEmailID || '',
       FatherMobileNo: student.FatherMobileNo || '',

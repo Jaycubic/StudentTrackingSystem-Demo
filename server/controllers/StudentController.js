@@ -500,15 +500,127 @@ const createStudent = async (req, res) => {
 };
 
 // Update a student by ID
+// ... (other imports and code remain unchanged)
 const updateStudent = async (req, res) => {
   try {
-    const [updated] = await StudentData.update(req.body, {
-      where: { id: req.params.id },
-    });
-    if (updated === 0) {
+    // Try to get studentId from req.params.id, fallback to req.body.id
+    let studentId = parseInt(req.params.id);
+    if (isNaN(studentId) && req.body.id) {
+      studentId = parseInt(req.body.id);
+    }
+    console.log(`Attempting to update student with ID: ${studentId}`);
+    console.log(`Request body: ${JSON.stringify(req.body)}`);
+    
+    // Validate studentId
+    if (!studentId || isNaN(studentId)) {
+      console.error('Invalid student ID:', req.params.id, 'or body ID:', req.body.id);
+      return res.status(400).json({ message: "Invalid student ID" });
+    }
+
+    // Validate update data
+    const allowedFields = [
+      'HomeTown',
+      'ContactNo',
+      'FatherName',
+      'FatherEmailID',
+      'FatherMobileNo',
+      'MotherName',
+      'MotherEmailID',
+      'MotherMobileNo',
+      'RCName',
+      'HousingBlock',
+      'Status'
+    ];
+    const updateData = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined && req.body[field] !== null) {
+        updateData[field] = req.body[field]; // Store as-is, since mobile numbers are VARCHAR
+      }
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      console.error('No valid fields provided for update:', req.body);
+      return res.status(400).json({ message: "No valid fields provided for update" });
+    }
+
+    // Check if student exists
+    const studentExists = await StudentData.findByPk(studentId, { raw: true });
+    if (!studentExists) {
+      console.error(`Student with ID ${studentId} not found in database`);
       return res.status(404).json({ message: "Student not found" });
     }
-    const updatedStudent = await StudentData.findByPk(req.params.id, { raw: true });
+
+    // Log current values for comparison
+    console.log(`Current student data: ${JSON.stringify({
+      HomeTown: studentExists.HomeTown,
+      ContactNo: studentExists.ContactNo,
+      FatherName: studentExists.FatherName,
+      FatherEmailID: studentExists.FatherEmailID,
+      FatherMobileNo: studentExists.FatherMobileNo,
+      MotherName: studentExists.MotherName,
+      MotherEmailID: studentExists.MotherEmailID,
+      MotherMobileNo: studentExists.MotherMobileNo,
+      RCName: studentExists.RCName,
+      HousingBlock: studentExists.HousingBlock,
+      Status: studentExists.Status
+    })}`);
+    console.log(`Update data: ${JSON.stringify(updateData)}`);
+
+    // Check if data has changed
+    let hasChanges = false;
+    for (const [key, value] of Object.entries(updateData)) {
+      if (studentExists[key] !== value) {
+        hasChanges = true;
+        console.log(`Change detected in ${key}: ${studentExists[key]} -> ${value}`);
+      }
+    }
+
+    if (!hasChanges) {
+      console.log(`No changes detected for student ID: ${studentId}`);
+      return res.status(400).json({ message: "No changes to apply" });
+    }
+
+    // Perform the update with explicit transaction
+    const result = await sequelize.transaction(async (t) => {
+      const [updated] = await StudentData.update(updateData, {
+        where: { id: studentId },
+        individualHooks: true,
+        performedBy: req.user?.userId || 'unknown',
+        transaction: t
+      });
+      return updated;
+    });
+
+    if (result === 0) {
+      console.error(`No rows updated for student ID: ${studentId}. Possible reasons: Data unchanged, database constraints, or locking issue.`);
+      // Try direct SQL update for debugging
+      try {
+        const replacements = { id: studentId, ...updateData };
+        const setClause = Object.keys(updateData)
+          .map(field => `\`${field}\` = :${field}`)
+          .join(', ');
+        const [sqlResult] = await sequelize.query(
+          `UPDATE studentdata SET ${setClause} WHERE id = :id`,
+          {
+            replacements,
+            type: QueryTypes.UPDATE,
+            transaction: null
+          }
+        );
+        console.log(`Direct SQL update result: ${sqlResult} rows affected`);
+        if (sqlResult === 0) {
+          console.error(`Direct SQL update failed for ID: ${studentId}`);
+          return res.status(400).json({ message: "Update failed. Possible database constraint or locking issue." });
+        }
+      } catch (sqlError) {
+        console.error(`Direct SQL update error: ${sqlError.message}`);
+        return res.status(500).json({ message: "Update failed due to database error", error: sqlError.message });
+      }
+    }
+
+    const updatedStudent = await StudentData.findByPk(studentId, { raw: true });
+    console.log(`Student updated successfully: ${JSON.stringify(updatedStudent)}`);
+
     // Clear all relevant caches
     await redisClient.del([
       'totalStudentCount',
@@ -526,14 +638,17 @@ const updateStudent = async (req, res) => {
       'allStudents:page:*',
       'totalPages',
     ]);
+
     const io = getIo();
-    io.emit('studentDataUpdated', { message: 'Student data updated' });
+    io.emit('studentDataUpdated', { message: 'Student data updated', studentId });
     res.json(updatedStudent);
   } catch (error) {
     console.error("Error in updateStudent:", error);
     res.status(500).json({ message: "Failed to update student", error: error.message });
   }
 };
+// ... (rest of StudentController.js remains unchanged)
+
 
 // Delete a student by ID
 const deleteStudent = async (req, res) => {
@@ -600,6 +715,7 @@ const getParentsInfo = async (req, res) => {
 
     const students = await StudentData.findAll({
       attributes: [
+        "id",
         "StudentName",
         "EmailID",
         "StudentCvueNo",
@@ -674,6 +790,7 @@ const getStudentInfo = async (req, res) => {
 
     const students = await StudentData.findAll({
       attributes: [
+        "id",
         "StudentName",
         "EmailID",
         "Batch",

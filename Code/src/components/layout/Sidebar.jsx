@@ -1,5 +1,4 @@
 /* eslint-disable react/prop-types */
-
 import { NavLink, useNavigate } from 'react-router-dom'
 
 import {
@@ -18,6 +17,7 @@ import {
   IconButton,
   useDisclosure,
   Tooltip,
+  useBreakpointValue,
 } from '@chakra-ui/react'
 
 import {
@@ -30,8 +30,6 @@ import {
   Bars3Icon,
   BuildingOfficeIcon,
   UserIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   AcademicCapIcon,
   MapPinIcon,
   UsersIcon,
@@ -42,7 +40,8 @@ import {
 
 import { authService } from '../../services/authService'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+import { Portal } from '@chakra-ui/react'
 
 import Logo from '../../assets/img/FLAME.png' // Import the logo
 
@@ -50,7 +49,23 @@ function Sidebar() {
   const navigate = useNavigate()
   const user = authService.getCurrentUser()
   const { isOpen, onOpen, onClose } = useDisclosure()
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  const isDesktop = useBreakpointValue({ base: false, md: true })
+  const [isCollapsed, setIsCollapsed] = useState(isDesktop)
+  const timeoutRef = useRef(null)
+
+  // Refs for container
+  const containerRef = useRef(null)
+
+  // Responsive values (using explicit px values to avoid unexpected token spacing)
+  const sidebarWidth = useBreakpointValue({ base: '64px', md: '220px', lg: '240px' }) // Non-collapsed width
+  const collapsedWidth = useBreakpointValue({ base: '64px', md: '64px', lg: '72px' })
+  const iconSize = useBreakpointValue({ base: '20px', md: '20px', lg: '24px' })
+  const fontSize = useBreakpointValue({ base: '12px', md: '14px' })
+  const spacing = useBreakpointValue({ base: 1, md: 2, lg: 3 })
+  const logoSize = useBreakpointValue({ base: '36px', md: '64px', lg: '72px' })
+  const borderRadius = useBreakpointValue({ base: '20px', md: '24px' })
+  const paddingX = useBreakpointValue({ base: 2, md: 3, lg: 4 })
+  const margin = useBreakpointValue({ base: 3, md: 4, lg: 6 })
 
   // Gradient palettes
   const bgGradient = useColorModeValue(
@@ -66,7 +81,12 @@ function Sidebar() {
     'linear(to-r, blue.300, blue.200)',
     'linear(to-r, purple.500, pink.300)'
   )
-  const secondaryTextColor = useColorModeValue('gray.100', 'gray.400')
+  const secondaryTextColor = useColorModeValue('whiteAlpha.700', 'whiteAlpha.700')
+  const textColor = useColorModeValue('white', 'white')
+  const iconColor = useColorModeValue('white', 'white')
+  const activeTextColor = useColorModeValue('white', 'white')
+  const activeIconColor = useColorModeValue('white', 'white')
+  const activeIndicatorColor = useColorModeValue('white', 'white')
 
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
@@ -93,89 +113,109 @@ function Sidebar() {
     { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
   ].filter(item => item.roles.includes(user?.role))
 
-  const SidebarContent = ({ onClose: onDrawerClose = () => {} }) => (
+  const SidebarContent = ({ onClose: onDrawerClose = () => {}, isMobile = false }) => (
     <Box
+      ref={containerRef}
       bgGradient={bgGradient}
+      backdropFilter="blur(12px)"
       color="white"
-      h="full"
-      py="5"
+      py={spacing}
+      px={isCollapsed && !isMobile ? 2 : paddingX}
       position="relative"
-      transition="all 0.3s ease-in-out"
-      w={isCollapsed ? '20' : '80'}
+      transition="all 0.28s ease-in-out"
+      w={isCollapsed && !isMobile ? collapsedWidth : sidebarWidth}
+      borderRadius={borderRadius}
+      boxShadow="xl"
+      border="1px solid"
+      borderColor={borderColor}
+      onMouseEnter={!isMobile ? () => {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current)
+        setIsCollapsed(false)
+      } : undefined}
+      onMouseLeave={!isMobile ? () => {
+        timeoutRef.current = setTimeout(() => {
+          setIsCollapsed(true)
+        }, 1000)
+      } : undefined}
+      // Set height to 100% to inherit from parent and fit perfectly
+      h="100%"
+      // Enable auto vertical scroll with hidden scrollbar and smooth behavior
+      overflowY="auto"
+      overflowX="hidden"
+      sx={{
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none',
+        '&::-webkit-scrollbar': { display: 'none' },
+      }}
+      css={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}
     >
-      {/* Collapse Toggle */}
-      <IconButton
-        icon={isCollapsed ? <ChevronRightIcon className="h-5 w-5" /> : <ChevronLeftIcon className="h-5 w-5" />}
-        position="absolute"
-        right="-5"
-        top="50%"
-        transform="translateY(-50%)"
-        size="md"
-        rounded="full"
-        border="1px solid"
-        borderColor={borderColor}
-        display={{ base: 'none', md: 'flex' }}
-        onClick={() => setIsCollapsed(!isCollapsed)}
-        aria-label={isCollapsed ? "Expand" : "Collapse"}
-        zIndex="10"
-        transition="all 0.2s ease-in-out"
-        _hover={{ transform: "translateY(-50%) scale(1.1)", boxShadow: "lg" }}
-      />
-
-      <Flex direction="column" h="full">
+      {/* Content */}
+      <Flex direction="column" minH="full">
         {/* Logo */}
         <Flex
           justify="center"
           align="center"
-          px={isCollapsed ? "2" : "6"}
-          mb="8"
+          mb={2} 
           overflow="hidden"
-          transition="all 0.3s ease-in-out"
+          transition="all 0.2s ease-in-out"
         >
           <Image
-            boxSize={isCollapsed ? "60px" : "80px"}
+            boxSize={isCollapsed && !isMobile ? '32px' : logoSize} // Slightly smaller logo
             src={Logo}
             alt="FLAME Logo"
             fallbackSrc="https://via.placeholder.com/80"
             bg="white"
-            borderRadius="md"
+            borderRadius="lg"
             objectFit="contain"
-            transition="transform 0.3s ease-in-out"
-            _hover={{ transform: "scale(1.05)" }}
+            transition="transform 0.2s ease-in-out"
+            _hover={{ transform: "scale(1.04)" }}
           />
         </Flex>
 
         {/* Navigation */}
-        <VStack spacing="2" align='stretch' flex="1">
-          {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2" textAlign="center">Main Menu</Text>}
-          <Box
-            flex="1"
-            overflowY="auto"
-            sx={{
-              '&::-webkit-scrollbar': {
-                width: '8px',
-              },
-              '&::-webkit-scrollbar-track': {
-                background: 'transparent',
-              },
-              '&::-webkit-scrollbar-thumb': {
-                background: useColorModeValue('blue.500', 'purple.500'),
-                borderRadius: 'full',
-              },
-              '&::-webkit-scrollbar-thumb:hover': {
-                background: useColorModeValue('blue.600', 'purple.600'),
-              },
-            }}
-          >
+        <VStack spacing={1} align='stretch' flex="1" minH={0}> {/* Reduced spacing from variable to 1 */}
+          {!(isCollapsed && !isMobile) && <Text fontSize="2xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb={1} textAlign="center">Main Menu</Text>}
+
+          <Box>
             {mainNavigation.map(item => (
-              <NavItem key={item.name} item={item} onClose={onDrawerClose} activeItemBg={activeItemBg} hoverBg={hoverBg} isCollapsed={isCollapsed} />
+              <NavItem 
+                key={item.name} 
+                item={item} 
+                onClose={onDrawerClose} 
+                activeItemBg={activeItemBg} 
+                hoverBg={hoverBg} 
+                isCollapsed={isCollapsed && !isMobile} 
+                iconSize={iconSize} 
+                fontSize={fontSize} 
+                textColor={textColor} 
+                iconColor={iconColor}
+                activeTextColor={activeTextColor}
+                activeIconColor={activeIconColor}
+                activeIndicatorColor={activeIndicatorColor}
+              />
             ))}
           </Box>
-          <Box>
-            <Divider my="4" borderColor={borderColor} opacity="0.3" display={{ base: 'none', md: 'block' }} />
-            {!isCollapsed && <Text px="6" fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb="2">System</Text>}
+
+          <Box mt="auto">
+            <Divider my={spacing} borderColor={borderColor} opacity="0.5" />
+            {!(isCollapsed && !isMobile) && <Text fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb={spacing}>System</Text>}
             {secondaryNavigation.map(item => (
-              <NavItem key={item.name} item={item} isSecondary onClose={onDrawerClose} activeItemBg={activeItemBg} hoverBg={hoverBg} isCollapsed={isCollapsed} />
+              <NavItem 
+                key={item.name} 
+                item={item} 
+                isSecondary 
+                onClose={onDrawerClose} 
+                activeItemBg={activeItemBg} 
+                hoverBg={hoverBg} 
+                isCollapsed={isCollapsed && !isMobile} 
+                iconSize={iconSize} 
+                fontSize={fontSize} 
+                textColor={textColor} 
+                iconColor={iconColor}
+                activeTextColor={activeTextColor}
+                activeIconColor={activeIconColor}
+                activeIndicatorColor={activeIndicatorColor}
+              />
             ))}
           </Box>
         </VStack>
@@ -183,39 +223,23 @@ function Sidebar() {
     </Box>
   )
 
-  const NavItem = ({ item, isSecondary = false, onClose, activeItemBg, hoverBg, isCollapsed }) => {
-    const isMobile = window.innerWidth < 768;
-
-    const Content = (
-      <Tooltip label={isCollapsed ? item.name : ''} placement="right">
-        <Flex
-          align="center"
-          px="4"
-          py="3"
-          m={isCollapsed ? '3' : '0'}
-          rounded="xl"
-          transition="all 0.3s ease-in-out"
-          _hover={{ bgGradient: hoverBg }}
-          opacity={isSecondary ? 0.8 : 1}
-        >
-          <Icon as={item.icon} boxSize="5" color="white" />
-          {!isCollapsed && <Text ml="3" fontSize="sm" fontWeight="medium" color="white">{item.name}</Text>}
-        </Flex>
-      </Tooltip>
-    );
-
+  const NavItem = ({ item, isSecondary = false, onClose, activeItemBg, hoverBg, isCollapsed, iconSize, fontSize, textColor, iconColor, activeTextColor, activeIconColor, activeIndicatorColor }) => {
     if (item.onClick) {
       return (
         <Box as="button" w="full" onClick={() => { item.onClick(); onClose?.(); }} className="transition">
-          {Content}
-        </Box>
-      )
-    }
-
-    if (isMobile) {
-      return (
-        <Box as="a" href={item.href} w="full" onClick={() => onClose?.()} className="transition">
-          {Content}
+          <NavItemContent 
+            item={item} 
+            isActive={false} 
+            isCollapsed={isCollapsed} 
+            hoverBg={hoverBg} 
+            isSecondary={isSecondary} 
+            iconSize={iconSize} 
+            fontSize={fontSize} 
+            textColor={textColor} 
+            iconColor={iconColor} 
+            activeTextColor={activeTextColor}
+            activeIconColor={activeIconColor}
+          />
         </Box>
       )
     }
@@ -224,55 +248,108 @@ function Sidebar() {
       <NavLink to={item.href} className="w-full transition" onClick={() => onClose?.()}>
         {({ isActive }) => (
           <Box
-            bg={isActive ? activeItemBg : 'transparent'}
+            bgGradient={isActive ? activeItemBg : 'transparent'}
             position="relative"
+            transition="all 0.2s ease-in-out"
             _before={isActive ? {
               content: '""',
               position: 'absolute',
-              left: '0',
               top: '50%',
               transform: 'translateY(-50%)',
-              width: '4px',
-              height: '70%',
-              bg: 'white',
+              bg: activeIndicatorColor,
               borderRadius: 'full',
+              transition: 'all 0.2s ease-in-out',
+              ...(isCollapsed ? {
+                left: 'auto',
+                right: '-2px',
+                width: '8px',
+                height: '8px',
+              } : {
+                left: '0',
+                width: '4px',
+                height: '70%',
+              })
             } : {}}
           >
-            {Content}
+            <NavItemContent 
+              item={item} 
+              isActive={isActive} 
+              isCollapsed={isCollapsed} 
+              hoverBg={hoverBg} 
+              isSecondary={isSecondary} 
+              iconSize={iconSize} 
+              fontSize={fontSize} 
+              textColor={textColor} 
+              iconColor={iconColor} 
+              activeTextColor={activeTextColor}
+              activeIconColor={activeIconColor}
+            />
           </Box>
         )}
       </NavLink>
     )
   }
 
-  const MobileMenuButton = () => (
+  const NavItemContent = ({ item, isActive, isCollapsed, hoverBg, isSecondary, iconSize, fontSize, textColor, iconColor, activeTextColor, activeIconColor }) => (
+    <Tooltip label={isCollapsed ? item.name : ''} placement="right">
+      <Flex
+        align="center"
+        justify={isCollapsed ? 'center' : 'flex-start'}
+        px={isCollapsed ? 2 : 3}
+        py={2}
+        rounded={isCollapsed ? 'full' : 'md'}
+        transition="all 0.18s ease-in-out"
+        _hover={{ bgGradient: hoverBg, transform: isCollapsed ? 'none' : 'translateX(6px)' }}
+        opacity={isSecondary ? 0.9 : 1}
+        whiteSpace="nowrap"
+        overflow="hidden"
+      >
+        <Icon as={item.icon} boxSize={iconSize} color={isActive ? activeIconColor : iconColor} transition="all 0.18s ease-in-out" />
+        {!isCollapsed && <Text ml={3} fontSize={fontSize} fontWeight={isActive ? "bold" : "medium"} color={isActive ? activeTextColor : textColor} transition="all 0.18s ease-in-out" textOverflow="ellipsis" overflow="hidden">{item.name}</Text>}
+      </Flex>
+    </Tooltip>
+  )
+const MobileMenuButton = () => (
+  <Portal>
     <IconButton
       display={{ base: 'flex', md: 'none' }}
       onClick={onOpen}
       variant="ghost"
       position="fixed"
-      top="4"
-      left="4"
-      zIndex={10}
-      icon={<Bars3Icon className="h-6 w-6" />}
+      top="50px"           // use px/rem for exact placement
+      left="16px"          // left="4" maps to theme space; you can use "16px" if you want exact
+      zIndex="13"          // or higher if needed, can also use "9999"
+      icon={<Bars3Icon className="h-6 w-6" color={useColorModeValue('black', 'white')} />} // Adjusted color for light and dark modes
       aria-label="Open menu"
-      color="white"
-      _hover={{ bgGradient: hoverBg }}
+      color="black"
+      _hover={{ bgGradient: useColorModeValue('linear(to-r, blue.300, blue.200)', 'linear(to-r, purple.500, pink.300)') }}
     />
-  )
-
+  </Portal>
+)
   return (
     <>
       <MobileMenuButton />
-      <Box as="aside" transition="all 0.3s" w={isCollapsed ? '20' : '80'} display={{ base: 'none', md: 'block' }}>
+      <Box 
+        as="aside" 
+        transition="all 0.2s" 
+        w={isCollapsed ? collapsedWidth : sidebarWidth} 
+        display={{ base: 'none', md: 'block' }} 
+        m={margin}
+        // Make the outer box exactly fit the viewport height so inner scaling works predictably
+        h="calc(100vh - 2 * var(--chakra-space-4))"
+        // Ensure no horizontal overflow, vertical handled inside
+        overflow="hidden"
+      >
         <SidebarContent />
       </Box>
+
+      {/* Mobile Drawer */}
       <Box display={{ base: 'block', md: 'none' }}>
-        <Drawer isOpen={isOpen} placement="top" onClose={onClose}>
+        <Drawer isOpen={isOpen} placement="left" onClose={onClose} size="md">
           <DrawerOverlay />
-          <DrawerContent bgGradient={bgGradient} w="100vw">
+          <DrawerContent bg="transparent" pt={margin} pb={margin} pl={margin}>
             <DrawerCloseButton color="white" />
-            <SidebarContent onClose={onClose} />
+            <SidebarContent onClose={onClose} isMobile={true} />
           </DrawerContent>
         </Drawer>
       </Box>

@@ -55,7 +55,7 @@ function StudentInfoTable() {
   const [batches, setBatches] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [editForm, setEditForm] = useState({ HomeTown: '', ContactNo: '' });
+  const [editForm, setEditForm] = useState({ id: '', HomeTown: '', ContactNo: '' });
   const [filters, setFilters] = useState({ search: '', batch: '', gender: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -88,7 +88,7 @@ function StudentInfoTable() {
           studentInfoService.getStudents(currentPage, filters),
           studentInfoService.getTotalCount(filters),
         ]);
-
+        console.log('Fetched students data:', studentsData); // Debug log
         setStudents(studentsData);
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
@@ -115,8 +115,10 @@ function StudentInfoTable() {
 
   // Handle edit click
   const handleEditClick = (student) => {
+    console.log('Selected student:', student); // Debug log
     setSelectedStudent(student);
     setEditForm({
+      id: student.id || '',
       HomeTown: student.HomeTown || '',
       ContactNo: student.ContactNo || ''
     });
@@ -125,7 +127,11 @@ function StudentInfoTable() {
 
   // Handle form submit
   const handleSubmit = async () => {
+    console.log('Submitting update for student ID:', selectedStudent?.id, 'with data:', editForm); // Debug log
     try {
+      if (!selectedStudent?.id || isNaN(selectedStudent.id)) {
+        throw new Error('Invalid or missing student ID');
+      }
       await studentInfoService.updateStudent(selectedStudent.id, editForm);
       const updatedStudents = students.map(s =>
         s.id === selectedStudent.id ? { ...s, ...editForm } : s
@@ -141,6 +147,7 @@ function StudentInfoTable() {
         duration: 2000,
       });
     } catch (error) {
+      console.error('Update error:', error);
       toast({
         title: 'Error',
         description: error.message,
@@ -518,7 +525,7 @@ function StudentInfoTable() {
       {/* Student Details Modal */}
       <Modal isOpen={isModalOpen} onClose={handleModalClose}>
         <ModalOverlay />
-        <ModalContent maxWidth="450px">
+        <ModalContent maxWidth="500px">
           <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
             Student Details
           </ModalHeader>
