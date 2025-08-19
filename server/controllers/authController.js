@@ -1,3 +1,4 @@
+// controllers/authController.js
 const { User, Role, Setting, RoleSetting } = require('../models');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
@@ -352,7 +353,7 @@ const authController = {
       }
       if (!googleSignInRoles.includes(user.Role.name)) {
         const errorMessage = 'Your role does not support Google Sign-In. Please use email and password to log in.';
-        return res.redirect(`${PROCESS.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
+        return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
       }
       await user.update({
         access_token: tokens.access_token,

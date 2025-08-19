@@ -1,3 +1,4 @@
+// server.js (Express backend)
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require("body-parser");
@@ -6,6 +7,7 @@ require('dotenv').config();
 const https = require('https');
 const fs = require('fs');
 const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
 
 // Import database connection
 const sequelize = require("./config/database.js");
@@ -42,6 +44,7 @@ const queueCountRoutes = require('./routes/queueCountRoutes');
 const app = express();
 
 app.use(helmet());
+app.use(cookieParser());
 
 // Load SSL certificates
 const sslOptions = {
@@ -58,7 +61,10 @@ const queueDashboardController = require('./controllers/queueDashboardController
 queueDashboardController.setIo(io);
 
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: 'https://studenttracking.in:6060', // Allow frontend origin
+  credentials: true // Allow credentials (cookies) if needed
+}));
 app.use(express.json());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));

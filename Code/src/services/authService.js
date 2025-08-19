@@ -1,3 +1,4 @@
+// services/authService.js
 class AuthService {
   async login(email, password) {
     try {

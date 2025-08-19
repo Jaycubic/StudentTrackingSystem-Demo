@@ -1,8 +1,8 @@
+// middleware/auth.js
 const jwt = require('jsonwebtoken');
 const CryptoJS = require('crypto-js');
 const redis = require('redis');
 
-// Redis client setup
 // Redis client setup
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
