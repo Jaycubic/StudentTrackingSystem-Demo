@@ -1,21 +1,39 @@
+// frontend-server.js  (drop-in replacement)
 const express = require('express');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
-const { createProxyMiddleware } = require('http-proxy-middleware');
 const helmet = require('helmet');
 
 const app = express();
 
-app.use(helmet());
-
-// Proxy setup for API requests to backend
+// ---- SECURITY / CSP ----
+// This CSP allows:
+//  - scripts/styles/fonts from self + Google fonts/apis
+//  - images from self, data:, https:, and specific common hosts like via.placeholder.com
+//  - connect to backend direct origin (if client fetches backend directly)
 app.use(
-  '/api',
-  createProxyMiddleware({
-    target: 'https://studenttracking.in:5173',
-    changeOrigin: true,
-    secure: false, // Ignore SSL certificate validation (useful for self-signed certs)
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://apis.google.com"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        styleSrcElem: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        // Allow images from self, data, any https host, and explicitly via.placeholder.com
+        imgSrc: ["'self'", "data:", "https:", "https://via.placeholder.com"],
+        // Allow fetch/websocket direct to backend origin
+        connectSrc: [
+          "'self'",
+          "https://studenttracking.in:5173",
+          "wss://studenttracking.in:5173"
+        ],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'self'"],
+      },
+    },
   })
 );
 
@@ -23,12 +41,12 @@ app.use(
 app.use(express.static(path.join(__dirname, '..', 'Code', 'dist')));
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 
-// Handle all other routes by serving index.html (for client-side routing)
+// Serve index.html for SPA routes
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'Code', 'dist', 'index.html'));
 });
 
-// Load SSL certificates
+// SSL certs
 const sslOptions = {
   cert: fs.readFileSync('/opt/View/sslcertificates/studenttracking.crt'),
   ca: fs.readFileSync('/opt/View/sslcertificates/ca_bundle.crt'),
@@ -39,5 +57,5 @@ const PORT = process.env.PORT || 6060;
 const HOST = process.env.HOST || '0.0.0.0';
 
 https.createServer(sslOptions, app).listen(PORT, HOST, () => {
-  console.log(`Server running on https://${HOST}:${PORT}`);
+  console.log(`Frontend server running on https://${HOST}:${PORT}`);
 });
