@@ -66,11 +66,13 @@ function Login() {
     const token = query.get('token');
     const user = query.get('user');
     const expiresAt = query.get('expiresAt');
+    const refreshToken = query.get('refreshToken');
     const errorMsg = query.get('error');
-    if (token && user && expiresAt) {
+    if (token && user && expiresAt && refreshToken) {
       localStorage.setItem('token', token);
       localStorage.setItem('user', user);
       localStorage.setItem('expiresAt', expiresAt);
+      localStorage.setItem('refreshToken', refreshToken);
       toast({ title: 'Login Successful', status: 'success', duration: 3000 });
       navigate('/');
     } else if (errorMsg) {
@@ -108,6 +110,7 @@ function Login() {
       } else if (response.message === 'success') {
         localStorage.setItem('token', response.token);
         localStorage.setItem('expiresAt', response.expiresAt);
+        localStorage.setItem('refreshToken', response.refreshToken);
         localStorage.setItem('user', JSON.stringify(response.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');
@@ -152,6 +155,7 @@ function Login() {
       } else if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('expiresAt', data.expiresAt);
+        localStorage.setItem('refreshToken', data.refreshToken);
         localStorage.setItem('user', JSON.stringify(data.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');
@@ -205,6 +209,7 @@ function Login() {
       if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('expiresAt', data.expiresAt);
+        localStorage.setItem('refreshToken', data.refreshToken);
         localStorage.setItem('user', JSON.stringify(data.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');
@@ -234,15 +239,15 @@ function Login() {
         body: JSON.stringify({ email }),
       });
       const data = await response.json();
-      if (data.status === 'verify') {
-        setIsGoogleVerificationStep(true);
-        setGoogleUserId(data.userId);
-      } else if (data.status === 'not_found') {
-        setError('Email not found. Please contact administrators for registration');
-      } else if (data.status === 'role_not_allowed') {
-        setError('Your role does not support Google Sign-In. Please use email and password to log in');
+      if (data.message.includes('verification code has been sent')) {
+        if (data.userId) {
+          setIsGoogleVerificationStep(true);
+          setGoogleUserId(data.userId);
+        } else {
+          setError(data.message);
+        }
       } else {
-        setError('An error occurred while initiating Google Sign-In');
+        setError(data.message || 'An error occurred while initiating Google Sign-In');
       }
     } catch (err) {
       console.error('Initiate Google Sign-In error:', err);
@@ -302,7 +307,7 @@ function Login() {
       if (response.ok) {
         setResetUserId(data.userId);
         setForgotPasswordStep('enter_code');
-        toast({ title: 'Verification code sent to your email', status: 'success', duration: 3000 });
+        toast({ title: data.message, status: 'info', duration: 3000 });
       } else {
         setError(data.message);
       }
@@ -643,7 +648,7 @@ function Login() {
             ) : forgotPasswordStep === 'enter_code' ? (
               <Stack spacing={5}>
                 <Text textAlign="center">
-                  A verification code has been sent to <strong>{email}</strong>.
+                  If the email exists, a verification code has been sent to <strong>{email}</strong>.
                 </Text>
                 <FormControl isRequired>
                   <FormLabel>Verification Code</FormLabel>
@@ -651,7 +656,7 @@ function Login() {
                     type="text"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    placeholder="Enter 6-digit code"
+                    placeholder="Enter 6-character code"
                     maxLength={6}
                     size="lg"
                     borderRadius="lg"
@@ -772,7 +777,7 @@ function Login() {
             ) : isGoogleVerificationStep ? (
               <Stack spacing={5}>
                 <Text textAlign="center">
-                  A verification code has been sent to <strong>{email}</strong>.
+                  If the email exists, a verification code has been sent to <strong>{email}</strong>.
                 </Text>
                 <FormControl isRequired>
                   <FormLabel>Verification Code</FormLabel>
@@ -780,7 +785,7 @@ function Login() {
                     type="text"
                     value={googleVerificationCode}
                     onChange={(e) => setGoogleVerificationCode(e.target.value)}
-                    placeholder="Enter 6-digit code"
+                    placeholder="Enter 6-character code"
                     maxLength={6}
                     size="lg"
                     borderRadius="lg"

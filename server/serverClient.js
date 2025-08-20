@@ -1,4 +1,3 @@
-// frontend-server.js
 const express = require('express');
 const https = require('https');
 const fs = require('fs');
@@ -10,7 +9,7 @@ const app = express();
 // ---- SECURITY / CSP ----
 // This CSP allows:
 //  - scripts/styles/fonts from self + Google fonts/apis
-//  - images from self, data:, https:, and specific common hosts like via.placeholder.com
+//  - images from self, data:, https:, blob:, and specific common hosts like via.placeholder.com
 //  - connect to backend direct origin (if client fetches backend directly)
 app.use(
   helmet({
@@ -21,8 +20,8 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         styleSrcElem: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        // Allow images from self, data, any https host, and explicitly via.placeholder.com
-        imgSrc: ["'self'", "data:", "https:", "https://via.placeholder.com"],
+        // Allow images from self, data, https, blob, and explicitly via.placeholder.com
+        imgSrc: ["'self'", "data:", "https:", "blob:", "https://via.placeholder.com"],
         // Allow fetch/websocket direct to backend origin
         connectSrc: [
           "'self'",

@@ -17,6 +17,7 @@ class AuthService {
         } else if (data.message === 'success') {
           localStorage.setItem('token', data.token);
           localStorage.setItem('expiresAt', data.expiresAt);
+          localStorage.setItem('refreshToken', data.refreshToken);
           localStorage.setItem('user', JSON.stringify(data.user));
           this.setAutoLogout();
           return data;
@@ -24,17 +25,7 @@ class AuthService {
           throw new Error('Login failed: No token received');
         }
       } else {
-        if (data.message === 'Invalid email') {
-          throw new Error('Invalid email');
-        } else if (data.message === 'Invalid password') {
-          throw new Error('Invalid password');
-        } else if (data.message === 'Email is required') {
-          throw new Error('Email is required');
-        } else if (data.message === 'Password is required for admin login') {
-          throw new Error('Password is required for admin login');
-        } else {
-          throw new Error(data.message || 'Login failed');
-        }
+        throw new Error(data.message || 'Login failed');
       }
     } catch (error) {
       if (error.message === 'Failed to fetch') {
@@ -45,10 +36,37 @@ class AuthService {
     }
   }
 
+  async refresh() {
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (!refreshToken) {
+      throw new Error('No refresh token available');
+    }
+    try {
+      const response = await fetch('https://studenttracking.in:5173/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'Refresh failed');
+      }
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('expiresAt', data.expiresAt);
+      localStorage.setItem('refreshToken', data.refreshToken);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      this.setAutoLogout();
+      return data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
   logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('expiresAt');
+    localStorage.removeItem('refreshToken');
   }
 
   getCurrentUser() {
@@ -93,7 +111,12 @@ class AuthService {
 
   init() {
     if (this.isTokenExpired()) {
-      this.logout();
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (refreshToken) {
+        this.refresh().catch(() => this.logout());
+      } else {
+        this.logout();
+      }
     } else {
       this.setAutoLogout();
     }
