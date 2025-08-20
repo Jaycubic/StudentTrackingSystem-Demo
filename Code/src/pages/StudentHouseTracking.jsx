@@ -141,7 +141,7 @@ function StudentHouseTracking() {
   useEffect(() => {
     const fetchEditRcNames = async () => {
       try {
-        const rcNamesData = await userService.getRCUsernames();
+        const rcNamesData = await studentHouseTrackingService.getRCNames();
         setEditRcNames(rcNamesData);
       } catch (error) {
         toast({
