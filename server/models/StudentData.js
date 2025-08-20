@@ -1,5 +1,7 @@
 const { DataTypes } = require("sequelize");
+
 const sequelize = require("../config/database");
+
 const ActivityTracker = require('./ActivityTracker');
 
 const StudentData = sequelize.define(
@@ -83,6 +85,14 @@ const StudentData = sequelize.define(
       field: "Housing Block",
       allowNull: true,
     },
+
+    // <-- New column added here
+    HouseCategory: {
+      type: DataTypes.STRING,
+      field: "House Category",
+      allowNull: true,
+    },
+
     FatherName: {
       type: DataTypes.STRING,
       allowNull: true,

@@ -56,7 +56,7 @@ function StudentHouseTracking() {
   const [editRcNames, setEditRcNames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
-  const [editForm, setEditForm] = useState({ RCName: '', HousingBlock: '', Status: '' });
+  const [editForm, setEditForm] = useState({ RCName: '', HousingBlock: '', HouseCategory: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [keyActionStudent, setKeyActionStudent] = useState(null);
@@ -160,7 +160,7 @@ function StudentHouseTracking() {
     setEditForm({
       RCName: student.RCName || '',
       HousingBlock: student.HousingBlock || '',
-      Status: student.Status || ''
+      HouseCategory: student.HouseCategory || ''
     });
     onOpen();
   };
@@ -345,7 +345,7 @@ function StudentHouseTracking() {
                     <Th color="white" borderColor="white">Student Info</Th>
                     <Th color="white" borderColor="white">RC Name</Th>
                     <Th color="white" borderColor="white">Housing Block</Th>
-                    <Th color="white" borderColor="white">Status</Th>
+                    <Th color="white" borderColor="white">House Category</Th>
                     <Th color="white" borderColor="white">No of Days</Th>
                     <Th color="white" borderColor="white">IN/OUT</Th>
                     <Th color="white" borderColor="white">Actions</Th>
@@ -385,7 +385,7 @@ function StudentHouseTracking() {
                           <Text fontSize="sm" color={textColor}>{student.HousingBlock || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>{student.Status || 'N/A'}</Text>
+                          <Text fontSize="sm" color={textColor}>{student.HouseCategory || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
                           <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
@@ -440,7 +440,7 @@ function StudentHouseTracking() {
                       </VStack>
                       <Text fontSize="sm">RC: {student.RCName || 'N/A'}</Text>
                       <Text fontSize="sm">Block: {student.HousingBlock || 'N/A'}</Text>
-                      <Text fontSize="sm">Status: {student.Status || 'N/A'}</Text>
+                      <Text fontSize="sm">House Category: {student.HouseCategory || 'N/A'}</Text>
                       <Text fontSize="sm">Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                       <Text fontSize="sm" bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
                         IN/OUT: {student.INOUT || 'N/A'}
@@ -499,14 +499,15 @@ function StudentHouseTracking() {
                   />
                 </FormControl>
                 <FormControl>
-                  <FormLabel>Status</FormLabel>
+                  <FormLabel>House Category</FormLabel>
                   <Select
-                    value={editForm.Status}
-                    onChange={e => setEditForm({ ...editForm, Status: e.target.value })}
-                    placeholder="Select Status"
+                    value={editForm.HouseCategory}
+                    onChange={e => setEditForm({ ...editForm, HouseCategory: e.target.value })}
+                    placeholder="Select House Category"
                   >
-                    <option value="Housing">Housing</option>
-                    <option value="Housing Not Required">Housing Not Required</option>
+                    <option value="Type A">Type A</option>
+                    <option value="Type B">Type B</option>
+                    <option value="Type C">Type C</option>
                   </Select>
                 </FormControl>
               </VStack>

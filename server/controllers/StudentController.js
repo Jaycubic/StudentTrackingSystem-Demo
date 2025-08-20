@@ -851,7 +851,7 @@ const getHousingDetails = async (req, res) => {
           { StudentCvueNo: { [Sequelize.Op.like]: `%${search}%` } },
           { RCName: { [Sequelize.Op.like]: `%${search}%` } },
           { HousingBlock: { [Sequelize.Op.like]: `%${search}%` } },
-          { Status: { [Sequelize.Op.like]: `%${search}%` } },
+          { HouseCategory: { [Sequelize.Op.like]: `%${search}%` } }, // changed
           { INOUT: { [Sequelize.Op.like]: `%${search}%` } },
           { House: { [Sequelize.Op.like]: `%${search}%` } },
         ],
@@ -870,7 +870,7 @@ const getHousingDetails = async (req, res) => {
         'RCName',
         'House',
         'HousingBlock',
-        'Status',
+        'HouseCategory', // changed
         'NoOfDays',
         'INOUT',
       ],
