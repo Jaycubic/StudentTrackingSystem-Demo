@@ -55,7 +55,7 @@ const sendVerificationEmail = async (email, code) => {
       to: email,
       subject: 'Your Verification Code',
       html: `
-        <h2>FLAME STS Password Reset Verification</h2>
+        <h2>FLAME STS Verification Code</h2>
         <p>Your verification code is: <strong>${code}</strong></p>
         <p>This code will expire in 10 minutes.</p>
         <p>If you did not request this, please ignore this email.</p>

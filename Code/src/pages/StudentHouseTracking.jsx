@@ -346,8 +346,8 @@ function StudentHouseTracking() {
                     <Th color="white" borderColor="white">RC Name</Th>
                     <Th color="white" borderColor="white">Housing Block</Th>
                     <Th color="white" borderColor="white">House Category</Th>
-                    <Th color="white" borderColor="white">No of Days</Th>
-                    <Th color="white" borderColor="white">IN/OUT</Th>
+                    <Th color="white" borderColor="white" textAlign="center">No of Days</Th>
+                    <Th color="white" borderColor="white" textAlign="center">IN/OUT</Th>
                     <Th color="white" borderColor="white">Actions</Th>
                   </Tr>
                 </Thead>
@@ -387,10 +387,10 @@ function StudentHouseTracking() {
                         <Td borderColor={borderColor}>
                           <Text fontSize="sm" color={textColor}>{student.HouseCategory || 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor}>
+                        <Td borderColor={borderColor} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
+                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.INOUT || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>

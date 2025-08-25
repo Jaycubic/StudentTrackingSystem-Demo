@@ -162,11 +162,11 @@ function TrackingInfo() {
                   <Tr bg={gradientBg}>
                     <Th color="white" borderColor="white">Student ID</Th>
                     <Th color="white" borderColor="white">Student Info</Th>
-                    <Th color="white" borderColor="white">IN/OUT</Th>
-                    <Th color="white" borderColor="white">No of Days</Th>
+                    <Th color="white" borderColor="white" textAlign="center">IN/OUT</Th>
+                    <Th color="white" borderColor="white" textAlign="center">No of Days</Th>
                     <Th color="white" borderColor="white">Device Name</Th>
                     <Th color="white" borderColor="white">Last Punch Date</Th>
-                    <Th color="white" borderColor="white">Device ID</Th>
+                    <Th color="white" borderColor="white" textAlign="center">Device ID</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
@@ -196,10 +196,10 @@ function TrackingInfo() {
                             <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
                           </VStack>
                         </Td>
-                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
+                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.INOUT || 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor}>
+                        <Td borderColor={borderColor} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
@@ -208,7 +208,7 @@ function TrackingInfo() {
                         <Td borderColor={borderColor}>
                           <Text fontSize="sm" color={textColor}>{student.LastPunchDate || 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor}>
+                        <Td borderColor={borderColor} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.DeviceId || 'N/A'}</Text>
                         </Td>
                       </Tr>
