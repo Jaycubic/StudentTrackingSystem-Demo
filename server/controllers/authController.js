@@ -1,775 +1,257 @@
-// controllers/authController.js
-const { User, Role, Setting, RoleSetting } = require('../models');
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
-const { google } = require('googleapis');
-const nodemailer = require('nodemailer');
-const speakeasy = require('speakeasy');
-const crypto = require('crypto');
-const CryptoJS = require('crypto-js');
-const redis = require('redis');
-require('dotenv').config();
+#!/usr/bin/env python3
+"""
+fetch_csv_to_db.py
 
-// Redis client setup
-const redisClient = redis.createClient({
-  url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
-  password: process.env.REDIS_PASSWORD || undefined,
-});
-redisClient.connect().catch(console.error);
+- Finds a user in your DB who has a gmail refresh_token stored (saved by your authController).
+- Uses that refresh_token to refresh an access token.
+- Finds the latest mail matching SUBJECT and (optionally) FROM_EMAIL with attachments.
+- Downloads the CSV attachment, parses with pandas and writes to the DB using SQLAlchemy.
 
-// Google OAuth2 setup
-const oAuth2Client = new google.auth.OAuth2(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
-  process.env.GOOGLE_REDIRECT_URI
-);
+Env vars (recommended):
+  DATABASE_URL                # optional; if absent, will use DB_DIALECT/DB_USER/DB_PASS/DB_HOST/DB_PORT/DB_NAME
+  DB_DIALECT                  # 'postgresql' (default) or 'mysql' or 'sqlite'
+  DB_USER
+  DB_PASS
+  DB_HOST
+  DB_PORT
+  DB_NAME
 
-// Nodemailer transporter setup
-const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+  # Google client credentials (same as your Node app)
+  GOOGLE_CLIENT_ID
+  GOOGLE_CLIENT_SECRET
 
-const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  # Email selection & db table settings
+  SEARCH_SUBJECT              # default: Report results (Night-out request today)
+  SEARCH_FROM                 # optional: restrict by sender e.g. salesforce.admin@flame.edu.in
+  TABLE_NAME                  # optional: table to write to (default derived from subject)
+  TO_SQL_IF_EXISTS            # 'append' (default) or 'replace'
 
-// Generate alphanumeric verification code
-const generateVerificationCode = (length = 6) => {
-  let result = '';
-  const bytes = crypto.randomBytes(length);
-  for (let i = 0; i < length; i++) {
-    result += characters[bytes[i] % characters.length];
-  }
-  return result;
-};
+  # Optional: tune which DB user row to use
+  GMAIL_USER_EMAIL            # optional: explicitly select the user row by email (the account that did OAuth consent)
 
-// Send verification email
-const sendVerificationEmail = async (email, code) => {
-  try {
-    await transporter.sendMail({
-      from: `"FLAME STS" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'Your Verification Code',
-      html: `
-        <h2>FLAME STS Verification Code</h2>
-        <p>Your verification code is: <strong>${code}</strong></p>
-        <p>This code will expire in 10 minutes.</p>
-        <p>If you did not request this, please ignore this email.</p>
-      `,
-    });
-    return true;
-  } catch (error) {
-    console.error('❌ Email sending error:', error);
-    return false;
-  }
-};
+Usage:
+  python3 fetch_csv_to_db.py
+"""
 
-// Generate 2FA secret
-const generate2FASecret = () => {
-  return speakeasy.generateSecret({ length: 20 });
-};
+import os
+import base64
+import io
+import re
+import sys
+from datetime import datetime
+from urllib.parse import quote_plus
 
-// Fetch 2FA setting from RoleSetting based on role_id
-const get2FASettingForRole = async (roleId) => {
-  const setting = await RoleSetting.findOne({
-    where: {
-      role_id: roleId,
-      setting_key: '2fa_enabled'
-    }
-  });
-  return setting ? setting.setting_value === 'true' : false;
-};
+import pandas as pd
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request
+from googleapiclient.discovery import build
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine.url import make_url
 
-// Verify 2FA code
-const verify2FACode = (secret, code) => {
-  return speakeasy.totp.verify({
-    secret: secret.base32,
-    encoding: 'base32',
-    token: code,
-    window: 1,
-  });
-};
+# ---- Configuration from env ----
+DATABASE_URL = os.getenv("DATABASE_URL")
+DB_DIALECT = os.getenv("DB_DIALECT", "postgresql")
+DB_USER = os.getenv("DB_USER")
+DB_PASS = os.getenv("DB_PASS")
+DB_HOST = os.getenv("DB_HOST")
+DB_PORT = os.getenv("DB_PORT")
+DB_NAME = os.getenv("DB_NAME")
 
-// Device fingerprint hashing function
-const getFingerprintHash = (deviceId, userAgent, salt) => {
-  const raw = `${deviceId}|${userAgent}|${salt}`;
-  return CryptoJS.SHA256(raw).toString();
-};
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
-// Generate encrypted access JWT with fingerprint and expiration
-const generateEncryptedAccessToken = (user, req) => {
-  const deviceId = req.body.deviceId || 'unknown';
-  const userAgent = req.headers['user-agent'] || '';
-  const fingerprintHash = getFingerprintHash(deviceId, userAgent, user.id.toString());
-  const payload = {
-    userId: user.id,
-    role: user.Role.name,
-    fpHash: fingerprintHash
-  };
-  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-  const decoded = jwt.decode(token);
-  const exp = decoded.exp;
-  if (!process.env.TOKEN_ENCRYPTION_KEY) {
-    throw new Error('TOKEN_ENCRYPTION_KEY is not set');
-  }
-  const encryptedToken = CryptoJS.AES.encrypt(token, process.env.TOKEN_ENCRYPTION_KEY).toString();
-  return { encryptedToken, exp };
-};
+SEARCH_SUBJECT = os.getenv("SEARCH_SUBJECT", "Report results (Night-out request today)")
+SEARCH_FROM = os.getenv("SEARCH_FROM", "salesforce.admin@flame.edu.in")
+TABLE_NAME = os.getenv("TABLE_NAME")
+TO_SQL_IF_EXISTS = os.getenv("TO_SQL_IF_EXISTS", "append")  # append or replace
+GMAIL_USER_EMAIL = os.getenv("GMAIL_USER_EMAIL")  # optional: pick explicit user from users table
 
-// Generate refresh token
-const generateRefreshToken = () => {
-  return crypto.randomBytes(64).toString('hex');
-};
+# Helper
+def make_engine():
+    if DATABASE_URL:
+        return create_engine(DATABASE_URL)
+    if not (DB_USER and DB_PASS and DB_HOST and DB_PORT and DB_NAME):
+        raise RuntimeError("Database connection info not provided. Set DATABASE_URL or DB_USER/DB_PASS/DB_HOST/DB_PORT/DB_NAME")
+    dialect = DB_DIALECT.lower()
+    if dialect.startswith("postgres"):
+        url = f"postgresql+psycopg2://{DB_USER}:{quote_plus(DB_PASS)}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    elif dialect.startswith("mysql"):
+        url = f"mysql+pymysql://{DB_USER}:{quote_plus(DB_PASS)}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    elif dialect == "sqlite":
+        url = f"sqlite:///{DB_NAME}"
+    else:
+        raise RuntimeError("Unsupported DB_DIALECT. Use 'postgresql' or 'mysql' or 'sqlite'.")
+    return create_engine(url, pool_pre_ping=True)
 
-// Define roles that require Google Sign-In
-const googleSignInRoles = ['RC'];
+def find_user_row_with_refresh_token(conn):
+    """
+    Tries several likely table names/column names to find a user row with refresh_token present.
+    Returns a dict with keys: id, email, refresh_token, access_token, expiry_date
+    """
+    candidate_tables = ["users", "Users", "user", "User"]
+    candidate_cols = [
+        ("id", "email", "refresh_token", "access_token", "expiry_date"),
+        ("id", "email", "refresh_token", "access_token", "expiry"),  # alternate
+        ("id", "email", "refreshToken", "accessToken", "expiryDate"),  # camelCase possibility
+    ]
 
-const MAX_LOGIN_ATTEMPTS = 5;
-const LOGIN_LOCK_TIME = 7200; // 2 hours in seconds
-const MAX_VERIFY_ATTEMPTS = 5;
-const VERIFY_LOCK_TIME = 7200; // 2 hours
-const MAX_2FA_ATTEMPTS = 5;
-const _2FA_LOCK_TIME = 7200; // 2 hours
+    # If GMAIL_USER_EMAIL set, try to pick that exact email row
+    for t in candidate_tables:
+        for cols in candidate_cols:
+            id_col, email_col, refresh_col, access_col, expiry_col = cols
+            try:
+                if GMAIL_USER_EMAIL:
+                    sql = text(f"SELECT {id_col} as id, {email_col} as email, {refresh_col} as refresh_token, {access_col} as access_token, {expiry_col} as expiry_date FROM {t} WHERE {email_col} = :em LIMIT 1")
+                    r = conn.execute(sql, {"em": GMAIL_USER_EMAIL}).fetchone()
+                else:
+                    sql = text(f"SELECT {id_col} as id, {email_col} as email, {refresh_col} as refresh_token, {access_col} as access_token, {expiry_col} as expiry_date FROM {t} WHERE {refresh_col} IS NOT NULL LIMIT 1")
+                    r = conn.execute(sql).fetchone()
+                if r:
+                    return dict(r)
+            except Exception:
+                # table/column mismatch -> ignore and try next
+                continue
+    return None
 
-const authController = {
-  async register(req, res) {
-    try {
-      const { username, email, password } = req.body;
-      if (!username || !email || !password) {
-        return res.status(400).json({ message: 'All fields are required' });
-      }
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        return res.status(400).json({ message: 'Invalid email format' });
-      }
-      const existingUser = await User.findOne({ where: { email } });
-      if (existingUser) {
-        return res.status(400).json({ message: 'User already exists' });
-      }
-      const defaultRole = await Role.findOne({ where: { name: 'user' } });
-      if (!defaultRole) {
-        return res.status(500).json({ message: 'Default role not found' });
-      }
-      const user = await User.create({
-        username,
-        email,
-        password,
-        RoleId: defaultRole.id
-      });
-      res.status(201).json({ message: 'User registered successfully' });
-    } catch (error) {
-      console.error('Register error:', error);
-      res.status(500).json({ message: 'Error registering user', error: error.message });
-    }
-  },
+def sanitize_table_name(s):
+    s = re.sub(r"[^\w]+", "_", s).strip("_").lower()
+    if not s:
+        s = "imported_csv"
+    return s
 
-  async login(req, res) {
-    try {
-      const { email, password } = req.body;
-      if (!email) {
-        return res.status(400).json({ message: 'Email is required' });
-      }
-      const lockKey = `lock:login:${email.toLowerCase()}`;
-      const isLocked = await redisClient.exists(lockKey);
-      if (isLocked) {
-        return res.status(403).json({ message: 'Account locked due to multiple failed attempts. Please try again in 2 hours.' });
-      }
-      const user = await User.findOne({
-        where: { email },
-        include: [{ model: Role }]
-      });
-      const attemptKey = `attempt:login:${email.toLowerCase()}`;
-      if (!user || !user.Role) {
-        // Mitigate timing attacks
-        await bcrypt.compare('dummy', '$2b$10$dummyhash');
-        let attempts = await redisClient.incr(attemptKey);
-        if (attempts === 1) {
-          await redisClient.expire(attemptKey, 3600);
-        }
-        if (attempts >= MAX_LOGIN_ATTEMPTS) {
-          await redisClient.set(lockKey, 'locked', { EX: LOGIN_LOCK_TIME });
-          await redisClient.del(attemptKey);
-        }
-        return res.status(401).json({ message: 'Invalid credentials' });
-      }
-      if (googleSignInRoles.includes(user.Role.name)) {
-        return res.status(403).json({ message: 'Please use Google Sign-In for your role' });
-      }
-      if (user.Role.name === 'admin' || user.Role.name === 'user') {
-        if (!password) {
-          return res.status(400).json({ message: 'Password is required for this role' });
-        }
-        const isValidPassword = await bcrypt.compare(password, user.password);
-        if (!isValidPassword) {
-          let attempts = await redisClient.incr(attemptKey);
-          if (attempts === 1) {
-            await redisClient.expire(attemptKey, 3600);
-          }
-          if (attempts >= MAX_LOGIN_ATTEMPTS) {
-            await redisClient.set(lockKey, 'locked', { EX: LOGIN_LOCK_TIME });
-            await redisClient.del(attemptKey);
-          }
-          return res.status(401).json({ message: 'Invalid credentials' });
-        }
-        // Reset attempts on success
-        await redisClient.del(attemptKey);
-        const verificationCode = generateVerificationCode();
-        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-        const hashedCode = await bcrypt.hash(verificationCode, 10);
-        await user.update({
-          verificationToken: hashedCode,
-          tokenExpires,
-        });
-        const emailSent = await sendVerificationEmail(email, verificationCode);
-        if (!emailSent) {
-          return res.status(500).json({ message: 'Failed to send verification email' });
-        }
-        return res.json({
-          message: 'verify',
-          email,
-          userId: user.id,
-        });
-      } else {
-        return res.status(403).json({ message: 'Unsupported role for this login method' });
-      }
-    } catch (error) {
-      console.error('Login error:', error);
-      res.status(500).json({ message: 'Error logging in', error: error.message });
-    }
-  },
+def find_latest_message_with_csv(service, user_id="me", subject=SEARCH_SUBJECT, from_addr=SEARCH_FROM):
+    q = f'has:attachment subject:"{subject}"'
+    if from_addr:
+        q += f' from:{from_addr}'
+    # list messages (small maxResults)
+    resp = service.users().messages().list(userId=user_id, q=q, maxResults=10).execute()
+    msgs = resp.get("messages", [])
+    if not msgs:
+        return None
+    # fetch each message metadata and pick the one with largest internalDate
+    best = None
+    best_date = 0
+    for m in msgs:
+        msg = service.users().messages().get(userId=user_id, id=m["id"], format="metadata", metadataHeaders=[]).execute()
+        internalDate = int(msg.get("internalDate", 0))
+        if internalDate > best_date:
+            best = m["id"]
+            best_date = internalDate
+    return best
 
-  async verifyCode(req, res) {
-    const { userId, code } = req.body;
-    if (!userId || !code) {
-      return res.status(400).json({ message: 'User ID and code are required' });
-    }
-    try {
-      const lockKey = `lock:verify:${userId}`;
-      const isLocked = await redisClient.exists(lockKey);
-      if (isLocked) {
-        return res.status(403).json({ message: 'Too many failed attempts. Please try again in 2 hours.' });
-      }
-      const user = await User.findByPk(userId, { include: [{ model: Role }] });
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      const attemptKey = `attempt:verify:${userId}`;
-      if (!user.verificationToken || !(await bcrypt.compare(code, user.verificationToken))) {
-        let attempts = await redisClient.incr(attemptKey);
-        if (attempts === 1) {
-          await redisClient.expire(attemptKey, 3600);
-        }
-        if (attempts >= MAX_VERIFY_ATTEMPTS) {
-          await redisClient.set(lockKey, 'locked', { EX: VERIFY_LOCK_TIME });
-          await redisClient.del(attemptKey);
-        }
-        return res.status(401).json({ message: 'Invalid verification code' });
-      }
-      if (!user.tokenExpires || new Date() > user.tokenExpires) {
-        return res.status(401).json({ message: 'Verification code has expired' });
-      }
-      // Reset attempts on success
-      await redisClient.del(attemptKey);
-      await user.update({
-        verificationToken: null,
-        tokenExpires: null,
-      });
-      if (user.Role.name === 'admin' || user.Role.name === 'user') {
-        const is2FAEnabled = await get2FASettingForRole(user.Role.id);
-        if (is2FAEnabled) {
-          if (!user.two_fa_setup) {
-            const secret = generate2FASecret();
-            await user.update({ two_fa_secret: secret.base32 });
-            return res.json({ message: '2fa_setup', userId: user.id, secret: secret.base32 });
-          }
-          return res.json({ message: '2fa_required', userId: user.id });
-        }
-        if (!process.env.JWT_SECRET) {
-          console.error('JWT_SECRET is not set');
-          return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
-        }
-        const { encryptedToken, exp } = generateEncryptedAccessToken(user, req);
-        const refreshToken = generateRefreshToken();
-        await redisClient.set(`refresh:${refreshToken}`, user.id, { EX: 604800 }); // 7 days
-        return res.json({
-          message: 'success',
-          token: encryptedToken,
-          expiresAt: exp,
-          refreshToken,
-          user: {
-            id: user.id,
-            username: user.username,
-            email: user.email,
-            role: user.Role.name,
-            counterId: user.CounterId,
-          },
-        });
-      } else {
-        return res.status(403).json({ message: 'Unsupported role for this login method' });
-      }
-    } catch (error) {
-      console.error('Verify code error:', error);
-      res.status(500).json({ message: 'Error verifying code', error: error.message });
-    }
-  },
+def find_csv_attachment_in_message(service, message_id, user_id="me"):
+    msg = service.users().messages().get(userId=user_id, id=message_id, format="full").execute()
+    payload = msg.get("payload", {})
+    parts = payload.get("parts", [])
 
-  async resendVerificationCode(req, res) {
-    const { userId } = req.body;
-    if (!userId) {
-      return res.status(400).json({ message: 'User ID is required' });
-    }
-    try {
-      const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      const verificationCode = generateVerificationCode();
-      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-      const hashedCode = await bcrypt.hash(verificationCode, 10);
-      await user.update({
-        verificationToken: hashedCode,
-        tokenExpires,
-      });
-      const emailSent = await sendVerificationEmail(user.email, verificationCode);
-      if (!emailSent) {
-        return res.status(500).json({ message: 'Failed to send verification email' });
-      }
-      return res.json({ message: 'Verification code resent successfully' });
-    } catch (error) {
-      console.error('Resend verification code error:', error);
-      res.status(500).json({ message: 'Error resending verification code', error: error.message });
-    }
-  },
+    # recursive walker
+    def walk(parts):
+        for p in parts:
+            filename = p.get("filename")
+            body = p.get("body", {})
+            mime = p.get("mimeType", "")
+            if filename and filename.lower().endswith(".csv"):
+                att_id = body.get("attachmentId")
+                if att_id:
+                    return (filename, att_id)
+            # nested
+            if p.get("parts"):
+                found = walk(p.get("parts"))
+                if found:
+                    return found
+        return None
 
-  async verify2FA(req, res) {
-    const { userId, code } = req.body;
-    try {
-      const lockKey = `lock:2fa:${userId}`;
-      const isLocked = await redisClient.exists(lockKey);
-      if (isLocked) {
-        return res.status(403).json({ message: 'Too many failed attempts. Please try again in 2 hours.' });
-      }
-      const user = await User.findByPk(userId, { include: [{ model: Role }] });
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      const attemptKey = `attempt:2fa:${userId}`;
-      const verified = verify2FACode({ base32: user.two_fa_secret }, code);
-      if (!verified) {
-        let attempts = await redisClient.incr(attemptKey);
-        if (attempts === 1) {
-          await redisClient.expire(attemptKey, 3600);
-        }
-        if (attempts >= MAX_2FA_ATTEMPTS) {
-          await redisClient.set(lockKey, 'locked', { EX: _2FA_LOCK_TIME });
-          await redisClient.del(attemptKey);
-        }
-        return res.status(401).json({ message: 'Invalid 2FA code' });
-      }
-      // Reset attempts on success
-      await redisClient.del(attemptKey);
-      if (!user.two_fa_setup) {
-        await user.update({ two_fa_setup: true });
-      }
-      if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not set');
-        return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
-      }
-      const { encryptedToken, exp } = generateEncryptedAccessToken(user, req);
-      const refreshToken = generateRefreshToken();
-      await redisClient.set(`refresh:${refreshToken}`, user.id, { EX: 604800 }); // 7 days
-      return res.json({
-        message: 'success',
-        token: encryptedToken,
-        expiresAt: exp,
-        refreshToken,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.Role.name,
-          counterId: user.CounterId,
-        },
-      });
-    } catch (error) {
-      console.error('Verify 2FA error:', error);
-      res.status(500).json({ message: 'Error verifying 2FA', error: error.message });
-    }
-  },
+    found = walk(parts)
+    return found
 
-  async refresh(req, res) {
-    const { refreshToken } = req.body;
-    if (!refreshToken) {
-      return res.status(400).json({ message: 'Refresh token is required' });
-    }
-    try {
-      const userId = await redisClient.get(`refresh:${refreshToken}`);
-      if (!userId) {
-        return res.status(401).json({ message: 'Invalid refresh token' });
-      }
-      const user = await User.findByPk(userId, { include: [{ model: Role }] });
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      const { encryptedToken, exp } = generateEncryptedAccessToken(user, req);
-      const newRefreshToken = generateRefreshToken();
-      await redisClient.del(`refresh:${refreshToken}`);
-      await redisClient.set(`refresh:${newRefreshToken}`, user.id, { EX: 604800 });
-      return res.json({
-        message: 'success',
-        token: encryptedToken,
-        expiresAt: exp,
-        refreshToken: newRefreshToken,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.Role.name,
-          counterId: user.CounterId,
-        },
-      });
-    } catch (error) {
-      console.error('Refresh error:', error);
-      res.status(500).json({ message: 'Error refreshing token', error: error.message });
-    }
-  },
+def download_attachment(service, message_id, attachment_id, user_id="me"):
+    att = service.users().messages().attachments().get(userId=user_id, messageId=message_id, id=attachment_id).execute()
+    data = att.get("data")
+    if not data:
+        return None
+    raw = base64.urlsafe_b64decode(data.encode("utf-8"))
+    return raw
 
-  async googleSignIn(req, res) {
-    const authUrl = oAuth2Client.generateAuthUrl({
-      access_type: 'offline',
-      prompt: 'consent',
-      scope: [
-        'https://www.googleapis.com/auth/userinfo.email',
-        'https://www.googleapis.com/auth/userinfo.profile',
-      ],
-      state: JSON.stringify({ googleSignIn: true })
-    });
-    res.json({ url: authUrl });
-  },
+def main():
+    # checks
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        print("ERROR: Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in env.")
+        sys.exit(1)
 
-  async googleCallback(req, res) {
-    const { code, state } = req.query;
-    if (!code) {
-      return res.status(400).json({ message: 'Missing code in callback' });
-    }
-    try {
-      const { tokens } = await oAuth2Client.getToken(code);
-      oAuth2Client.setCredentials(tokens);
-      const oauth2 = google.oauth2({ version: 'v2', auth: oAuth2Client });
-      const userInfo = await oauth2.userinfo.get();
-      const googleEmail = userInfo.data.email;
-      const user = await User.findOne({ where: { email: googleEmail }, include: [{ model: Role }] });
-      if (!user) {
-        const errorMessage = 'Email not found. Please contact administrators for registration';
-        return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
-      }
-      if (!googleSignInRoles.includes(user.Role.name)) {
-        const errorMessage = 'Your role does not support Google Sign-In. Please use email and password to log in.';
-        return res.redirect(`${process.env.FRONTEND_URL}/login?error=${encodeURIComponent(errorMessage)}`);
-      }
-      await user.update({
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token || null,
-        expiry_date: tokens.expiry_date ? new Date(tokens.expiry_date) : null
-      });
-      if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not set');
-        return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
-      }
-      const { encryptedToken, exp } = generateEncryptedAccessToken(user, req);
-      const refreshToken = generateRefreshToken();
-      await redisClient.set(`refresh:${refreshToken}`, user.id, { EX: 604800 });
-      const frontendUrl = process.env.FRONTEND_URL || 'https://studenttracking.in:6060';
-      return res.redirect(
-        302,
-        `${frontendUrl}/login?token=${encodeURIComponent(encryptedToken)}&expiresAt=${exp}&refreshToken=${encodeURIComponent(refreshToken)}&user=${encodeURIComponent(JSON.stringify({
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.Role.name,
-          counterId: user.CounterId,
-        }))}`
-      );
-    } catch (error) {
-      console.error('Google callback error:', error);
-      res.status(500).json({ message: 'Error in Google callback', error: error.message });
-    }
-  },
+    engine = make_engine()
+    with engine.connect() as conn:
+        user_row = find_user_row_with_refresh_token(conn)
+        if not user_row:
+            print("No user row with refresh_token found in the database. Make sure your authController stored refresh_token in the users table.")
+            sys.exit(1)
+        print("Found user row:", user_row.get("email") or user_row.get("id"))
 
-  async logout(req, res) {
-    const encryptedToken = req.headers.authorization?.split(' ')[1];
-    const { refreshToken } = req.body;
-    if (!encryptedToken) {
-      return res.status(400).json({ message: 'No token provided' });
-    }
-    try {
-      const bytes = CryptoJS.AES.decrypt(encryptedToken, process.env.TOKEN_ENCRYPTION_KEY);
-      const token = bytes.toString(CryptoJS.enc.Utf8);
-      if (!token) {
-        return res.status(400).json({ message: 'Invalid token' });
-      }
-      const decoded = jwt.decode(token);
-      if (!decoded || !decoded.exp) {
-        return res.status(400).json({ message: 'Invalid token' });
-      }
-      const currentTime = Math.floor(Date.now() / 1000);
-      const ttl = decoded.exp - currentTime;
-      if (ttl > 0) {
-        await redisClient.set(token, 'revoked', { EX: ttl });
-      }
-      if (refreshToken) {
-        await redisClient.del(`refresh:${refreshToken}`);
-      }
-      res.json({ message: 'Logged out successfully' });
-    } catch (error) {
-      console.error('Logout error:', error);
-      res.status(500).json({ message: 'Error logging out', error: error.message });
-    }
-  },
+    # refresh credentials using refresh_token
+    refresh_tok = user_row.get("refresh_token")
+    if not refresh_tok:
+        print("Found user but refresh_token is empty.")
+        sys.exit(1)
 
-  async getProfile(req, res) {
-    try {
-      const user = await User.findByPk(req.user.userId, {
-        include: [{ model: Role }],
-        attributes: { exclude: ['password', 'access_token', 'refresh_token', 'two_fa_secret', 'verificationToken'] }
-      });
-      res.json(user);
-    } catch (error) {
-      console.error('Get profile error:', error);
-      res.status(500).json({ message: 'Error fetching profile', error: error.message });
-    }
-  },
+    creds = Credentials(
+        token=None,
+        refresh_token=refresh_tok,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        scopes=["https://www.googleapis.com/auth/gmail.readonly"],
+    )
 
-  async forgotPassword(req, res) {
-    try {
-      const { email } = req.body;
-      if (!email) {
-        return res.status(400).json({ message: 'Email is required' });
-      }
-      const lockKey = `lock:forgot:${email.toLowerCase()}`;
-      const isLocked = await redisClient.exists(lockKey);
-      if (isLocked) {
-        return res.status(403).json({ message: 'Too many requests. Please try again later.' });
-      }
-      const user = await User.findOne({ where: { email } });
-      let emailSent = false;
-      if (user && user.password) {
-        const verificationCode = generateVerificationCode();
-        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-        const hashedCode = await bcrypt.hash(verificationCode, 10);
-        await user.update({
-          verificationToken: hashedCode,
-          tokenExpires,
-        });
-        emailSent = await sendVerificationEmail(email, verificationCode);
-      }
-      if (user && !emailSent) {
-        return res.status(500).json({ message: 'Failed to send verification email' });
-      }
-      // Always return the same message
-      return res.json({ message: 'If the email exists, a verification code has been sent', userId: user ? user.id : null });
-    } catch (error) {
-      console.error('Forgot password error:', error);
-      res.status(500).json({ message: 'Error processing forgot password request', error: error.message });
-    }
-  },
+    # Refresh to obtain access token
+    try:
+        creds.refresh(Request())
+    except Exception as e:
+        print("Failed to refresh credentials:", e)
+        sys.exit(1)
 
-  async verifyResetCode(req, res) {
-    try {
-      const { email, code } = req.body;
-      if (!email || !code) {
-        return res.status(400).json({ message: 'Email and code are required' });
-      }
-      const user = await User.findOne({ where: { email } });
-      const attemptKey = `attempt:reset:${email.toLowerCase()}`;
-      const lockKey = `lock:reset:${email.toLowerCase()}`;
-      const isLocked = await redisClient.exists(lockKey);
-      if (isLocked) {
-        return res.status(403).json({ message: 'Too many failed attempts. Please try again in 2 hours.' });
-      }
-      if (!user) {
-        let attempts = await redisClient.incr(attemptKey);
-        if (attempts === 1) {
-          await redisClient.expire(attemptKey, 3600);
-        }
-        if (attempts >= MAX_VERIFY_ATTEMPTS) {
-          await redisClient.set(lockKey, 'locked', { EX: VERIFY_LOCK_TIME });
-          await redisClient.del(attemptKey);
-        }
-        return res.status(401).json({ message: 'Invalid verification code' });
-      }
-      if (!user.verificationToken || !(await bcrypt.compare(code, user.verificationToken))) {
-        let attempts = await redisClient.incr(attemptKey);
-        if (attempts === 1) {
-          await redisClient.expire(attemptKey, 3600);
-        }
-        if (attempts >= MAX_VERIFY_ATTEMPTS) {
-          await redisClient.set(lockKey, 'locked', { EX: VERIFY_LOCK_TIME });
-          await redisClient.del(attemptKey);
-        }
-        return res.status(401).json({ message: 'Invalid verification code' });
-      }
-      if (!user.tokenExpires || new Date() > user.tokenExpires) {
-        return res.status(401).json({ message: 'Verification code has expired' });
-      }
-      await redisClient.del(attemptKey);
-      await user.update({
-        verificationToken: null,
-        tokenExpires: null,
-      });
-      if (user.two_fa_setup) {
-        return res.json({ message: '2fa_required', userId: user.id });
-      } else {
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-        await user.update({
-          verificationToken: resetToken,
-          tokenExpires,
-        });
-        return res.json({ message: 'proceed_to_reset', resetToken });
-      }
-    } catch (error) {
-      console.error('Verify reset code error:', error);
-      res.status(500).json({ message: 'Error verifying code', error: error.message });
-    }
-  },
+    service = build("gmail", "v1", credentials=creds, cache_discovery=False)
 
-  async verifyReset2FA(req, res) {
-    try {
-      const { userId, code } = req.body;
-      if (!userId || !code) {
-        return res.status(400).json({ message: 'User ID and 2FA code are required' });
-      }
-      const lockKey = `lock:reset2fa:${userId}`;
-      const isLocked = await redisClient.exists(lockKey);
-      if (isLocked) {
-        return res.status(403).json({ message: 'Too many failed attempts. Please try again in 2 hours.' });
-      }
-      const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      const attemptKey = `attempt:reset2fa:${userId}`;
-      const verified = verify2FACode({ base32: user.two_fa_secret }, code);
-      if (!verified) {
-        let attempts = await redisClient.incr(attemptKey);
-        if (attempts === 1) {
-          await redisClient.expire(attemptKey, 3600);
-        }
-        if (attempts >= MAX_2FA_ATTEMPTS) {
-          await redisClient.set(lockKey, 'locked', { EX: _2FA_LOCK_TIME });
-          await redisClient.del(attemptKey);
-        }
-        return res.status(401).json({ message: 'Invalid 2FA code' });
-      }
-      await redisClient.del(attemptKey);
-      const resetToken = crypto.randomBytes(32).toString('hex');
-      const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-      await user.update({
-        verificationToken: resetToken,
-        tokenExpires,
-      });
-      return res.json({ message: 'proceed_to_reset', resetToken });
-    } catch (error) {
-      console.error('Verify reset 2FA error:', error);
-      res.status(500).json({ message: 'Error verifying 2FA', error: error.message });
-    }
-  },
+    # find latest message
+    message_id = find_latest_message_with_csv(service)
+    if not message_id:
+        print("No matching message found (subject/from/has:attachment).")
+        sys.exit(0)
 
-  async resetPassword(req, res) {
-    try {
-      const { resetToken, newPassword } = req.body;
-      if (!resetToken || !newPassword) {
-        return res.status(400).json({ message: 'Reset token and new password are required' });
-      }
-      const user = await User.findOne({
-        where: {
-          verificationToken: resetToken,
-          tokenExpires: { [require('sequelize').Op.gt]: new Date() },
-        },
-      });
-      if (!user) {
-        return res.status(401).json({ message: 'Invalid or expired reset token' });
-      }
-      if (newPassword.length < 8) {
-        return res.status(400).json({ message: 'Password must be at least 8 characters long' });
-      }
-      const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*])/;
-      if (!passwordRegex.test(newPassword)) {
-        return res.status(400).json({ message: 'Password must include letters, numbers, and symbols' });
-      }
-      const hashedPassword = await bcrypt.hash(newPassword, 10);
-      await user.update({
-        password: hashedPassword,
-        verificationToken: null,
-        tokenExpires: null,
-      });
-      return res.json({ message: 'Password reset successfully' });
-    } catch (error) {
-      console.error('Reset password error:', error);
-      res.status(500).json({ message: 'Error resetting password', error: error.message });
-    }
-  },
+    found = find_csv_attachment_in_message(service, message_id)
+    if not found:
+        print("No CSV attachment found in the selected message.")
+        sys.exit(0)
 
-  async initiateGoogleSignIn(req, res) {
-    try {
-      const { email } = req.body;
-      if (!email) {
-        return res.status(400).json({ message: 'Email is required' });
-      }
-      const user = await User.findOne({ where: { email }, include: [{ model: Role }] });
-      let emailSent = false;
-      if (user && googleSignInRoles.includes(user.Role.name)) {
-        const verificationCode = generateVerificationCode();
-        const tokenExpires = new Date(Date.now() + 10 * 60 * 1000);
-        const hashedCode = await bcrypt.hash(verificationCode, 10);
-        await user.update({
-          verificationToken: hashedCode,
-          tokenExpires,
-        });
-        emailSent = await sendVerificationEmail(email, verificationCode);
-      }
-      if (user && !emailSent) {
-        return res.status(500).json({ message: 'Failed to send verification email' });
-      }
-      // Always return the same message to prevent enumeration
-      return res.json({ message: 'If the email is registered for Google Sign-In, a verification code has been sent', userId: user ? user.id : null });
-    } catch (error) {
-      console.error('Initiate Google Sign-In error:', error);
-      res.status(500).json({ message: 'Error initiating Google Sign-In', error: error.message });
-    }
-  },
+    filename, attachment_id = found
+    raw = download_attachment(service, message_id, attachment_id)
+    if not raw:
+        print("Failed to download attachment.")
+        sys.exit(1)
 
-  async verifyGoogleSignInCode(req, res) {
-    try {
-      const { userId, code } = req.body;
-      if (!userId || !code) {
-        return res.status(400).json({ message: 'User ID and code are required' });
-      }
-      const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      if (!user.verificationToken || !(await bcrypt.compare(code, user.verificationToken))) {
-        return res.status(401).json({ message: 'Invalid verification code' });
-      }
-      if (!user.tokenExpires || new Date() > user.tokenExpires) {
-        return res.status(401).json({ message: 'Verification code has expired' });
-      }
-      await user.update({
-        verificationToken: null,
-        tokenExpires: null,
-      });
-      return res.json({ status: 'proceed' });
-    } catch (error) {
-      console.error('Verify Google Sign-In code error:', error);
-      res.status(500).json({ message: 'Error verifying code', error: error.message });
-    }
-  }
-};
+    try:
+        # decode to text and read into pandas
+        text = raw.decode("utf-8", errors="replace")
+        df = pd.read_csv(io.StringIO(text))
+    except Exception as e:
+        print("Failed to parse CSV into DataFrame:", e)
+        sys.exit(1)
 
-module.exports = authController;
+    # determine table name
+    if TABLE_NAME:
+        table_name = TABLE_NAME
+    else:
+        # derive from subject and message date
+        subject_safe = sanitize_table_name(SEARCH_SUBJECT)
+        dt_suffix = datetime.utcnow().strftime("%Y%m%d")
+        table_name = f"{subject_safe}_{dt_suffix}"
+
+    # write to DB
+    try:
+        engine = make_engine()
+        df.to_sql(table_name, engine, if_exists=TO_SQL_IF_EXISTS, index=False)
+        print(f"Successfully wrote {len(df)} rows to table '{table_name}' (if_exists={TO_SQL_IF_EXISTS}).")
+    except Exception as e:
+        print("Failed to write DataFrame to DB:", e)
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
