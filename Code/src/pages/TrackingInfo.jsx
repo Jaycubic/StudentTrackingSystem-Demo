@@ -47,21 +47,21 @@ function TrackingInfo() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
-  const getInOutBgColor = (inout, noOfDays) => {
-    const days = noOfDays != null ? Number(noOfDays) : null;
-    if (inout === 'OUT') {
-      return 'orange.100';
-    } else if (inout === 'IN' && days != null) {
-      if (days === 0) {
-        return 'green.100';
-      } else if (days >= 1 && days <= 2) {
-        return 'yellow.100';
-      } else if (days >= 3 && days <= 5) {
-        return 'orange.100';
-      } else if (days > 5) {
-        return 'red.100';
-      }
-    }
+  // NEW: IN/OUT coloring logic — OUT => red, IN => green, no punch/other => blue
+  const getInOutBgColor = (inout) => {
+    if (inout === 'OUT') return 'red.100';
+    if (inout === 'IN') return 'green.100';
+    return 'blue.100';
+  };
+
+  // NEW: NoOfDays coloring logic — 0 or 1 => green, 2 => orange, >=3 => red
+  const getDaysBgColor = (noOfDays) => {
+    if (noOfDays == null || noOfDays === '') return 'inherit';
+    const n = Number(noOfDays);
+    if (Number.isNaN(n)) return 'inherit';
+    if (n === 0 || n === 1) return 'green.100';
+    if (n === 2) return 'orange.100';
+    if (n >= 3) return 'red.100';
     return 'inherit';
   };
 
@@ -196,10 +196,20 @@ function TrackingInfo() {
                             <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
                           </VStack>
                         </Td>
-                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)} textAlign="center">
+                        {/* IN/OUT column now uses updated coloring (red/green/blue) */}
+                        <Td
+                          borderColor={borderColor}
+                          bg={getInOutBgColor(student.INOUT)}
+                          textAlign="center"
+                        >
                           <Text fontSize="sm" color={textColor}>{student.INOUT || 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor} textAlign="center">
+                        {/* No of Days column now uses new days coloring */}
+                        <Td
+                          borderColor={borderColor}
+                          textAlign="center"
+                          bg={getDaysBgColor(student.NoOfDays)}
+                        >
                           <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
@@ -234,10 +244,13 @@ function TrackingInfo() {
                         <Text fontWeight="medium">{student.StudentName || 'N/A'}</Text>
                         <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
                       </VStack>
-                      <Box bg={getInOutBgColor(student.INOUT, student.NoOfDays)} p={1} borderRadius="md">
+                      <Box bg={getInOutBgColor(student.INOUT)} p={1} borderRadius="md">
                         <Text fontSize="sm" color={textColor}>IN/OUT: {student.INOUT || 'N/A'}</Text>
                       </Box>
-                      <Text fontSize="sm">Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
+                      {/* Mobile: show Days with same background color as table */}
+                      <Box w="100%" bg={getDaysBgColor(student.NoOfDays)} borderRadius="md" p={1}>
+                        <Text fontSize="sm" textAlign="center" color={textColor}>Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
+                      </Box>
                       <Text fontSize="sm">Device: {student.DeviceName || 'N/A'}</Text>
                       <Text fontSize="sm">Last Punch: {student.LastPunchDate || 'N/A'}</Text>
                       <Text fontSize="sm">Device ID: {student.DeviceId || 'N/A'}</Text>

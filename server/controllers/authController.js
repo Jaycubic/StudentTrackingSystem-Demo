@@ -110,7 +110,7 @@ const generateEncryptedAccessToken = (user, req) => {
     role: user.Role.name,
     fpHash: fingerprintHash
   };
-  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '15m' });
+  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
   const decoded = jwt.decode(token);
   const exp = decoded.exp;
   if (!process.env.TOKEN_ENCRYPTION_KEY) {

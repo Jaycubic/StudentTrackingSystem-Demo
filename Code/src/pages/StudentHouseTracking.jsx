@@ -79,20 +79,28 @@ function StudentHouseTracking() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
-  const getInOutBgColor = (inout, noOfDays) => {
+  // NEW: IN/OUT coloring logic (IN -> green, OUT -> red, NO PUNCH/other -> blue)
+  const getInOutBgColor = (inout) => {
     if (inout === 'OUT') {
-      return 'orange.100';
-    } else if (inout === 'IN' && noOfDays != null) {
-      if (noOfDays === 0) {
-        return 'green.100';
-      } else if (noOfDays >= 1 && noOfDays <= 2) {
-        return 'yellow.100';
-      } else if (noOfDays >= 3 && noOfDays <= 5) {
-        return 'orange.100';
-      } else if (noOfDays > 5) {
-        return 'red.100';
-      }
+      return 'red.100';
+    } else if (inout === 'IN') {
+      return 'green.100';
+    } else {
+      // covers null/undefined/empty/'NO PUNCH' etc.
+      return 'blue.100';
     }
+  };
+
+  // NEW: NoOfDays coloring logic moved here (0/1 -> green, 2 -> orange, >=3 -> red)
+  const getDaysBgColor = (noOfDays) => {
+    if (noOfDays == null || noOfDays === '') {
+      return 'inherit';
+    }
+    const n = Number(noOfDays);
+    if (Number.isNaN(n)) return 'inherit';
+    if (n === 0 || n === 1) return 'green.100';
+    if (n === 2) return 'orange.100';
+    if (n >= 3) return 'red.100';
     return 'inherit';
   };
 
@@ -184,7 +192,7 @@ function StudentHouseTracking() {
         title: 'Error',
         description: error.message,
         status: 'error',
-        duration3000,
+        duration: 3000,
       });
     }
   };
@@ -387,10 +395,12 @@ function StudentHouseTracking() {
                         <Td borderColor={borderColor}>
                           <Text fontSize="sm" color={textColor}>{student.HouseCategory || 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor} textAlign="center">
+                        {/* No of Days column now uses getDaysBgColor */}
+                        <Td borderColor={borderColor} textAlign="center" bg={getDaysBgColor(student.NoOfDays)}>
                           <Text fontSize="sm" color={textColor}>{student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                         </Td>
-                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT, student.NoOfDays)} textAlign="center">
+                        {/* IN/OUT column now uses simplified IN/OUT coloring */}
+                        <Td borderColor={borderColor} bg={getInOutBgColor(student.INOUT)} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.INOUT || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
@@ -442,7 +452,7 @@ function StudentHouseTracking() {
                       <Text fontSize="sm">Block: {student.HousingBlock || 'N/A'}</Text>
                       <Text fontSize="sm">House Category: {student.HouseCategory || 'N/A'}</Text>
                       <Text fontSize="sm">Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
-                      <Text fontSize="sm" bg={getInOutBgColor(student.INOUT, student.NoOfDays)}>
+                      <Text fontSize="sm" bg={getInOutBgColor(student.INOUT)}>
                         IN/OUT: {student.INOUT || 'N/A'}
                       </Text>
                       <HStack spacing={2}>
