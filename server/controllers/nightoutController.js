@@ -61,7 +61,7 @@ if (EMAIL_USER && EMAIL_PASS) {
   console.warn('EMAIL_USER / EMAIL_PASS not set — send-email functionality disabled.');
 }
 
-// -------------------- helpers (same logic as before) --------------------
+// -------------------- helpers --------------------
 
 function parseDateText(s) {
   if (!s) return null;
@@ -278,7 +278,7 @@ async function processNightoutReportsHandler(req, res) {
   }
 }
 
-// -------------------- NEW/UPDATED: LIST + ENQUEUE + SEND-WORKER --------------------
+// -------------------- LIST + ENQUEUE + SEND-WORKER --------------------
 
 /**
  * GET /api/nightout/logs
@@ -327,29 +327,30 @@ async function getNightoutLogs(req, res) {
     const total = parseInt(countRes[0] && countRes[0].cnt ? countRes[0].cnt : 0, 10);
 
     // Select rows (alias columns to consistent camelCase / keys)
+    // NOTE: alias identifiers are backticked to avoid SQL parser issues.
     const selectSQL = `
       SELECT
-        id,
-        \`CVUE Student Number\` AS cvue,
-        \`Student Name\` AS studentName,
-        \`Batch\` AS batch,
-        \`Return Date\` AS returnDate,
-        \`Departure Date\` AS departureDate,
-        \`Purpose Of The Visit\` AS purposeOfTheVisit,
-        \`RC Email\` AS rcEmail,
-        \`Date/Time Opened\` AS dateTimeOpened,
-        \`IN-OUT\` AS inOut,
-        \`Device Name\` AS deviceName,
-        \`DeviceId\` AS deviceId,
-        \`Last Punch Date\` AS lastPunchDate,
-        createdAt
+        \`id\` AS \`id\`,
+        \`CVUE Student Number\` AS \`cvue\`,
+        \`Student Name\` AS \`studentName\`,
+        \`Batch\` AS \`batch\`,
+        \`Return Date\` AS \`returnDate\`,
+        \`Departure Date\` AS \`departureDate\`,
+        \`Purpose Of The Visit\` AS \`purposeOfTheVisit\`,
+        \`RC Email\` AS \`rcEmail\`,
+        \`Date/Time Opened\` AS \`dateTimeOpened\`,
+        \`IN-OUT\` AS \`inOut\`,
+        \`Device Name\` AS \`deviceName\`,
+        \`DeviceId\` AS \`deviceId\`,
+        \`Last Punch Date\` AS \`lastPunchDate\`,
+        \`createdAt\` AS \`createdAt\`
       FROM \`NightoutLogs\`
       WHERE ${whereSQL}
-      ORDER BY createdAt DESC
+      ORDER BY \`createdAt\` DESC
       LIMIT :limit OFFSET :offset
     `;
     const rows = await sequelize.query(selectSQL, {
-      replacements: Object.assign({}, replacements, { limit, offset }),
+      replacements: Object.assign({}, replacements, { limit: Number(limit), offset: Number(offset) }),
       type: QueryTypes.SELECT
     });
 
@@ -475,7 +476,6 @@ Return: ${row['Return Date'] || row.returnDate}
 IN-OUT: ${row['IN-OUT'] || row.inOut || ''}
 Last Punch: ${row['Last Punch Date'] || row.lastPunchDate || ''}
 `;
-
           const bodyHtml = `<p><strong>Student:</strong> ${row['Student Name'] || row.studentName || ''} <br/>
 <strong>CVUE:</strong> ${row['CVUE Student Number'] || row.cvueStudentNumber} <br/>
 <strong>Batch:</strong> ${row['Batch'] || row.batch} <br/>
