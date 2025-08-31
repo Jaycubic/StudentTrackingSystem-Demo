@@ -3,7 +3,7 @@ const { getIo } = require('../socket');
 const NightoutReport = require('../models/NightoutReport');
 const StudentData = require('../models/StudentData');
 const NightoutLog = require('../models/NightoutLog');
-const { Sequelize, Op } = require('sequelize');
+const { Sequelize, Op, QueryTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const redis = require('redis');
 const dayjs = require('dayjs'); // optional if installed
@@ -52,7 +52,6 @@ if (EMAIL_USER && EMAIL_PASS) {
     },
   });
 
-  // verify transporter
   transporter.verify().then(() => {
     if (process.env.DEBUG === '1') console.log('SMTP transporter verified');
   }).catch((err) => {
@@ -62,12 +61,8 @@ if (EMAIL_USER && EMAIL_PASS) {
   console.warn('EMAIL_USER / EMAIL_PASS not set — send-email functionality disabled.');
 }
 
-// -------------------- existing functions (unchanged) --------------------
-// parseDateText, processedKeyForReport, loadNightoutReports, processNightoutReports etc.
-// (I include the full original logic you provided above so the file is self-contained)
-// --------------------------------------------------------------------------------
+// -------------------- helpers (same logic as before) --------------------
 
-// Helper: parse date text (supports dd/mm/yyyy and dd/mm/yyyy hh:mm am/pm and ISO)
 function parseDateText(s) {
   if (!s) return null;
   s = String(s).trim();
@@ -130,10 +125,7 @@ async function loadNightoutReports() {
   }
 }
 
-/**
- * processNightoutReports - same logic you requested (flagging)
- * Exposed later as endpoint and programmatic function.
- */
+// processNightoutReportsInternal & wrapper (kept as you supplied)
 async function processNightoutReportsInternal() {
   const summary = { processed: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [] };
   const rows = await loadNightoutReports();
@@ -218,7 +210,7 @@ async function processNightoutReportsInternal() {
         lastPunchDate: student.LastPunchDate || student['Last Punch Date'] || null,
       };
 
-      // dedupe by checking NightoutLog
+      // dedupe by checking NightoutLog (try Date/Time Opened first, fallback to Return Date)
       let exists = null;
       try {
         exists = await NightoutLog.findOne({
@@ -286,46 +278,104 @@ async function processNightoutReportsHandler(req, res) {
   }
 }
 
-// -------------------- New: LIST + ENQUEUE + SEND-WORKER --------------------
+// -------------------- NEW/UPDATED: LIST + ENQUEUE + SEND-WORKER --------------------
 
 /**
  * GET /api/nightout/logs
- * Query params: page, limit, q (search by studentName / cvue / batch / email)
+ * Query params: page, limit, q, batch, gender
+ * Returns: { data: [...], total, page, totalPages }
  */
 async function getNightoutLogs(req, res) {
   try {
     const page = parseInt(req.query.page || '1', 10);
-    const limit = parseInt(req.query.limit || '100', 10);
+    const limit = Math.min(parseInt(req.query.limit || '100', 10), 1000);
     const offset = (page - 1) * limit;
     const q = (req.query.q || '').trim();
+    const batchFilter = (req.query.batch || '').trim();
+    const genderFilter = (req.query.gender || '').trim();
 
-    const where = {};
+    // Build WHERE and replacements safely
+    const whereParts = ['1=1'];
+    const replacements = {};
+
     if (q) {
-      // search on multiple columns
-      where[Op.or] = [
-        sequelize.where(sequelize.col('CVUE Student Number'), { [Op.like]: `%${q}%` }),
-        sequelize.where(sequelize.col('Student Name'), { [Op.like]: `%${q}%` }),
-        sequelize.where(sequelize.col('Batch'), { [Op.like]: `%${q}%` }),
-        sequelize.where(sequelize.col('Email ID'), { [Op.like]: `%${q}%` }),
-      ];
+      // search on multiple columns (string match)
+      whereParts.push(
+        `(
+          \`Student Name\` LIKE :q
+          OR \`CVUE Student Number\` LIKE :q
+          OR \`Batch\` LIKE :q
+          OR \`Email ID\` LIKE :q
+        )`
+      );
+      replacements.q = `%${q}%`;
+    }
+    if (batchFilter) {
+      whereParts.push('`Batch` = :batch');
+      replacements.batch = batchFilter;
+    }
+    if (genderFilter) {
+      whereParts.push('`Gender` = :gender');
+      replacements.gender = genderFilter;
     }
 
-    const [rows, total] = await Promise.all([
-      NightoutLog.findAll({
-        where,
-        order: [['createdAt', 'DESC']],
-        limit,
-        offset,
-        raw: true
-      }),
-      NightoutLog.count({ where })
-    ]);
+    const whereSQL = whereParts.join(' AND ');
+
+    // Count
+    const countSQL = `SELECT COUNT(*) AS cnt FROM \`NightoutLogs\` WHERE ${whereSQL}`;
+    const countRes = await sequelize.query(countSQL, { replacements, type: QueryTypes.SELECT });
+    const total = parseInt(countRes[0] && countRes[0].cnt ? countRes[0].cnt : 0, 10);
+
+    // Select rows (alias columns to consistent camelCase / keys)
+    const selectSQL = `
+      SELECT
+        id,
+        \`CVUE Student Number\` AS cvue,
+        \`Student Name\` AS studentName,
+        \`Batch\` AS batch,
+        \`Return Date\` AS returnDate,
+        \`Departure Date\` AS departureDate,
+        \`Purpose Of The Visit\` AS purposeOfTheVisit,
+        \`RC Email\` AS rcEmail,
+        \`Date/Time Opened\` AS dateTimeOpened,
+        \`IN-OUT\` AS inOut,
+        \`Device Name\` AS deviceName,
+        \`DeviceId\` AS deviceId,
+        \`Last Punch Date\` AS lastPunchDate,
+        createdAt
+      FROM \`NightoutLogs\`
+      WHERE ${whereSQL}
+      ORDER BY createdAt DESC
+      LIMIT :limit OFFSET :offset
+    `;
+    const rows = await sequelize.query(selectSQL, {
+      replacements: Object.assign({}, replacements, { limit, offset }),
+      type: QueryTypes.SELECT
+    });
+
+    // Normalize date fields (so front-end can display nicely) — keep ISO strings
+    const normalized = rows.map(r => ({
+      id: r.id,
+      cvue: r.cvue,
+      studentName: r.studentName,
+      batch: r.batch,
+      returnDate: r.returnDate,
+      departureDate: r.departureDate,
+      purposeOfTheVisit: r.purposeOfTheVisit,
+      rcEmail: r.rcEmail,
+      dateTimeOpened: r.dateTimeOpened,
+      inOut: r.inOut,
+      deviceName: r.deviceName,
+      deviceId: r.deviceId,
+      lastPunchDate: r.lastPunchDate ? (new Date(r.lastPunchDate)).toISOString() : null,
+      createdAt: r.createdAt ? (new Date(r.createdAt)).toISOString() : null
+    }));
 
     return res.json({
-      data: rows,
+      data: normalized,
       total,
       page,
-      totalPages: Math.ceil(total / limit)
+      totalPages: Math.max(1, Math.ceil(total / limit))
     });
   } catch (err) {
     console.error('getNightoutLogs error:', err);
@@ -349,7 +399,7 @@ async function enqueueSendEmails(req, res) {
       await redisClient.lPush(REDIS_SEND_QUEUE, job);
     }
 
-    // optionally notify worker immediately (it is polling)
+    // notify UI
     const io = getIo();
     io.emit('nightoutSendQueued', { count: ids.length });
 
@@ -360,10 +410,7 @@ async function enqueueSendEmails(req, res) {
   }
 }
 
-/**
- * Background worker that processes the send queue.
- * - drains up to SMTP_CONCURRENCY jobs, sends them in parallel, emits socket events for progress
- */
+// Email worker (keeps your existing behavior)
 let emailWorkerRunning = false;
 async function startEmailWorker() {
   if (emailWorkerRunning) return;
@@ -414,7 +461,7 @@ async function startEmailWorker() {
           const row = await NightoutLog.findOne({ where: { id }, raw: true });
           if (!row) throw new Error(`NightoutLog id ${id} not found`);
 
-          // build email body (simple HTML/text). Customize as needed.
+          // build email body
           const to = row['RC Email'] || row.rcEmail || row.emailId || row['Email ID'];
           if (!to) throw new Error(`No recipient email for NightoutLog id ${id}`);
 
@@ -428,6 +475,7 @@ Return: ${row['Return Date'] || row.returnDate}
 IN-OUT: ${row['IN-OUT'] || row.inOut || ''}
 Last Punch: ${row['Last Punch Date'] || row.lastPunchDate || ''}
 `;
+
           const bodyHtml = `<p><strong>Student:</strong> ${row['Student Name'] || row.studentName || ''} <br/>
 <strong>CVUE:</strong> ${row['CVUE Student Number'] || row.cvueStudentNumber} <br/>
 <strong>Batch:</strong> ${row['Batch'] || row.batch} <br/>
@@ -436,7 +484,6 @@ Last Punch: ${row['Last Punch Date'] || row.lastPunchDate || ''}
 <strong>IN-OUT:</strong> ${row['IN-OUT'] || row.inOut || ''} <br/>
 <strong>Last Punch:</strong> ${row['Last Punch Date'] || row.lastPunchDate || ''} </p>`;
 
-          // send mail via transporter
           if (!transporter) throw new Error('SMTP transporter not configured (EMAIL_USER/EMAIL_PASS missing)');
 
           const mailOptions = {
@@ -452,7 +499,6 @@ Last Punch: ${row['Last Punch Date'] || row.lastPunchDate || ''}
           // emit progress
           io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: true });
 
-          // record success by returning result
           return { id, success: true, error: null };
         } catch (err) {
           try { getIo().emit('nightoutEmailProgress', { id: jobObj && jobObj.id, index: index + 1, total, success: false, error: String(err) }); } catch (e) {}
@@ -476,7 +522,7 @@ Last Punch: ${row['Last Punch Date'] || row.lastPunchDate || ''}
   } // end while
 }
 
-// start email worker in background (no await)
+// start email worker in background
 startEmailWorker().catch((e) => {
   console.error('Failed to start email worker:', e);
 });
