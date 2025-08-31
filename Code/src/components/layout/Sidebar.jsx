@@ -95,6 +95,7 @@ function Sidebar() {
     { name: 'Parent Info', href: '/parentsinfo', icon: UsersIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
     { name: 'Tracking Info', href: '/trackinginfo', icon: MapPinIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
     { name: 'StudentStatus', href: '/studentStatus', icon: BuildingOfficeIcon, roles: ['admin', 'RC', 'user', 'AdminLite'] },
+    { name: 'StudentStatus', href: '/nightout', icon: ClipboardDocumentIcon, roles: ['admin', 'RC', 'user', 'AdminLite'] },
     { name: 'Declaration Form', href: '/declaration-form', icon: UserGroupIcon, roles: ['admin', 'Council'] },
     { name: 'IDcard generation', href: '/analytics', icon: IdentificationIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Queue Management', href: '/calendar', icon: QueueListIcon, roles: ['admin', 'AdminLite'] },
