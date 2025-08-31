@@ -65,7 +65,10 @@ function processedKeyForReport(row) {
 async function processNightoutReportsOnce() {
   const result = { checked: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [] };
   try {
-    const rows = await NightoutReport.findAll({ raw: true });
+    const rows = await NightoutReport.findAll({
+      attributes: ['caseNumber', 'studentBatch', 'contactName', 'contactEmail', 'cvueStudentNumber', 'departureDate', 'returnDate', 'purposeOfTheVisit', 'rcEmail', 'dateTimeOpened'],
+      raw: true
+    });
     if (!Array.isArray(rows) || rows.length === 0) {
       return result;
     }

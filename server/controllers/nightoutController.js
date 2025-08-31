@@ -111,13 +111,19 @@ async function loadNightoutReports() {
       if (process.env.DEBUG === '1') console.log('Loaded nightout_report rows from Redis cache');
       return JSON.parse(cached);
     }
-    const rows = await NightoutReport.findAll({ raw: true });
+    const rows = await NightoutReport.findAll({
+      attributes: ['caseNumber', 'studentBatch', 'contactName', 'contactEmail', 'cvueStudentNumber', 'departureDate', 'returnDate', 'purposeOfTheVisit', 'rcEmail', 'dateTimeOpened'],
+      raw: true
+    });
     await redisClient.setEx(REDIS_REPORTS_KEY, REPORTS_TTL, JSON.stringify(rows));
     return rows;
   } catch (e) {
     console.error('Error loading nightout reports:', e);
     try {
-      return await NightoutReport.findAll({ raw: true });
+      return await NightoutReport.findAll({
+        attributes: ['caseNumber', 'studentBatch', 'contactName', 'contactEmail', 'cvueStudentNumber', 'departureDate', 'returnDate', 'purposeOfTheVisit', 'rcEmail', 'dateTimeOpened'],
+        raw: true
+      });
     } catch (err) {
       console.error('Fallback DB read failed:', err);
       throw err;
