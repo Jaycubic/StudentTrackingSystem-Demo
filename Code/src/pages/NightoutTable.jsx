@@ -238,10 +238,9 @@ export default function NightoutTable() {
                       <VStack align="start" spacing={1}>
                         <Text fontWeight="medium">{row.studentName || 'N/A'}</Text>
                         <HStack spacing={2}>
-                          <Badge colorScheme="teal" variant="subtle">{row.inOut || 'N/A'}</Badge>
                           <Text fontSize="sm" color="gray.500">{row.gender || 'N/A'}</Text>
                           <Text fontSize="sm" color="gray.400">•</Text>
-                          <Text fontSize="sm" color="gray.500">{row.rcEmail || ''}</Text>
+                          <Text fontSize="sm" color="gray.500">{row.emailId || ''}</Text>
                         </HStack>
                       </VStack>
                     </Td>
@@ -251,7 +250,7 @@ export default function NightoutTable() {
                     <Td><Text fontSize="sm" color="gray.700">{row.returnDate || 'N/A'}</Text></Td>
                     <Td maxW="300px" whiteSpace="normal"><Text fontSize="sm">{row.purposeOfTheVisit || '-'}</Text></Td>
                     <Td><Text fontSize="sm">{fmtDateShort(row.lastPunchDate)}</Text></Td>
-                    <Td><Text fontSize="sm">{row.inOut || '-'}</Text></Td>
+                    <Td bg="red.100"><Text fontSize="sm" color="red.800">{row.inOut || '-'}</Text></Td>
                   </Tr>
                 ))}
               </Tbody>
