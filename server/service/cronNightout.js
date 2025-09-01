@@ -21,6 +21,9 @@ const redisClient = redis.createClient({ url: REDIS_URL, password: REDIS_PASS ||
 redisClient.on('error', (err) => console.error('cronNightout: Redis error', err));
 redisClient.connect().catch((e) => console.warn('cronNightout: Failed to connect to redis at startup', e));
 
+const UPDATE_WINDOW_MINUTES = parseInt(process.env.NIGHTOUT_UPDATE_WINDOW_MINUTES || '10', 10);
+const UPDATE_POLL_SECONDS = parseInt(process.env.NIGHTOUT_UPDATE_POLL_SECONDS || '30', 10);
+
 function parseDateText(s) {
   if (!s) return null;
   s = String(s).trim();
@@ -156,8 +159,6 @@ async function processNightoutReportsOnce() {
         let exists = await NightoutLog.findOne({
           where: {
             cvueStudentNumber: cvue,
-            // try matching Date/Time Opened or Return Date if provided
-            // we'll check createdAt separately in case
             [Op.or]: [
               { dateTimeOpened: String(payload.dateTimeOpened || '') },
               { returnDate: String(payload.returnDate || '') }
@@ -173,9 +174,10 @@ async function processNightoutReportsOnce() {
         }
 
         // insert
+        let createdLog = null;
         try {
           await sequelize.transaction(async (tx) => {
-            await NightoutLog.create(payload, { transaction: tx });
+            createdLog = await NightoutLog.create(payload, { transaction: tx });
           });
         } catch (e) {
           result.errors.push(`DB insert failed for CVUE ${cvue}: ${e.message || e}`);
@@ -188,7 +190,7 @@ async function processNightoutReportsOnce() {
         // emit socket event if available
         try {
           const io = getIo();
-          io.emit('nightoutFlagged', { cvue, payload });
+          io.emit('nightoutFlagged', { cvue, payload, created: createdLog });
         } catch (e) {
           // socket not ready or other problem - not fatal
         }
@@ -207,8 +209,101 @@ async function processNightoutReportsOnce() {
   return result;
 }
 
-function startNightoutCron(scheduleExpr = '*/30 * * * * *') {
-  console.log(`cronNightout: scheduling reports check with '${scheduleExpr}'`);
+/**
+ * Monitor: looks for NightoutLog entries created within last UPDATE_WINDOW_MINUTES
+ * where NightoutLog.inOut != 'IN' and checks StudentData for the matching CVUE.
+ * If StudentData.INOUT becomes 'IN' within the window, update NightoutLog.inOut to 'IN'.
+ *
+ * Runs every UPDATE_POLL_SECONDS seconds; use env vars to control window/poll interval.
+ */
+let monitorRunning = false;
+async function startNightoutUpdateMonitor() {
+  if (monitorRunning) return;
+  monitorRunning = true;
+  console.log(`cronNightout: starting monitor (window=${UPDATE_WINDOW_MINUTES}m, poll=${UPDATE_POLL_SECONDS}s)`);
+
+  async function pollOnce() {
+    try {
+      // compute threshold time
+      const now = new Date();
+      const threshold = new Date(now.getTime() - (UPDATE_WINDOW_MINUTES * 60 * 1000));
+
+      // Find candidate NightoutLog rows created within window and not already marked IN
+      // Use raw:false to get instances so we can update easily
+      const candidates = await NightoutLog.findAll({
+        where: {
+          createdAt: { [Op.gte]: threshold },
+          [Op.or]: [
+            { inOut: { [Op.ne]: 'IN' } },
+            { inOut: null }
+          ]
+        },
+        raw: false,
+        limit: 500 // safety cap
+      });
+
+      if (!Array.isArray(candidates) || candidates.length === 0) return;
+
+      for (const nlog of candidates) {
+        try {
+          const cvue = nlog.cvueStudentNumber || nlog['CVUE Student Number'] || nlog.cvue || null;
+          if (!cvue) continue;
+
+          // fetch fresh StudentData row
+          const student = await StudentData.findOne({ where: { StudentCvueNo: cvue }, raw: true });
+          if (!student) continue;
+
+          const inoutVal = student.INOUT || student['IN-OUT'] || null;
+          const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || null);
+
+          // if student became IN, update the NightoutLog inOut
+          if (normalized === 'IN') {
+            const prev = (typeof nlog.inOut === 'string') ? nlog.inOut : (nlog['IN-OUT'] || null);
+            // update in transaction to be safe
+            try {
+              await sequelize.transaction(async (tx) => {
+                nlog.inOut = 'IN';
+                // optionally add a resolvedAt if your NightoutLog model has such a field - skip if not present
+                if (nlog.set && typeof nlog.set === 'function') {
+                  // use instance.save()
+                }
+                await nlog.save({ transaction: tx });
+              });
+            } catch (e) {
+              console.warn(`cronNightout: failed to update NightoutLog id=${nlog.id} to IN`, e);
+              continue;
+            }
+
+            // emit socket event
+            try {
+              const io = getIo();
+              io.emit('nightoutUpdated', { nightoutId: nlog.id, cvue, previousInOut: prev, newInOut: 'IN' });
+            } catch (e) { /* ignore socket errors */ }
+
+            console.log(`cronNightout: NightoutLog id=${nlog.id} cvue=${cvue} updated ${prev} -> IN`);
+          }
+        } catch (inner) {
+          console.error('cronNightout: monitor inner error', inner);
+        }
+      }
+    } catch (err) {
+      console.error('cronNightout: monitor poll error', err);
+    }
+  }
+
+  // initial immediate run
+  pollOnce().catch(e => console.error('cronNightout: monitor initial run failed', e));
+
+  // schedule repeated polling
+  setInterval(() => {
+    pollOnce().catch(e => console.error('cronNightout: monitor scheduled poll failed', e));
+  }, Math.max(5000, UPDATE_POLL_SECONDS * 1000));
+}
+
+// start cron schedule & monitor
+function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '*/30 * * * * *') {
+  console.log(`cronNightout: scheduling reports check with '${scheduleExpr}'`); // default every 30 seconds
+
   // run immediately once
   processNightoutReportsOnce().then(r => {
     console.log('cronNightout: initial run result', r);
@@ -224,6 +319,9 @@ function startNightoutCron(scheduleExpr = '*/30 * * * * *') {
     }
   }, { timezone: process.env.NODE_CRON_TZ || undefined });
 
+  // start the independent monitor
+  startNightoutUpdateMonitor().catch(e => console.error('cronNightout: failed to start monitor', e));
+
   return {
     runNow: processNightoutReportsOnce
   };
@@ -231,5 +329,7 @@ function startNightoutCron(scheduleExpr = '*/30 * * * * *') {
 
 module.exports = {
   startNightoutCron,
-  processNightoutReportsOnce
+  processNightoutReportsOnce,
+  // expose monitor start if needed externally
+  startNightoutUpdateMonitor
 };

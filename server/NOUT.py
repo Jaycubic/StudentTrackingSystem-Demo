@@ -72,6 +72,11 @@ USER_ID_COL = os.getenv("USER_ID_COL", "id")
 USER_EMAIL_COL = os.getenv("USER_EMAIL_COL", "email")
 DEBUG = os.getenv("DEBUG", "0") == "1"
 
+# new: which column stores the return date (default 'return_date')
+RETURN_DATE_COL = os.getenv("RETURN_DATE_COL", "return_date")
+# new: number of days to keep relative to today (default 1 => keep >= today - 1 day)
+KEEP_DAYS = int(os.getenv("KEEP_DAYS", "1"))
+
 # smtp
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
@@ -344,6 +349,57 @@ def truncate_table(engine, table_name):
         else:
             conn.execute(text(f"DELETE FROM {table_name}"))
 
+def prune_old_rows_by_return_date(engine, table_name, return_date_col=RETURN_DATE_COL, keep_days=KEEP_DAYS):
+    """
+    Delete rows where return_date < (today - keep_days).
+    Returns number of deleted rows (int).
+    If the table doesn't contain the column, raises a ValueError.
+    """
+    # compute threshold date (in Kolkata local date)
+    now_k = datetime.now().astimezone(KOLKATA_TZ)
+    threshold_date = (now_k.date() - timedelta(days=keep_days))
+    threshold_str = threshold_date.strftime("%Y-%m-%d")
+
+    inspector = inspect(engine)
+    try:
+        cols = [c["name"] for c in inspector.get_columns(table_name)]
+    except Exception as e:
+        raise RuntimeError(f"Failed to inspect table {table_name}: {e}")
+
+    # find column name case-sensitively as reported by inspector
+    matched_col = None
+    for c in cols:
+        if c.lower() == return_date_col.lower():
+            matched_col = c
+            break
+
+    if not matched_col:
+        raise ValueError(f"Table '{table_name}' does not contain a column matching '{return_date_col}'.")
+
+    dialect = engine.dialect.name
+    # build SQL suitable per dialect (use CAST/DATE functions carefully)
+    if dialect.startswith("mysql") or dialect == "mariadb":
+        # DATE(col) is fine in MySQL
+        sql = text(f"DELETE FROM `{table_name}` WHERE DATE(`{matched_col}`) < :threshold")
+    elif dialect.startswith("postgresql"):
+        # use CAST(col AS date)
+        sql = text(f"DELETE FROM \"{table_name}\" WHERE CAST(\"{matched_col}\" AS date) < :threshold")
+    elif dialect == "sqlite":
+        # sqlite: date(col) returns 'YYYY-MM-DD' for compatible values
+        sql = text(f"DELETE FROM \"{table_name}\" WHERE date(\"{matched_col}\") < :threshold")
+    else:
+        # generic: try CAST(...)
+        sql = text(f"DELETE FROM {table_name} WHERE CAST({matched_col} AS date) < :threshold")
+
+    with engine.begin() as conn:
+        res = conn.execute(sql, {"threshold": threshold_str})
+        # rowcount may be -1 on some dialects; coerce to int if possible
+        try:
+            cnt = int(res.rowcount)
+        except Exception:
+            cnt = -1
+    return cnt
+
 def process_once(engine, force: bool = False):
     """
     Main processing routine. If force=True, import latest message even if it's not newer than meta.
@@ -450,18 +506,39 @@ def process_once(engine, force: bool = False):
     except Exception as e:
         return False, f"Failed to parse CSV into DataFrame: {e}"
 
-    # write to DB: truncate then append, fallback to replace if truncate fails
+    # write to DB: prune old rows based on return_date then append, fallback to replace if needed
     try:
         if table_name in existing_tables:
             try:
-                truncate_table(engine, table_name)
+                # Attempt to prune only the rows older than threshold (safe delete)
+                deleted = prune_old_rows_by_return_date(engine, table_name, RETURN_DATE_COL, KEEP_DAYS)
                 if DEBUG:
-                    print("Truncated", table_name)
+                    print(f"Pruned {deleted} rows from {table_name} (based on column '{RETURN_DATE_COL}', keep_days={KEEP_DAYS})")
+                # Now append new rows
                 df.to_sql(table_name, engine, if_exists="append", index=False)
-            except Exception as e_tr:
+            except ValueError as ve:
+                # missing return_date column: do NOT blindly TRUNCATE
+                # Log and append to avoid data loss; if caller really wants full truncate they can use force=True
+                msg = f"Prune skipped: {ve}. Will append instead of truncating to avoid data loss."
                 if DEBUG:
-                    print("Truncate failed, replacing instead:", e_tr)
-                df.to_sql(table_name, engine, if_exists="replace", index=False)
+                    print(msg)
+                # Optionally alert in production
+                send_alert_email("NOUT warning: prune skipped", msg)
+                df.to_sql(table_name, engine, if_exists="append", index=False)
+            except Exception as e_pr:
+                # Prune failed unexpectedly: fall back to truncation only if forced, else replace to avoid partial state
+                if DEBUG:
+                    print("Prune failed unexpectedly:", e_pr)
+                # Try a safe fallback: attempt TRUNCATE, if that fails then replace
+                try:
+                    truncate_table(engine, table_name)
+                    if DEBUG:
+                        print("Truncated", table_name, "after prune failure fallback")
+                    df.to_sql(table_name, engine, if_exists="append", index=False)
+                except Exception as e_tr:
+                    if DEBUG:
+                        print("Truncate fallback failed, replacing instead:", e_tr)
+                    df.to_sql(table_name, engine, if_exists="replace", index=False)
         else:
             # create table anew
             df.to_sql(table_name, engine, if_exists="replace", index=False)

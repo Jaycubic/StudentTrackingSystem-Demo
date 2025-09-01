@@ -3,6 +3,7 @@ const { getIo } = require('../socket');
 const NightoutReport = require('../models/NightoutReport');
 const StudentData = require('../models/StudentData');
 const NightoutLog = require('../models/NightoutLog');
+const EmailLog = require('../models/EmailLog'); // NEW model to log email attempts
 const { Sequelize, Op, QueryTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const redis = require('redis');
@@ -34,8 +35,10 @@ redisClient.connect().catch((e) => {
 // nodemailer transporter
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
-const EMAIL_USER = process.env.EMAIL_USER;
-const EMAIL_PASS = process.env.EMAIL_PASS;
+
+// Use your new env var names
+const EMAIL_USER = process.env.EMAIL_NIGHT;
+const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 
 let transporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
@@ -58,7 +61,7 @@ if (EMAIL_USER && EMAIL_PASS) {
     console.warn('SMTP transporter verify failed:', err && err.message);
   });
 } else {
-  console.warn('EMAIL_USER / EMAIL_PASS not set — send-email functionality disabled.');
+  console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — send-email functionality disabled.');
 }
 
 // -------------------- helpers --------------------
@@ -421,7 +424,7 @@ async function enqueueSendEmails(req, res) {
   }
 }
 
-// Email worker (keeps your existing behavior)
+// Email worker (keeps your existing behavior) but modified to send to parent and cc student, log EmailLog
 let emailWorkerRunning = false;
 async function startEmailWorker() {
   if (emailWorkerRunning) return;
@@ -464,6 +467,7 @@ async function startEmailWorker() {
       // send in parallel
       const promises = parsed.map(async (jobObj, index) => {
         const jobIndex = index + 1;
+        let nightoutIdForProgress = jobObj && jobObj.id;
         try {
           // fetch the NightoutLog row
           const id = parseInt(jobObj.id, 10);
@@ -472,47 +476,158 @@ async function startEmailWorker() {
           const row = await NightoutLog.findOne({ where: { id }, raw: true });
           if (!row) throw new Error(`NightoutLog id ${id} not found`);
 
-          // build email body
-          const to = row['RC Email'] || row.rcEmail || row.emailId || row['Email ID'];
-          if (!to) throw new Error(`No recipient email for NightoutLog id ${id}`);
+          // determine CVUE
+          const cvue = row['CVUE Student Number'] || row.cvueStudentNumber || row.cvue || '';
 
-          const subject = `Night-out Alert: ${row['Student Name'] || row.studentName || 'Student'} (${row['CVUE Student Number'] || row.cvueStudentNumber})`;
-          const bodyText = `
-Student: ${row['Student Name'] || row.studentName || ''}
-CVUE: ${row['CVUE Student Number'] || row.cvueStudentNumber}
-Batch: ${row['Batch'] || row.batch}
-Departure: ${row['Departure Date'] || row.departureDate}
-Return: ${row['Return Date'] || row.returnDate}
-IN-OUT: ${row['IN-OUT'] || row.inOut || ''}
-Last Punch: ${row['Last Punch Date'] || row.lastPunchDate || ''}
-`;
-          const bodyHtml = `<p><strong>Student:</strong> ${row['Student Name'] || row.studentName || ''} <br/>
-<strong>CVUE:</strong> ${row['CVUE Student Number'] || row.cvueStudentNumber} <br/>
-<strong>Batch:</strong> ${row['Batch'] || row.batch} <br/>
-<strong>Departure:</strong> ${row['Departure Date'] || row.departureDate} <br/>
-<strong>Return:</strong> ${row['Return Date'] || row.returnDate} <br/>
-<strong>IN-OUT:</strong> ${row['IN-OUT'] || row.inOut || ''} <br/>
-<strong>Last Punch:</strong> ${row['Last Punch Date'] || row.lastPunchDate || ''} </p>`;
+          // fetch student data to pick parent emails and student email
+          const student = await StudentData.findOne({ where: { StudentCvueNo: cvue }, raw: true });
 
-          if (!transporter) throw new Error('SMTP transporter not configured (EMAIL_USER/EMAIL_PASS missing)');
+          const fatherEmail = student && (student.FatherEmailID || student['Father Email ID'] || null);
+          const motherEmail = student && (student.MotherEmailID || student['Mother Email ID'] || null);
+          const studentEmail = student && (student.EmailID || student['Email ID'] || null);
+
+          // pick parent priority: father -> mother
+          const parentEmail = (fatherEmail && String(fatherEmail).trim()) ? String(fatherEmail).trim() :
+                              (motherEmail && String(motherEmail).trim()) ? String(motherEmail).trim() : null;
+
+          if (!parentEmail) {
+            const errMsg = `No parent email (father/mother) found for CVUE ${cvue} (NightoutLog id ${id})`;
+            // emit frontend progress/error
+            try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: errMsg }); } catch (e) {}
+            // persist failed EmailLog
+            try {
+              await EmailLog.create({
+                nightoutLogId: id,
+                cvue: cvue || null,
+                studentName: row['Student Name'] || row.studentName || null,
+                toEmail: null,
+                ccEmail: studentEmail || null,
+                subject: null,
+                body: null,
+                success: 0,
+                errorMessage: errMsg,
+                sentAt: new Date()
+              });
+            } catch (e) {
+              console.warn('Failed to write EmailLog for missing parent email:', e);
+            }
+            return { id, success: false, error: errMsg };
+          }
+
+          // Format return date/time for the template
+          const rawReturn = row['Return Date'] || row.returnDate || row['ReturnDate'] || null;
+          let formattedTime = '';
+          let formattedDate = '';
+          try {
+            const parsedRet = parseDateText(rawReturn) || (dayjs(rawReturn).isValid() ? dayjs(rawReturn).toDate() : null);
+            if (parsedRet) {
+              // '12:00 AM' and 'YYYY-MM-DD'
+              const dj = dayjs(parsedRet);
+              formattedTime = dj.format('hh:mm A');
+              formattedDate = dj.format('YYYY-MM-DD');
+            } else {
+              // fallback to current timestamp formatting
+              const dj = dayjs();
+              formattedTime = dj.format('hh:mm A');
+              formattedDate = dj.format('YYYY-MM-DD');
+            }
+          } catch (e) {
+            const dj = dayjs();
+            formattedTime = dj.format('hh:mm A');
+            formattedDate = dj.format('YYYY-MM-DD');
+          }
+
+          // Build email body exactly as requested
+          const bodyText = `Dear Parent,\n\nYour ward has not returned to the campus by ${formattedTime} hrs on ${formattedDate}\n\nThis is a system generated email, please do not reply to this email.\n\nFLAME University.\n${formattedTime}${formattedDate}\n`;
+          const bodyHtml = `<p>Dear Parent,</p>
+<p>Your ward has not returned to the campus by <strong>${formattedTime}</strong> hrs on <strong>${formattedDate}</strong></p>
+<p>This is a system generated email, please do not reply to this email.</p>
+<p>FLAME University.<br/>${formattedTime}${formattedDate}</p>`;
+
+          if (!transporter) throw new Error('SMTP transporter not configured (EMAIL_NIGHT/EMAIL_NIGHT_PASS missing)');
+
+          const subject = `Night-out Alert: ${row['Student Name'] || row.studentName || 'Student'} (${cvue})`;
 
           const mailOptions = {
             from: EMAIL_USER,
-            to,
+            to: parentEmail,
             subject,
             text: bodyText,
             html: bodyHtml,
           };
 
-          await transporter.sendMail(mailOptions);
+          if (studentEmail) {
+            mailOptions.cc = studentEmail;
+          }
+
+          // attempt send
+          let info;
+          try {
+            info = await transporter.sendMail(mailOptions);
+          } catch (sendErr) {
+            // log failed EmailLog
+            try {
+              await EmailLog.create({
+                nightoutLogId: id,
+                cvue: cvue || null,
+                studentName: row['Student Name'] || row.studentName || null,
+                toEmail: parentEmail,
+                ccEmail: studentEmail || null,
+                subject,
+                body: bodyText,
+                success: 0,
+                errorMessage: String(sendErr),
+                sentAt: new Date()
+              });
+            } catch (e) {
+              console.warn('Failed to write EmailLog after send failure:', e);
+            }
+            try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: String(sendErr) }); } catch (e) {}
+            return { id, success: false, error: String(sendErr) };
+          }
+
+          // log success to EmailLog
+          try {
+            await EmailLog.create({
+              nightoutLogId: id,
+              cvue: cvue || null,
+              studentName: row['Student Name'] || row.studentName || null,
+              toEmail: parentEmail,
+              ccEmail: studentEmail || null,
+              subject,
+              body: bodyText,
+              success: 1,
+              errorMessage: null,
+              sentAt: new Date()
+            });
+          } catch (e) {
+            console.warn('Failed to write EmailLog after successful send:', e);
+          }
 
           // emit progress
           io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: true });
 
-          return { id, success: true, error: null };
+          return { id, success: true, error: null, info };
         } catch (err) {
-          try { getIo().emit('nightoutEmailProgress', { id: jobObj && jobObj.id, index: index + 1, total, success: false, error: String(err) }); } catch (e) {}
-          return { id: jobObj && jobObj.id, success: false, error: String(err) };
+          try { getIo().emit('nightoutEmailProgress', { id: nightoutIdForProgress, index: index + 1, total, success: false, error: String(err) }); } catch (e) {}
+          // log generic failure
+          try {
+            await EmailLog.create({
+              nightoutLogId: nightoutIdForProgress || null,
+              cvue: null,
+              studentName: null,
+              toEmail: null,
+              ccEmail: null,
+              subject: null,
+              body: null,
+              success: 0,
+              errorMessage: String(err),
+              sentAt: new Date()
+            });
+          } catch (e) {
+            // ignore
+          }
+          return { id: nightoutIdForProgress, success: false, error: String(err) };
         }
       });
 
