@@ -15,31 +15,6 @@ const NightoutLog = sequelize.define('NightoutLog', {
     allowNull: true,
     field: 'CVUE Student Number'
   },
-  departureDate: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-    field: 'Departure Date'
-  },
-  returnDate: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-    field: 'Return Date'
-  },
-  purposeOfTheVisit: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-    field: 'Purpose Of The Visit'
-  },
-  rcEmail: {
-    type: DataTypes.STRING(255),
-    allowNull: true,
-    field: 'RC Email'
-  },
-  dateTimeOpened: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-    field: 'Date/Time Opened'
-  },
   batch: {
     type: DataTypes.STRING(255),
     allowNull: true,
@@ -79,6 +54,16 @@ const NightoutLog = sequelize.define('NightoutLog', {
     type: DataTypes.DATE,
     allowNull: true,
     field: 'Last Punch Date'
+  },
+  fatherEmailId: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+    field: 'Father Email ID'
+  },
+  motherEmailId: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+    field: 'Mother Email ID'
   },
   createdAt: {
     type: DataTypes.DATE,

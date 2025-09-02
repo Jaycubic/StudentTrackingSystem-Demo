@@ -72,8 +72,8 @@ USER_ID_COL = os.getenv("USER_ID_COL", "id")
 USER_EMAIL_COL = os.getenv("USER_EMAIL_COL", "email")
 DEBUG = os.getenv("DEBUG", "0") == "1"
 
-# new: which column stores the return date (default 'return_date')
-RETURN_DATE_COL = os.getenv("RETURN_DATE_COL", "return_date")
+# new: which column stores the return date (default 'Return Date')
+RETURN_DATE_COL = os.getenv("RETURN_DATE_COL", "Return Date")
 # new: number of days to keep relative to today (default 1 => keep >= today - 1 day)
 KEEP_DAYS = int(os.getenv("KEEP_DAYS", "1"))
 

@@ -1,7 +1,7 @@
 // server/service/cronNightout.js
 const cron = require('node-cron');
 const redis = require('redis');
-const { Op } = require('sequelize');
+const { Op, fn, col } = require('sequelize');
 const NightoutReport = require('../models/NightoutReport');
 const StudentData = require('../models/StudentData');
 const NightoutLog = require('../models/NightoutLog');
@@ -24,89 +24,64 @@ redisClient.connect().catch((e) => console.warn('cronNightout: Failed to connect
 const UPDATE_WINDOW_MINUTES = parseInt(process.env.NIGHTOUT_UPDATE_WINDOW_MINUTES || '10', 10);
 const UPDATE_POLL_SECONDS = parseInt(process.env.NIGHTOUT_UPDATE_POLL_SECONDS || '30', 10);
 
-function parseDateText(s) {
-  if (!s) return null;
-  s = String(s).trim();
-  const dmMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?:\s*([ap]m))?)?$/i);
-  if (dmMatch) {
-    try {
-      let d = parseInt(dmMatch[1], 10);
-      let m = parseInt(dmMatch[2], 10) - 1;
-      let y = parseInt(dmMatch[3], 10);
-      let hr = 0, min = 0;
-      if (dmMatch[4]) {
-        hr = parseInt(dmMatch[4], 10);
-        min = parseInt(dmMatch[5] || '0', 10);
-        const ampm = (dmMatch[6] || '').toLowerCase();
-        if (ampm === 'pm' && hr < 12) hr += 12;
-        if (ampm === 'am' && hr === 12) hr = 0;
-      }
-      return new Date(y, m, d, hr, min, 0, 0);
-    } catch (e) {
-      return null;
-    }
-  }
-  const iso = new Date(s);
-  if (!Number.isNaN(iso.getTime())) return iso;
-  try {
-    if (dayjs && typeof dayjs === 'function') {
-      const dj = dayjs(s);
-      if (dj.isValid()) return dj.toDate();
-    }
-  } catch (e) { /* ignore */ }
-  return null;
+function processedKeyForStudent(cvue, lastPunchDate) {
+  const lpdDate = dayjs ? dayjs(lastPunchDate).format('YYYY-MM-DD') : new Date(lastPunchDate).toISOString().slice(0, 10);
+  return `cvue:${String(cvue)}|lpd:${lpdDate}`;
 }
 
-function processedKeyForReport(row) {
-  const caseNo = row.caseNumber || row['Case Number'] || null;
-  if (caseNo && String(caseNo).trim() !== '') return `case:${String(caseNo).trim()}`;
-  const cvue = row.cvueStudentNumber || row['CVUE Student Number'] || row['Student Cvue No.'] || '';
-  const rdate = row.returnDate || row['Return Date'] || '';
-  return `cvue:${String(cvue)}|rd:${String(rdate)}`;
-}
-
-async function processNightoutReportsOnce() {
+async function processFlaggedStudentsForDay(targetDate) {
   const result = { checked: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [] };
   try {
-    const rows = await NightoutReport.findAll({
-      attributes: ['caseNumber', 'studentBatch', 'contactName', 'contactEmail', 'cvueStudentNumber', 'departureDate', 'returnDate', 'purposeOfTheVisit', 'rcEmail', 'dateTimeOpened'],
+    const targetDateStr = dayjs ? dayjs(targetDate).format('YYYY-MM-DD') : targetDate.toISOString().slice(0, 10);
+
+    const students = await StudentData.findAll({
+      where: {
+        [Op.and]: [
+          { INOUT: 'OUT' },
+          sequelize.where(fn('DATE', col('Last Punch Date')), targetDateStr)
+        ]
+      },
       raw: true
     });
-    if (!Array.isArray(rows) || rows.length === 0) {
+
+    if (!Array.isArray(students) || students.length === 0) {
       return result;
     }
 
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-    for (const r of rows) {
+    for (const student of students) {
       try {
         result.checked++;
-        const row = {
-          caseNumber: r.caseNumber || r['Case Number'] || null,
-          studentBatch: r.studentBatch || r['Student Batch'] || r.Batch || null,
-          contactName: r.contactName || r['Contact Name'] || null,
-          contactEmail: r.contactEmail || r['Contact: Email'] || null,
-          cvueStudentNumber: r.cvueStudentNumber || r['CVUE Student Number'] || r['Student Cvue No.'] || null,
-          departureDate: r.departureDate || r['Departure Date'] || null,
-          returnDate: r.returnDate || r['Return Date'] || null,
-          purposeOfTheVisit: r.purposeOfTheVisit || r['Purpose Of The Visit'] || null,
-          rcEmail: r.rcEmail || r['RC Email'] || null,
-          dateTimeOpened: r.dateTimeOpened || r['Date/Time Opened'] || null
-        };
+        const cvue = student.StudentCvueNo;
+        if (!cvue) {
+          result.errors.push(`Missing CVUE for student ${student.StudentName || '(no-name)'}`);
+          continue;
+        }
 
-        const retDateObj = parseDateText(row.returnDate);
-        if (!retDateObj) { result.skipped++; continue; }
-        if (retDateObj.getTime() >= todayStart.getTime()) { continue; } // not past due
+        // Normalize IN-OUT
+        const inoutVal = student.INOUT || student['IN-OUT'] || null;
+        const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || '');
+        if (normalized !== 'OUT') {
+          result.skipped++;
+          continue;
+        }
 
-        const pkey = processedKeyForReport(row);
+        // Check if has nightout request (any matching CVUE in nightout_report)
+        const requestCount = await NightoutReport.count({
+          where: { cvueStudentNumber: cvue }
+        });
+        const hasRequest = requestCount > 0;
+        if (hasRequest) {
+          result.skipped++;
+          continue;
+        }
+
+        const pkey = processedKeyForStudent(cvue, student.LastPunchDate);
 
         // Check dedupe set
         let isMember = false;
         try {
           isMember = await redisClient.sIsMember ? await redisClient.sIsMember(REDIS_PROCESSED_SET, pkey) : (await redisClient.sMembers(REDIS_PROCESSED_SET)).includes(pkey);
         } catch (e) {
-          // fallback to sMembers includes if sIsMember not exposed
           try {
             const members = await redisClient.sMembers(REDIS_PROCESSED_SET);
             isMember = members.includes(pkey);
@@ -115,54 +90,16 @@ async function processNightoutReportsOnce() {
             isMember = false;
           }
         }
-        if (isMember) { result.duplicates++; continue; }
-
-        const cvue = row.cvueStudentNumber;
-        if (!cvue) { result.errors.push(`Missing CVUE for case ${row.caseNumber || '(no-case)'}`); continue; }
-
-        // fetch student record
-        const student = await StudentData.findOne({ where: { StudentCvueNo: cvue }, raw: true });
-        if (!student) {
-          result.errors.push(`No studentdata row for CVUE ${cvue}`);
-          try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) {}
+        if (isMember) {
+          result.duplicates++;
           continue;
         }
 
-        // determine IN-OUT
-        const inoutVal = student.INOUT || student['IN-OUT'] || (student.INOUT === undefined ? null : student.INOUT);
-        const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || '');
-        if (!(normalized === 'OUT' || normalized === 'NO PUNCH')) {
-          // mark processed so we don't re-check this report; optional - we do add marker
-          try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e){}
-          continue;
-        }
-
-        // prepare payload matching NightoutLog model attributes
-        const payload = {
-          cvueStudentNumber: cvue,
-          departureDate: row.departureDate || null,
-          returnDate: row.returnDate || null,
-          purposeOfTheVisit: row.purposeOfTheVisit || null,
-          rcEmail: row.rcEmail || null,
-          dateTimeOpened: row.dateTimeOpened || null,
-          batch: student.Batch || row.studentBatch || null,
-          studentName: student.StudentName || row.contactName || null,
-          gender: student.Gender || null,
-          emailId: student.EmailID || student['Email ID'] || null,
-          inOut: inoutVal || normalized,
-          deviceName: student.DeviceName || student['Device Name'] || null,
-          deviceId: student.DeviceId || student['DeviceId'] || null,
-          lastPunchDate: student.LastPunchDate || student['Last Punch Date'] || null,
-        };
-
-        // dedupe by checking NightoutLog existence (use attribute names)
+        // dedupe by checking NightoutLog existence
         let exists = await NightoutLog.findOne({
           where: {
             cvueStudentNumber: cvue,
-            [Op.or]: [
-              { dateTimeOpened: String(payload.dateTimeOpened || '') },
-              { returnDate: String(payload.returnDate || '') }
-            ]
+            lastPunchDate: student.LastPunchDate
           },
           raw: true
         });
@@ -172,6 +109,21 @@ async function processNightoutReportsOnce() {
           result.duplicates++;
           continue;
         }
+
+        // prepare payload
+        const payload = {
+          cvueStudentNumber: cvue,
+          batch: student.Batch || null,
+          studentName: student.StudentName || null,
+          gender: student.Gender || null,
+          emailId: student.EmailID || student['Email ID'] || null,
+          inOut: 'OUT',
+          deviceName: student.DeviceName || student['Device Name'] || null,
+          deviceId: student.DeviceId || student['DeviceId'] || null,
+          lastPunchDate: student.LastPunchDate || student['Last Punch Date'] || null,
+          fatherEmailId: student.FatherEmailID || student['Father Email ID'] || null,
+          motherEmailId: student.MotherEmailID || student['Mother Email ID'] || null,
+        };
 
         // insert
         let createdLog = null;
@@ -197,7 +149,7 @@ async function processNightoutReportsOnce() {
 
         result.inserted++;
       } catch (errRow) {
-        console.error('cronNightout: error processing row', errRow);
+        console.error('cronNightout: error processing student', errRow);
         result.errors.push(String(errRow));
       }
     } // end for
@@ -209,13 +161,6 @@ async function processNightoutReportsOnce() {
   return result;
 }
 
-/**
- * Monitor: looks for NightoutLog entries created within last UPDATE_WINDOW_MINUTES
- * where NightoutLog.inOut != 'IN' and checks StudentData for the matching CVUE.
- * If StudentData.INOUT becomes 'IN' within the window, update NightoutLog.inOut to 'IN'.
- *
- * Runs every UPDATE_POLL_SECONDS seconds; use env vars to control window/poll interval.
- */
 let monitorRunning = false;
 async function startNightoutUpdateMonitor() {
   if (monitorRunning) return;
@@ -224,12 +169,9 @@ async function startNightoutUpdateMonitor() {
 
   async function pollOnce() {
     try {
-      // compute threshold time
       const now = new Date();
       const threshold = new Date(now.getTime() - (UPDATE_WINDOW_MINUTES * 60 * 1000));
 
-      // Find candidate NightoutLog rows created within window and not already marked IN
-      // Use raw:false to get instances so we can update easily
       const candidates = await NightoutLog.findAll({
         where: {
           createdAt: { [Op.gte]: threshold },
@@ -239,34 +181,27 @@ async function startNightoutUpdateMonitor() {
           ]
         },
         raw: false,
-        limit: 500 // safety cap
+        limit: 500
       });
 
       if (!Array.isArray(candidates) || candidates.length === 0) return;
 
       for (const nlog of candidates) {
         try {
-          const cvue = nlog.cvueStudentNumber || nlog['CVUE Student Number'] || nlog.cvue || null;
+          const cvue = nlog.cvueStudentNumber || nlog['CVUE Student Number'] || null;
           if (!cvue) continue;
 
-          // fetch fresh StudentData row
           const student = await StudentData.findOne({ where: { StudentCvueNo: cvue }, raw: true });
           if (!student) continue;
 
           const inoutVal = student.INOUT || student['IN-OUT'] || null;
           const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || null);
 
-          // if student became IN, update the NightoutLog inOut
           if (normalized === 'IN') {
             const prev = (typeof nlog.inOut === 'string') ? nlog.inOut : (nlog['IN-OUT'] || null);
-            // update in transaction to be safe
             try {
               await sequelize.transaction(async (tx) => {
                 nlog.inOut = 'IN';
-                // optionally add a resolvedAt if your NightoutLog model has such a field - skip if not present
-                if (nlog.set && typeof nlog.set === 'function') {
-                  // use instance.save()
-                }
                 await nlog.save({ transaction: tx });
               });
             } catch (e) {
@@ -274,7 +209,6 @@ async function startNightoutUpdateMonitor() {
               continue;
             }
 
-            // emit socket event
             try {
               const io = getIo();
               io.emit('nightoutUpdated', { nightoutId: nlog.id, cvue, previousInOut: prev, newInOut: 'IN' });
@@ -301,18 +235,22 @@ async function startNightoutUpdateMonitor() {
 }
 
 // start cron schedule & monitor
-function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '*/30 * * * * *') {
-  console.log(`cronNightout: scheduling reports check with '${scheduleExpr}'`); // default every 30 seconds
+function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '1 0 * * *') {
+  console.log(`cronNightout: scheduling flagged students check with '${scheduleExpr}'`);
 
-  // run immediately once
-  processNightoutReportsOnce().then(r => {
-    console.log('cronNightout: initial run result', r);
-  }).catch(e => console.error('cronNightout: initial run failed', e));
+  // Initial run for yesterday
+  const now = new Date();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  processFlaggedStudentsForDay(yesterday).then(r => {
+    console.log('cronNightout: initial run for yesterday result', r);
+  }).catch(e => console.error('cronNightout: initial run for yesterday failed', e));
 
-  // schedule repeating job
+  // Schedule repeating job at 12:01 AM
   cron.schedule(scheduleExpr, async () => {
     try {
-      const res = await processNightoutReportsOnce();
+      const runDate = new Date();
+      const previousDay = new Date(runDate.getFullYear(), runDate.getMonth(), runDate.getDate() - 1);
+      const res = await processFlaggedStudentsForDay(previousDay);
       if (process.env.DEBUG === '1') console.log('cronNightout: scheduled run result', res);
     } catch (err) {
       console.error('cronNightout: scheduled run error', err);
@@ -323,13 +261,12 @@ function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '*/3
   startNightoutUpdateMonitor().catch(e => console.error('cronNightout: failed to start monitor', e));
 
   return {
-    runNow: processNightoutReportsOnce
+    runNow: processFlaggedStudentsForDay
   };
 }
 
 module.exports = {
   startNightoutCron,
-  processNightoutReportsOnce,
-  // expose monitor start if needed externally
+  processFlaggedStudentsForDay,
   startNightoutUpdateMonitor
 };

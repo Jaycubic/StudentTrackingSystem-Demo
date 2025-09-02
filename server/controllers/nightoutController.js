@@ -1,7 +1,5 @@
 // controllers/nightoutController.js
 const { getIo } = require('../socket');
-const NightoutReport = require('../models/NightoutReport');
-const StudentData = require('../models/StudentData');
 const NightoutLog = require('../models/NightoutLog');
 const EmailLog = require('../models/EmailLog'); // NEW model to log email attempts
 const { Sequelize, Op, QueryTypes } = require('sequelize');
@@ -13,10 +11,6 @@ require('dotenv').config();
 
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
 const REDIS_PASSWORD = process.env.REDIS_PASSWORD || undefined;
-
-const REDIS_REPORTS_KEY = 'nightout:reports';
-const REDIS_PROCESSED_SET = 'nightout:processed';
-const REPORTS_TTL = 300; // seconds
 
 // Queue keys
 const REDIS_SEND_QUEUE = 'nightout:send_queue';
@@ -62,229 +56,6 @@ if (EMAIL_USER && EMAIL_PASS) {
   });
 } else {
   console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — send-email functionality disabled.');
-}
-
-// -------------------- helpers --------------------
-
-function parseDateText(s) {
-  if (!s) return null;
-  s = String(s).trim();
-  const dmMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?:\s*([ap]m))?)?$/i);
-  if (dmMatch) {
-    try {
-      let d = parseInt(dmMatch[1], 10);
-      let m = parseInt(dmMatch[2], 10) - 1;
-      let y = parseInt(dmMatch[3], 10);
-      let hr = 0, min = 0;
-      if (dmMatch[4]) {
-        hr = parseInt(dmMatch[4], 10);
-        min = parseInt(dmMatch[5] || '0', 10);
-        const ampm = (dmMatch[6] || '').toLowerCase();
-        if (ampm === 'pm' && hr < 12) hr += 12;
-        if (ampm === 'am' && hr === 12) hr = 0;
-      }
-      return new Date(y, m, d, hr, min, 0, 0);
-    } catch (e) {
-      return null;
-    }
-  }
-  const iso = new Date(s);
-  if (!Number.isNaN(iso.getTime())) return iso;
-  try {
-    if (dayjs && typeof dayjs === 'function') {
-      const dj = dayjs(s);
-      if (dj.isValid()) return dj.toDate();
-    }
-  } catch (e) {}
-  return null;
-}
-
-function processedKeyForReport(row) {
-  const caseNo = row.caseNumber || row['Case Number'] || null;
-  if (caseNo && String(caseNo).trim() !== '') return `case:${String(caseNo).trim()}`;
-  const cvue = row.cvueStudentNumber || row['CVUE Student Number'] || '';
-  const rdate = row.returnDate || row['Return Date'] || '';
-  return `cvue:${String(cvue)}|rd:${String(rdate)}`;
-}
-
-async function loadNightoutReports() {
-  try {
-    const cached = await redisClient.get(REDIS_REPORTS_KEY);
-    if (cached) {
-      if (process.env.DEBUG === '1') console.log('Loaded nightout_report rows from Redis cache');
-      return JSON.parse(cached);
-    }
-    const rows = await NightoutReport.findAll({
-      attributes: ['caseNumber', 'studentBatch', 'contactName', 'contactEmail', 'cvueStudentNumber', 'departureDate', 'returnDate', 'purposeOfTheVisit', 'rcEmail', 'dateTimeOpened'],
-      raw: true
-    });
-    await redisClient.setEx(REDIS_REPORTS_KEY, REPORTS_TTL, JSON.stringify(rows));
-    return rows;
-  } catch (e) {
-    console.error('Error loading nightout reports:', e);
-    try {
-      return await NightoutReport.findAll({
-        attributes: ['caseNumber', 'studentBatch', 'contactName', 'contactEmail', 'cvueStudentNumber', 'departureDate', 'returnDate', 'purposeOfTheVisit', 'rcEmail', 'dateTimeOpened'],
-        raw: true
-      });
-    } catch (err) {
-      console.error('Fallback DB read failed:', err);
-      throw err;
-    }
-  }
-}
-
-// processNightoutReportsInternal & wrapper (kept as you supplied)
-async function processNightoutReportsInternal() {
-  const summary = { processed: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [] };
-  const rows = await loadNightoutReports();
-  if (!Array.isArray(rows) || rows.length === 0) {
-    return { message: 'No rows found in nightout_report', summary };
-  }
-
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-  for (const r of rows) {
-    try {
-      const row = {
-        caseNumber: r.caseNumber || r['Case Number'] || null,
-        studentBatch: r.studentBatch || r['Student Batch'] || r.Batch || null,
-        contactName: r.contactName || r['Contact Name'] || null,
-        contactEmail: r.contactEmail || r['Contact: Email'] || null,
-        cvueStudentNumber: r.cvueStudentNumber || r['CVUE Student Number'] || r['Student Cvue No.'] || null,
-        departureDate: r.departureDate || r['Departure Date'] || null,
-        returnDate: r.returnDate || r['Return Date'] || null,
-        purposeOfTheVisit: r.purposeOfTheVisit || r['Purpose Of The Visit'] || null,
-        rcEmail: r.rcEmail || r['RC Email'] || null,
-        dateTimeOpened: r.dateTimeOpened || r['Date/Time Opened'] || null
-      };
-
-      const retDateObj = parseDateText(row.returnDate);
-      if (!retDateObj) { summary.skipped++; continue; }
-      if (retDateObj.getTime() >= todayStart.getTime()) { continue; } // not past due
-
-      summary.processed++;
-      const pkey = processedKeyForReport(row);
-
-      // dedupe check in redis set
-      let member = false;
-      try {
-        member = (typeof redisClient.sIsMember === 'function') ?
-          await redisClient.sIsMember(REDIS_PROCESSED_SET, pkey) :
-          (await redisClient.sMembers(REDIS_PROCESSED_SET)).includes(pkey);
-      } catch (e) {
-        try {
-          const members = await redisClient.sMembers(REDIS_PROCESSED_SET);
-          member = members.includes(pkey);
-        } catch (err) {
-          console.warn('Redis processed set read failed, continuing without dedupe set check:', err);
-          member = false;
-        }
-      }
-
-      if (member) { summary.duplicates++; continue; }
-
-      const cvue = row.cvueStudentNumber;
-      if (!cvue) { summary.errors.push(`Missing CVUE for case ${row.caseNumber || '(no-case)'}`); continue; }
-
-      const student = await StudentData.findOne({ where: { StudentCvueNo: cvue }, raw: true });
-      if (!student) {
-        summary.errors.push(`No studentdata row found for CVUE ${cvue} (case ${row.caseNumber})`);
-        await redisClient.sAdd(REDIS_PROCESSED_SET, pkey);
-        continue;
-      }
-
-      const inoutVal = student.INOUT || student['IN-OUT'] || (student.INOUT === undefined ? null : student.INOUT);
-      const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || '');
-      if (!(normalized === 'OUT' || normalized === 'NO PUNCH')) {
-        await redisClient.sAdd(REDIS_PROCESSED_SET, pkey);
-        continue;
-      }
-
-      const payload = {
-        cvueStudentNumber: cvue,
-        departureDate: row.departureDate || null,
-        returnDate: row.returnDate || null,
-        purposeOfTheVisit: row.purposeOfTheVisit || null,
-        rcEmail: row.rcEmail || null,
-        dateTimeOpened: row.dateTimeOpened || null,
-        batch: student.Batch || row.studentBatch || null,
-        studentName: student.StudentName || row.contactName || null,
-        gender: student.Gender || null,
-        emailId: student.EmailID || student['Email ID'] || null,
-        inOut: inoutVal || normalized,
-        deviceName: student.DeviceName || student['Device Name'] || null,
-        deviceId: student.DeviceId || student['DeviceId'] || null,
-        lastPunchDate: student.LastPunchDate || student['Last Punch Date'] || null,
-      };
-
-      // dedupe by checking NightoutLog (try Date/Time Opened first, fallback to Return Date)
-      let exists = null;
-      try {
-        exists = await NightoutLog.findOne({
-          where: {
-            [Op.and]: [
-              sequelize.where(sequelize.col('CVUE Student Number'), cvue),
-              sequelize.where(sequelize.col('Date/Time Opened'), String(payload.dateTimeOpened || ''))
-            ]
-          },
-          raw: true
-        });
-      } catch (e) {
-        try {
-          exists = await NightoutLog.findOne({
-            where: {
-              [Op.and]: [
-                sequelize.where(sequelize.col('CVUE Student Number'), cvue),
-                sequelize.where(sequelize.col('Return Date'), String(payload.returnDate || ''))
-              ]
-            },
-            raw: true
-          });
-        } catch (err) {
-          exists = null;
-        }
-      }
-
-      if (exists) { summary.duplicates++; await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); continue; }
-
-      let created = null;
-      try {
-        await sequelize.transaction(async (tx) => {
-          created = await NightoutLog.create(payload, { transaction: tx });
-        });
-      } catch (e) {
-        summary.errors.push(`DB insert failed for CVUE ${cvue}: ${e.message || e}`);
-        continue;
-      }
-
-      try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch (e) { console.warn('Failed to add processed marker to Redis:', e); }
-
-      try {
-        const io = getIo();
-        io.emit('nightoutFlagged', { cvue: cvue, row: created });
-      } catch (e) { console.warn('Failed to emit socket event:', e); }
-
-      summary.inserted++;
-    } catch (errRow) {
-      console.error('Error processing single nightout row:', errRow);
-      summary.errors.push(String(errRow));
-    }
-  }
-
-  return { message: `Processed ${summary.processed} rows`, summary };
-}
-
-// Express handler wrapper
-async function processNightoutReportsHandler(req, res) {
-  try {
-    const result = await processNightoutReportsInternal();
-    return res.json(result);
-  } catch (err) {
-    console.error('processNightoutReports failed:', err);
-    return res.status(500).json({ message: 'Processing failed', error: String(err) });
-  }
 }
 
 // -------------------- LIST + ENQUEUE + SEND-WORKER --------------------
@@ -345,15 +116,12 @@ async function getNightoutLogs(req, res) {
         \`Batch\` AS \`batch\`,
         \`Gender\` AS \`gender\`,
         \`Email ID\` AS \`emailId\`,
-        \`Return Date\` AS \`returnDate\`,
-        \`Departure Date\` AS \`departureDate\`,
-        \`Purpose Of The Visit\` AS \`purposeOfTheVisit\`,
-        \`RC Email\` AS \`rcEmail\`,
-        \`Date/Time Opened\` AS \`dateTimeOpened\`,
         \`IN-OUT\` AS \`inOut\`,
         \`Device Name\` AS \`deviceName\`,
         \`DeviceId\` AS \`deviceId\`,
         \`Last Punch Date\` AS \`lastPunchDate\`,
+        \`Father Email ID\` AS \`fatherEmailId\`,
+        \`Mother Email ID\` AS \`motherEmailId\`,
         \`createdAt\` AS \`createdAt\`
       FROM \`NightoutLogs\`
       WHERE ${whereSQL}
@@ -373,15 +141,12 @@ async function getNightoutLogs(req, res) {
       batch: r.batch,
       gender: r.gender,
       emailId: r.emailId,
-      returnDate: r.returnDate,
-      departureDate: r.departureDate,
-      purposeOfTheVisit: r.purposeOfTheVisit,
-      rcEmail: r.rcEmail,
-      dateTimeOpened: r.dateTimeOpened,
       inOut: r.inOut,
       deviceName: r.deviceName,
       deviceId: r.deviceId,
       lastPunchDate: r.lastPunchDate ? (new Date(r.lastPunchDate)).toISOString() : null,
+      fatherEmailId: r.fatherEmailId,
+      motherEmailId: r.motherEmailId,
       createdAt: r.createdAt ? (new Date(r.createdAt)).toISOString() : null
     }));
 
@@ -515,27 +280,17 @@ async function startEmailWorker() {
           }
 
           // Format return date/time for the template
-          const rawReturn = row['Return Date'] || row.returnDate || row['ReturnDate'] || null;
-          let formattedTime = '';
-          let formattedDate = '';
+          let parsedRet;
           try {
-            const parsedRet = parseDateText(rawReturn) || (dayjs(rawReturn).isValid() ? dayjs(rawReturn).toDate() : null);
-            if (parsedRet) {
-              // '12:00 AM' and 'YYYY-MM-DD'
-              const dj = dayjs(parsedRet);
-              formattedTime = dj.format('hh:mm A');
-              formattedDate = dj.format('YYYY-MM-DD');
-            } else {
-              // fallback to current timestamp formatting
-              const dj = dayjs();
-              formattedTime = dj.format('hh:mm A');
-              formattedDate = dj.format('YYYY-MM-DD');
-            }
+            parsedRet = new Date(row.lastPunchDate || row['Last Punch Date']);
+            if (isNaN(parsedRet.getTime())) throw new Error();
+            parsedRet.setDate(parsedRet.getDate() + 1);
           } catch (e) {
-            const dj = dayjs();
-            formattedTime = dj.format('hh:mm A');
-            formattedDate = dj.format('YYYY-MM-DD');
+            parsedRet = new Date();
           }
+          const dj = dayjs(parsedRet);
+          const formattedTime = '12:00 AM';
+          const formattedDate = dj.format('YYYY-MM-DD');
 
           // Build email body exactly as requested
           const bodyText = `Dear Parent,\n\nYour ward has not returned to the campus by ${formattedTime} hrs on ${formattedDate}\n\nThis is a system generated email, please do not reply to this email.\n\nFLAME University.\n${formattedTime}${formattedDate}\n`;
@@ -654,8 +409,6 @@ startEmailWorker().catch((e) => {
 
 // Express handlers export
 module.exports = {
-  processNightoutReports: processNightoutReportsHandler,
-  processNightoutReportsNow: processNightoutReportsInternal,
   getNightoutLogs,
   enqueueSendEmails
 };

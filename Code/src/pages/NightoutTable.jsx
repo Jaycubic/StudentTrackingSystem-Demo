@@ -205,9 +205,8 @@ export default function NightoutTable() {
                   <Th color="white" borderColor="white">CVUE</Th>
                   <Th color="white" borderColor="white">Student Info</Th>
                   <Th color="white" borderColor="white">Batch</Th>
-                  <Th color="white" borderColor="white">Departure Date</Th>
-                  <Th color="white" borderColor="white">Return Date</Th>
-                  <Th color="white" borderColor="white">Purpose Of The Visit</Th>
+                  <Th color="white" borderColor="white">Father Email</Th>
+                  <Th color="white" borderColor="white">Mother Email</Th>
                   <Th color="white" borderColor="white">Last Punch Date</Th>
                   <Th color="white" borderColor="white">IN-OUT</Th>
                 </Tr>
@@ -216,13 +215,13 @@ export default function NightoutTable() {
               <Tbody>
                 {loading ? (
                   <Tr>
-                    <Td colSpan={9} textAlign="center" py={8}>
+                    <Td colSpan={8} textAlign="center" py={8}>
                       <Spinner size="sm" mr={2} /> Loading...
                     </Td>
                   </Tr>
                 ) : rows.length === 0 ? (
                   <Tr>
-                    <Td colSpan={9} textAlign="center" py={8}>No records</Td>
+                    <Td colSpan={8} textAlign="center" py={8}>No records</Td>
                   </Tr>
                 ) : rows.map(row => (
                   <Tr key={row.id} _hover={{ bg: 'gray.50' }}>
@@ -246,9 +245,8 @@ export default function NightoutTable() {
                     </Td>
 
                     <Td><Text fontSize="sm" color="gray.700">{row.batch || 'N/A'}</Text></Td>
-                    <Td><Text fontSize="sm" color="gray.700">{row.departureDate || 'N/A'}</Text></Td>
-                    <Td><Text fontSize="sm" color="gray.700">{row.returnDate || 'N/A'}</Text></Td>
-                    <Td maxW="300px" whiteSpace="normal"><Text fontSize="sm">{row.purposeOfTheVisit || '-'}</Text></Td>
+                    <Td><Text fontSize="sm" color="gray.700">{row.fatherEmailId || 'N/A'}</Text></Td>
+                    <Td><Text fontSize="sm" color="gray.700">{row.motherEmailId || 'N/A'}</Text></Td>
                     <Td><Text fontSize="sm">{fmtDateShort(row.lastPunchDate)}</Text></Td>
                     <Td bg="red.100"><Text fontSize="sm" color="red.800">{row.inOut || '-'}</Text></Td>
                   </Tr>

@@ -19,7 +19,7 @@ const startCityRCCron = require("./service/cronCityRC");
 const startStudentDetailsCron = require("./service/cronStudentDetails");
 const { startNightoutCron } = require('./service/cronNightout');
 // Import syncAttendance service
-const syncAttendance = require("./service/syncAttendance");
+//const syncAttendance = require("./service/syncAttendance");
 
 // Import your Socket setup
 const { setupSocket } = require('./socket');
@@ -161,8 +161,8 @@ const startServer = async () => {
   _server = server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
     // Start syncAttendance with Socket.IO
-    syncAttendance.setIo(io);
-    syncAttendance.startSyncAttendance();
+   // syncAttendance.setIo(io);
+   // syncAttendance.startSyncAttendance();
   });
   return _server;
 };
