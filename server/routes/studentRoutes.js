@@ -19,6 +19,7 @@ const {
   getStudentInfo,
   getHousingDetails,
   getTrackingInfo,
+  getTrackingByLastPunchDate,
   getBatches,
   getRCNames,
   getStudentPhoto,
@@ -54,6 +55,7 @@ router.get("/parents-info", getParentsInfo);
 router.get("/student-info", getStudentInfo);
 router.get("/housing-details", getHousingDetails);
 router.get("/tracking-info", getTrackingInfo);
+router.get("/tracking-by-date", getTrackingByLastPunchDate);
 router.get("/rc-names", getRCNames);
 
 // CRUD routes

@@ -35,7 +35,7 @@ function TrackingInfo() {
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [filters, setFilters] = useState({ search: '', inout: '' });
+  const [filters, setFilters] = useState({ search: '', inout: '', fromDate: '', toDate: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -129,6 +129,7 @@ function TrackingInfo() {
               />
             </ButtonGroup>
           </Flex>
+
           <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
             <InputGroup maxW={{ md: '300px' }}>
               <InputLeftElement pointerEvents="none">
@@ -149,6 +150,20 @@ function TrackingInfo() {
               <option value="IN">IN</option>
               <option value="OUT">OUT</option>
             </Select>
+
+            {/* Label placed directly above the date input (the actual filter) */}
+            <Box maxW={{ md: '200px' }}>
+              <Text color={textColor} fontSize="xs" mb={1} opacity={0.7}>
+                Filter applies to Last punch date
+              </Text>
+              <Input
+                type="date"
+                placeholder="Filter by Last punch date"
+                value={filters.fromDate}
+                onChange={e => setFilters({ ...filters, fromDate: e.target.value, toDate: e.target.value })}
+                maxW="100%"
+              />
+            </Box>
           </Stack>
           <Text color={textColor} fontSize="sm" mb={4}>
             Showing {students.length} of {totalCount} students

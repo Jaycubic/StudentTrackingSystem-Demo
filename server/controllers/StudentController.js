@@ -35,9 +35,12 @@ const getTotalStudentCount = async (req, res) => {
     const search = req.query.search || '';
     const batch = req.query.batch || '';
     const gender = req.query.gender || '';
+    const inout = req.query.inout || '';
+    const fromDate = req.query.fromDate || '';
+    const toDate = req.query.toDate || '';
 
     let whereClause = {};
-    if (search || batch || gender) {
+    if (search || batch || gender || inout || fromDate || toDate) {
       whereClause = {
         [Sequelize.Op.and]: [],
       };
@@ -63,9 +66,20 @@ const getTotalStudentCount = async (req, res) => {
       if (gender) {
         whereClause[Sequelize.Op.and].push({ Gender: gender });
       }
+
+      if (inout) {
+        whereClause[Sequelize.Op.and].push({ INOUT: inout });
+      }
+
+      if (fromDate || toDate) {
+        let dateCondition = {};
+        if (fromDate) dateCondition[Sequelize.Op.gte] = `${fromDate} 00:00:00`;
+        if (toDate) dateCondition[Sequelize.Op.lte] = `${toDate} 23:59:59`;
+        whereClause[Sequelize.Op.and].push({ LastPunchDate: dateCondition });
+      }
     }
 
-    const cachedKey = `totalStudentCount:search:${search}:batch:${batch}:gender:${gender}`;
+    const cachedKey = `totalStudentCount:search:${search}:batch:${batch}:gender:${gender}:inout:${inout}:from:${fromDate}:to:${toDate}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log('Serving totalStudentCount from Redis cache');
@@ -895,10 +909,11 @@ const getTrackingInfo = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const search = req.query.search || '';
+    const inout = req.query.inout || '';
     const limit = 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `trackingInfo:page:${page}:search:${search}`;
+    const cachedKey = `trackingInfo:page:${page}:search:${search}:inout:${inout}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving trackingInfo page ${page} with search "${search}" from Redis cache`);
@@ -918,8 +933,22 @@ const getTrackingInfo = async (req, res) => {
       };
     }
 
+    if (inout) {
+      if (Object.keys(whereClause).length === 0) {
+        whereClause = { INOUT: inout };
+      } else {
+        whereClause = {
+          [Sequelize.Op.and]: [
+            { [Sequelize.Op.or]: whereClause[Sequelize.Op.or] },
+            { INOUT: inout },
+          ]
+        };
+      }
+    }
+
     const students = await StudentData.findAll({
       attributes: [
+        'id',
         'StudentName',
         'StudentCvueNo',
         'EmailID',
@@ -942,6 +971,79 @@ const getTrackingInfo = async (req, res) => {
   } catch (error) {
     console.error('Error in getTrackingInfo:', error);
     res.status(500).json({ message: 'Failed to fetch tracking info', error: error.message });
+  }
+};
+
+const getTrackingByLastPunchDate = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const search = req.query.search || '';
+    const inout = req.query.inout || '';
+    const fromDate = req.query.fromDate || null;
+    const toDate = req.query.toDate || null;
+    const limit = 100;
+    const offset = (page - 1) * limit;
+
+    const cachedKey = `trackingByDate:page:${page}:search:${search}:inout:${inout}:from:${fromDate || ''}:to:${toDate || ''}`;
+    const cachedData = await redisClient.get(cachedKey);
+    if (cachedData) {
+      console.log(`Serving trackingByDate from Redis cache`);
+      return res.json(JSON.parse(cachedData));
+    }
+
+    let whereClause = {};
+    if (search || inout || fromDate || toDate) {
+      whereClause = { [Sequelize.Op.and]: [] };
+
+      if (search) {
+        whereClause[Sequelize.Op.and].push({
+          [Sequelize.Op.or]: [
+            { StudentName: { [Sequelize.Op.like]: `%${search}%` } },
+            { StudentCvueNo: { [Sequelize.Op.like]: `%${search}%` } },
+            { EmailID: { [Sequelize.Op.like]: `%${search}%` } },
+            { INOUT: { [Sequelize.Op.like]: `%${search}%` } },
+            { DeviceName: { [Sequelize.Op.like]: `%${search}%` } },
+          ],
+        });
+      }
+
+      if (inout) {
+        whereClause[Sequelize.Op.and].push({ INOUT: inout });
+      }
+
+      if (fromDate || toDate) {
+        let dateCondition = {};
+        if (fromDate) dateCondition[Sequelize.Op.gte] = `${fromDate} 00:00:00`;
+        if (toDate) dateCondition[Sequelize.Op.lte] = `${toDate} 23:59:59`;
+        whereClause[Sequelize.Op.and].push({ LastPunchDate: dateCondition });
+      }
+    }
+
+    const students = await StudentData.findAll({
+      attributes: [
+        'id',
+        'StudentName',
+        'StudentCvueNo',
+        'EmailID',
+        'INOUT',
+        'NoOfDays',
+        'DeviceName',
+        'LastPunchDate',
+        'DeviceId',
+      ],
+      where: whereClause,
+      raw: true,
+      limit,
+      offset,
+    });
+
+    await redisClient.setEx(cachedKey, 600, JSON.stringify(students));
+    const io = getIo();
+    io.emit('trackingByDateUpdated', { page, search, inout, fromDate, toDate, data: students });
+    res.json(students);
+  } catch (error) {
+    console.error('Error in getTrackingByLastPunchDate:', error);
+    res.status(500).json({ message: 'Failed to fetch tracking info by last punch date', error: error.message });
   }
 };
 
@@ -1040,6 +1142,7 @@ module.exports = {
   getStudentInfo,
   getHousingDetails,
   getTrackingInfo,
+  getTrackingByLastPunchDate,
   getBatches,
   getRCNames,
   getStudentPhoto,

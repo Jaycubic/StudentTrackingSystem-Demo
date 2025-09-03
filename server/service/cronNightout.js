@@ -1,4 +1,8 @@
 // server/service/cronNightout.js
+
+// Load env as early as possible so any required modules can use process.env
+require('dotenv').config();
+
 const cron = require('node-cron');
 const redis = require('redis');
 const { Op, fn, col } = require('sequelize');
@@ -11,8 +15,6 @@ const dayjs = (() => {
   try { return require('dayjs'); } catch (e) { return null; }
 })();
 
-require('dotenv').config();
-
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
 const REDIS_PASS = process.env.REDIS_PASSWORD || undefined;
 const REDIS_PROCESSED_SET = 'nightout:processed';
@@ -24,135 +26,189 @@ redisClient.connect().catch((e) => console.warn('cronNightout: Failed to connect
 const UPDATE_WINDOW_MINUTES = parseInt(process.env.NIGHTOUT_UPDATE_WINDOW_MINUTES || '10', 10);
 const UPDATE_POLL_SECONDS = parseInt(process.env.NIGHTOUT_UPDATE_POLL_SECONDS || '30', 10);
 
+// Batching size for scanning StudentData table to ensure we iterate all matching rows
+const BATCH_SIZE = parseInt(process.env.NIGHTOUT_BATCH_SIZE || '1000', 10);
+
 function processedKeyForStudent(cvue, lastPunchDate) {
   const lpdDate = dayjs ? dayjs(lastPunchDate).format('YYYY-MM-DD') : new Date(lastPunchDate).toISOString().slice(0, 10);
   return `cvue:${String(cvue)}|lpd:${lpdDate}`;
 }
 
 async function processFlaggedStudentsForDay(targetDate) {
-  const result = { checked: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [] };
+  const result = { checked: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [], skippedDetails: [] };
   try {
     const targetDateStr = dayjs ? dayjs(targetDate).format('YYYY-MM-DD') : targetDate.toISOString().slice(0, 10);
 
-    const students = await StudentData.findAll({
-      where: {
-        [Op.and]: [
-          { INOUT: 'OUT' },
-          sequelize.where(fn('DATE', col('Last Punch Date')), targetDateStr)
-        ]
-      },
-      raw: true
-    });
+    // Build the where clause once
+    const whereClause = {
+      [Op.and]: [
+        { INOUT: 'OUT' },
+        sequelize.where(fn('DATE', col('Last Punch Date')), targetDateStr)
+      ]
+    };
 
-    if (!Array.isArray(students) || students.length === 0) {
-      return result;
-    }
+    // Use batching (limit/offset) to guarantee scanning all matching rows
+    let offset = 0;
+    while (true) {
+      const students = await StudentData.findAll({
+        where: whereClause,
+        raw: true,
+        limit: BATCH_SIZE,
+        offset
+      });
 
-    for (const student of students) {
-      try {
-        result.checked++;
-        const cvue = student.StudentCvueNo;
-        if (!cvue) {
-          result.errors.push(`Missing CVUE for student ${student.StudentName || '(no-name)'}`);
-          continue;
-        }
-
-        // Normalize IN-OUT
-        const inoutVal = student.INOUT || student['IN-OUT'] || null;
-        const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || '');
-        if (normalized !== 'OUT') {
-          result.skipped++;
-          continue;
-        }
-
-        // Check if has nightout request (any matching CVUE in nightout_report)
-        const requestCount = await NightoutReport.count({
-          where: { cvueStudentNumber: cvue }
-        });
-        const hasRequest = requestCount > 0;
-        if (hasRequest) {
-          result.skipped++;
-          continue;
-        }
-
-        const pkey = processedKeyForStudent(cvue, student.LastPunchDate);
-
-        // Check dedupe set
-        let isMember = false;
-        try {
-          isMember = await redisClient.sIsMember ? await redisClient.sIsMember(REDIS_PROCESSED_SET, pkey) : (await redisClient.sMembers(REDIS_PROCESSED_SET)).includes(pkey);
-        } catch (e) {
-          try {
-            const members = await redisClient.sMembers(REDIS_PROCESSED_SET);
-            isMember = members.includes(pkey);
-          } catch (err) {
-            console.warn('cronNightout: Redis processed check failed, continuing without dedupe check', err);
-            isMember = false;
-          }
-        }
-        if (isMember) {
-          result.duplicates++;
-          continue;
-        }
-
-        // dedupe by checking NightoutLog existence
-        let exists = await NightoutLog.findOne({
-          where: {
-            cvueStudentNumber: cvue,
-            lastPunchDate: student.LastPunchDate
-          },
-          raw: true
-        });
-
-        if (exists) {
-          try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e){}
-          result.duplicates++;
-          continue;
-        }
-
-        // prepare payload
-        const payload = {
-          cvueStudentNumber: cvue,
-          batch: student.Batch || null,
-          studentName: student.StudentName || null,
-          gender: student.Gender || null,
-          emailId: student.EmailID || student['Email ID'] || null,
-          inOut: 'OUT',
-          deviceName: student.DeviceName || student['Device Name'] || null,
-          deviceId: student.DeviceId || student['DeviceId'] || null,
-          lastPunchDate: student.LastPunchDate || student['Last Punch Date'] || null,
-          fatherEmailId: student.FatherEmailID || student['Father Email ID'] || null,
-          motherEmailId: student.MotherEmailID || student['Mother Email ID'] || null,
-        };
-
-        // insert
-        let createdLog = null;
-        try {
-          await sequelize.transaction(async (tx) => {
-            createdLog = await NightoutLog.create(payload, { transaction: tx });
-          });
-        } catch (e) {
-          result.errors.push(`DB insert failed for CVUE ${cvue}: ${e.message || e}`);
-          continue;
-        }
-
-        // mark processed
-        try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) { console.warn('cronNightout: sAdd failed', e); }
-
-        // emit socket event if available
-        try {
-          const io = getIo();
-          io.emit('nightoutFlagged', { cvue, payload, created: createdLog });
-        } catch (e) {
-          // socket not ready or other problem - not fatal
-        }
-
-        result.inserted++;
-      } catch (errRow) {
-        console.error('cronNightout: error processing student', errRow);
-        result.errors.push(String(errRow));
+      if (!Array.isArray(students) || students.length === 0) {
+        break;
       }
-    } // end for
+
+      for (const student of students) {
+        try {
+          result.checked++;
+          const cvue = student.StudentCvueNo;
+
+          if (!cvue) {
+            const reason = 'missing_cvue';
+            result.skipped++;
+            result.skippedDetails.push({ cvue: null, reason, studentName: student.StudentName || null });
+            console.log(`cronNightout: skipped (no CVUE) studentName='${student.StudentName || '(no-name)'}' reason=${reason}`);
+            continue;
+          }
+
+          // Normalize IN-OUT
+          const inoutVal = student.INOUT || student['IN-OUT'] || null;
+          const normalized = (typeof inoutVal === 'string') ? inoutVal.trim().toUpperCase() : (inoutVal || '');
+          if (normalized !== 'OUT') {
+            const reason = `not_OUT (INOUT='${String(inoutVal)}')`;
+            result.skipped++;
+            result.skippedDetails.push({ cvue, reason });
+            console.log(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
+            continue;
+          }
+
+          // Check if has nightout request (any matching CVUE in nightout_report)
+          let requestCount = 0;
+          try {
+            requestCount = await NightoutReport.count({
+              where: { cvueStudentNumber: cvue }
+            });
+          } catch (e) {
+            // Counting error should be recorded but not crash whole scan
+            result.errors.push(`NightoutReport.count failed for CVUE ${cvue}: ${e.message || e}`);
+            console.error('cronNightout: NightoutReport.count error for cvue=', cvue, e);
+            continue;
+          }
+
+          const hasRequest = requestCount > 0;
+          if (hasRequest) {
+            const reason = 'existing_nightout_request';
+            result.skipped++;
+            result.skippedDetails.push({ cvue, reason });
+            console.log(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
+            continue;
+          }
+
+          const pkey = processedKeyForStudent(cvue, student.LastPunchDate);
+
+          // Check dedupe set (Redis); fallback to sMembers if sIsMember not supported
+          let isMember = false;
+          try {
+            if (redisClient.sIsMember) {
+              isMember = await redisClient.sIsMember(REDIS_PROCESSED_SET, pkey);
+            } else {
+              const members = await redisClient.sMembers(REDIS_PROCESSED_SET);
+              isMember = members.includes(pkey);
+            }
+          } catch (e) {
+            try {
+              const members = await redisClient.sMembers(REDIS_PROCESSED_SET);
+              isMember = members.includes(pkey);
+            } catch (err) {
+              console.warn('cronNightout: Redis processed check failed, continuing without dedupe check', err);
+              isMember = false;
+            }
+          }
+          if (isMember) {
+            const reason = 'redis_dedup';
+            result.duplicates++;
+            result.skippedDetails.push({ cvue, reason });
+            console.log(`cronNightout: duplicate (redis) cvue=${cvue} reason=${reason}`);
+            continue;
+          }
+
+          // dedupe by checking NightoutLog existence
+          let exists = null;
+          try {
+            exists = await NightoutLog.findOne({
+              where: {
+                cvueStudentNumber: cvue,
+                lastPunchDate: student.LastPunchDate
+              },
+              raw: true
+            });
+          } catch (e) {
+            // DB check error: record and skip this student to avoid double-inserts
+            result.errors.push(`NightoutLog.findOne failed for CVUE ${cvue}: ${e.message || e}`);
+            console.error('cronNightout: NightoutLog.findOne error for cvue=', cvue, e);
+            continue;
+          }
+
+          if (exists) {
+            try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) { /* ignore */ }
+            const reason = 'nightoutlog_exists';
+            result.duplicates++;
+            result.skippedDetails.push({ cvue, reason });
+            console.log(`cronNightout: duplicate (NightoutLog) cvue=${cvue} reason=${reason}`);
+            continue;
+          }
+
+          // prepare payload
+          const payload = {
+            cvueStudentNumber: cvue,
+            batch: student.Batch || null,
+            studentName: student.StudentName || null,
+            gender: student.Gender || null,
+            emailId: student.EmailID || student['Email ID'] || null,
+            inOut: 'OUT',
+            deviceName: student.DeviceName || student['Device Name'] || null,
+            deviceId: student.DeviceId || student['DeviceId'] || null,
+            lastPunchDate: student.LastPunchDate || student['Last Punch Date'] || null,
+            fatherEmailId: student.FatherEmailID || student['Father Email ID'] || null,
+            motherEmailId: student.MotherEmailID || student['Mother Email ID'] || null,
+          };
+
+          // insert
+          let createdLog = null;
+          try {
+            await sequelize.transaction(async (tx) => {
+              createdLog = await NightoutLog.create(payload, { transaction: tx });
+            });
+          } catch (e) {
+            result.errors.push(`DB insert failed for CVUE ${cvue}: ${e.message || e}`);
+            console.error('cronNightout: DB insert failed for cvue=', cvue, e);
+            continue;
+          }
+
+          // mark processed in redis
+          try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) { console.warn('cronNightout: sAdd failed', e); }
+
+          // emit socket event if available
+          try {
+            const io = getIo();
+            io.emit('nightoutFlagged', { cvue, payload, created: createdLog });
+          } catch (e) {
+            // socket not ready or other problem - not fatal
+          }
+
+          result.inserted++;
+        } catch (errRow) {
+          console.error('cronNightout: error processing student', errRow);
+          result.errors.push(String(errRow));
+        }
+      } // end for each student in batch
+
+      // progress offset
+      offset += students.length;
+    } // end while (batches)
   } catch (err) {
     console.error('cronNightout: main error', err);
     result.errors.push(String(err));
@@ -270,3 +326,45 @@ module.exports = {
   processFlaggedStudentsForDay,
   startNightoutUpdateMonitor
 };
+
+// --- Minimal additions below: when this file is run directly, start the cron and run immediately ---
+// These additions only run when executed directly (require.main === module) and do not alter exported behavior.
+
+if (require.main === module) {
+  // Global error logging to ensure errors are printed
+  process.on('uncaughtException', (err) => {
+    console.error('cronNightout: uncaughtException', err);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('cronNightout: unhandledRejection', reason);
+  });
+
+  const scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '1 0 * * *';
+  console.log(`cronNightout: running as script — starting cron with schedule '${scheduleExpr}'`);
+
+  // Start the cron and monitor (this will also already run the "initial run for yesterday" inside startNightoutCron)
+  startNightoutCron(scheduleExpr);
+
+  // Additionally, run an immediate manual run "right now" for both previous day (preserves existing behavior)
+  // and also for today so it truly runs immediately when you start the script.
+  (async () => {
+    try {
+      const now = new Date();
+      const previousDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      console.log('cronNightout: manual immediate run for previous day starting...');
+      const rPrev = await processFlaggedStudentsForDay(previousDay);
+      console.log('cronNightout: manual previous-day run result', rPrev);
+    } catch (e) {
+      console.error('cronNightout: manual previous-day run failed', e);
+    }
+
+    try {
+      const today = new Date();
+      console.log('cronNightout: manual immediate run for today starting...');
+      const rToday = await processFlaggedStudentsForDay(today);
+      console.log('cronNightout: manual today run result', rToday);
+    } catch (e) {
+      console.error('cronNightout: manual today run failed', e);
+    }
+  })();
+}

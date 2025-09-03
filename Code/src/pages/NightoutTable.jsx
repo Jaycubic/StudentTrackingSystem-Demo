@@ -14,20 +14,13 @@ import {
 } from '@heroicons/react/24/outline';
 import { nightoutService } from '../services/nightoutService';
 import { io } from 'socket.io-client';
-import { format } from 'date-fns';
 
 const API_WS = process.env.REACT_APP_WS_BASE || 'https://studenttracking.in:5173';
 const PAGE_LIMIT = 20;
 
 function fmtDateShort(d) {
   if (!d) return 'N/A';
-  try {
-    const dt = new Date(d);
-    if (isNaN(dt.getTime())) return d;
-    return format(dt, 'dd MMM yyyy HH:mm');
-  } catch {
-    return d;
-  }
+  return d.replace('T', ' ').slice(0, 19);
 }
 
 export default function NightoutTable() {
@@ -205,8 +198,7 @@ export default function NightoutTable() {
                   <Th color="white" borderColor="white">CVUE</Th>
                   <Th color="white" borderColor="white">Student Info</Th>
                   <Th color="white" borderColor="white">Batch</Th>
-                  <Th color="white" borderColor="white">Father Email</Th>
-                  <Th color="white" borderColor="white">Mother Email</Th>
+                  <Th color="white" borderColor="white">Parent Email Ids</Th>
                   <Th color="white" borderColor="white">Last Punch Date</Th>
                   <Th color="white" borderColor="white">IN-OUT</Th>
                 </Tr>
@@ -215,13 +207,13 @@ export default function NightoutTable() {
               <Tbody>
                 {loading ? (
                   <Tr>
-                    <Td colSpan={8} textAlign="center" py={8}>
+                    <Td colSpan={7} textAlign="center" py={8}>
                       <Spinner size="sm" mr={2} /> Loading...
                     </Td>
                   </Tr>
                 ) : rows.length === 0 ? (
                   <Tr>
-                    <Td colSpan={8} textAlign="center" py={8}>No records</Td>
+                    <Td colSpan={7} textAlign="center" py={8}>No records</Td>
                   </Tr>
                 ) : rows.map(row => (
                   <Tr key={row.id} _hover={{ bg: 'gray.50' }}>
@@ -245,8 +237,13 @@ export default function NightoutTable() {
                     </Td>
 
                     <Td><Text fontSize="sm" color="gray.700">{row.batch || 'N/A'}</Text></Td>
-                    <Td><Text fontSize="sm" color="gray.700">{row.fatherEmailId || 'N/A'}</Text></Td>
-                    <Td><Text fontSize="sm" color="gray.700">{row.motherEmailId || 'N/A'}</Text></Td>
+                    <Td>
+                      <VStack align="start" spacing={1}>
+                        {row.fatherEmailId && <Text fontSize="sm" color="gray.700">Father: {row.fatherEmailId}</Text>}
+                        {row.motherEmailId && <Text fontSize="sm" color="gray.700">Mother: {row.motherEmailId}</Text>}
+                        {!row.fatherEmailId && !row.motherEmailId && <Text fontSize="sm" color="gray.700">N/A</Text>}
+                      </VStack>
+                    </Td>
                     <Td><Text fontSize="sm">{fmtDateShort(row.lastPunchDate)}</Text></Td>
                     <Td bg="red.100"><Text fontSize="sm" color="red.800">{row.inOut || '-'}</Text></Td>
                   </Tr>
