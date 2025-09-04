@@ -3,12 +3,13 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 // NightoutReport model maps to the `nightout_report` table.
-// DB column names contain spaces/colons — we expose nice camelCase attributes
+// DB column names contain spaces — we expose camelCase attributes
 // and map them to the real column names via `field`.
 const NightoutReport = sequelize.define('NightoutReport', {
   caseNumber: {
-    type: DataTypes.TEXT,
-    allowNull: true,
+    type: DataTypes.STRING(50),
+    allowNull: false,
+    primaryKey: true,
     field: 'Case Number'
   },
   studentBatch: {
@@ -27,8 +28,6 @@ const NightoutReport = sequelize.define('NightoutReport', {
     field: 'Contact: Email'
   },
   cvueStudentNumber: {
-    // BIGINT in DB; use BIGINT in Sequelize. If numbers are very large you may
-    // prefer STRING to avoid JS integer precision issues.
     type: DataTypes.BIGINT,
     allowNull: true,
     field: 'CVUE Student Number'

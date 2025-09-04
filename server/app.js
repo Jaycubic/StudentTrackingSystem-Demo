@@ -19,6 +19,7 @@ const startCityRCCron = require("./service/cronCityRC");
 const startStudentDetailsCron = require("./service/cronStudentDetails");
 const { startNightoutCron } = require('./service/cronNightout');
 const { startNightoutBackupCron } = require('./service/cronNightoutBackup');
+const { startNightoutReportCleanup } = require('./service/cronNightoutReportCleanup');
 // Import syncAttendance service
 //const syncAttendance = require("./service/syncAttendance");
 
@@ -133,6 +134,7 @@ startStudentDetailsCron(io);
 // start with default schedule (every 30s)
 startNightoutCron();
 startNightoutBackupCron();
+startNightoutReportCleanup(); 
 // Cleanup old PDFs at midnight every day
 const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
 cron.schedule('0 0 * * *', async () => {

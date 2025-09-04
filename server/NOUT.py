@@ -379,16 +379,16 @@ def prune_old_rows_by_return_date(engine, table_name, return_date_col=RETURN_DAT
     dialect = engine.dialect.name
     # build SQL suitable per dialect (use CAST/DATE functions carefully)
     if dialect.startswith("mysql") or dialect == "mariadb":
-        # DATE(col) is fine in MySQL
-        sql = text(f"DELETE FROM `{table_name}` WHERE DATE(`{matched_col}`) < :threshold")
+        # Use STR_TO_DATE to parse 'd/m/yyyy'
+        sql = text(f"DELETE FROM `{table_name}` WHERE STR_TO_DATE(`{matched_col}`, '%d/%m/%Y') < :threshold")
     elif dialect.startswith("postgresql"):
-        # use CAST(col AS date)
-        sql = text(f"DELETE FROM \"{table_name}\" WHERE CAST(\"{matched_col}\" AS date) < :threshold")
+        # use to_date for postgres
+        sql = text(f"DELETE FROM \"{table_name}\" WHERE to_date(\"{matched_col}\", 'DD/MM/YYYY') < :threshold")
     elif dialect == "sqlite":
-        # sqlite: date(col) returns 'YYYY-MM-DD' for compatible values
-        sql = text(f"DELETE FROM \"{table_name}\" WHERE date(\"{matched_col}\") < :threshold")
+        # sqlite: strftime or replace to format
+        sql = text(f"DELETE FROM \"{table_name}\" WHERE date(strftime('%Y-%m-%d', replace(replace(\"{matched_col}\", '/', '-'), '-20', ' 20')) ) < :threshold")
     else:
-        # generic: try CAST(...)
+        # generic: assume CAST works with format
         sql = text(f"DELETE FROM {table_name} WHERE CAST({matched_col} AS date) < :threshold")
 
     with engine.begin() as conn:
@@ -587,6 +587,21 @@ def worker_loop():
         with status_lock:
             status.update(last_status="error", last_error=msg)
         return
+
+    # Startup prune
+    if TABLE_NAME:
+        table_name = TABLE_NAME
+        try:
+            inspector = inspect(engine)
+            if table_name in inspector.get_table_names():
+                deleted = prune_old_rows_by_return_date(engine, table_name)
+                print(f"Startup prune: deleted {deleted} rows from {table_name}")
+            else:
+                print(f"Startup prune skipped: table {table_name} does not exist")
+        except Exception as e:
+            msg = f"Startup prune failed: {e}"
+            print(msg)
+            send_alert_email("NOUT startup error: prune", msg)
 
     # On startup, if target table missing -> force import even if meta says we're up-to-date
     try:
