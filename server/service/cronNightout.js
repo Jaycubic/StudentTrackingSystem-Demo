@@ -291,8 +291,13 @@ async function startNightoutUpdateMonitor() {
 }
 
 // start cron schedule & monitor
-function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '1 0 * * *') {
-  console.log(`cronNightout: scheduling flagged students check with '${scheduleExpr}'`);
+// NOTE: We force the schedule expression to run at 12:01 AM daily ('1 0 * * *')
+// and use an explicit timezone default so it runs at that local midnight regardless of system TZ.
+const FORCED_SCHEDULE_EXPR = '1 0 * * *';
+const DEFAULT_CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
+
+function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
+  console.log(`cronNightout: scheduling flagged students check with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
   // Initial run for yesterday
   const now = new Date();
@@ -301,7 +306,7 @@ function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '1 0
     console.log('cronNightout: initial run for yesterday result', r);
   }).catch(e => console.error('cronNightout: initial run for yesterday failed', e));
 
-  // Schedule repeating job at 12:01 AM
+  // Schedule repeating job at 12:01 AM (forced schedule expression)
   cron.schedule(scheduleExpr, async () => {
     try {
       const runDate = new Date();
@@ -311,7 +316,7 @@ function startNightoutCron(scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '1 0
     } catch (err) {
       console.error('cronNightout: scheduled run error', err);
     }
-  }, { timezone: process.env.NODE_CRON_TZ || undefined });
+  }, { timezone: DEFAULT_CRON_TZ });
 
   // start the independent monitor
   startNightoutUpdateMonitor().catch(e => console.error('cronNightout: failed to start monitor', e));
@@ -339,8 +344,9 @@ if (require.main === module) {
     console.error('cronNightout: unhandledRejection', reason);
   });
 
-  const scheduleExpr = process.env.CRON_SCHEDULE_EXPR || '1 0 * * *';
-  console.log(`cronNightout: running as script — starting cron with schedule '${scheduleExpr}'`);
+  // We pass the forced schedule expression here as well so running directly also uses 12:01 AM.
+  const scheduleExpr = FORCED_SCHEDULE_EXPR;
+  console.log(`cronNightout: running as script — starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
   // Start the cron and monitor (this will also already run the "initial run for yesterday" inside startNightoutCron)
   startNightoutCron(scheduleExpr);
