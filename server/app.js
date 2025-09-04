@@ -131,7 +131,7 @@ cacheGenderBatchData().then((updatedData) => {
 startCityRCCron(io);
 startStudentDetailsCron(io);
 // start with default schedule (every 30s)
-startNightoutCron('*/30 * * * * *');
+startNightoutCron();
 startNightoutBackupCron();
 // Cleanup old PDFs at midnight every day
 const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
