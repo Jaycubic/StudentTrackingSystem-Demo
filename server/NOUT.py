@@ -4,9 +4,10 @@ nout_server.py
 
 Continuous server + scheduler for nightly CSV import.
 - Exposes a Flask status endpoint on port 8050.
-- Background worker sleeps until the Asia/Kolkata window 22:50-23:10, stays active there,
-  checks frequently for the latest matching email, downloads CSV, truncates target table and writes rows.
-- Sends SMTP alert to ALERT_TO on errors.
+- Background worker sleeps until the Asia/Kolkata window 23:00-23:10, stays active there,
+  checks frequently for the latest matching email, downloads CSV, writes rows.
+- Sends SMTP alert to ALERT_TO on errors or if no new email arrives by end of window.
+- Additional monitor thread runs every 10-30 minutes to verify and insert missing records from yesterday and today.
 
 Run:
   ENV_PATH=".env" DEBUG=1 python3 nout_server.py
@@ -85,8 +86,8 @@ EMAIL_PASS = os.getenv("EMAIL_PASS")
 ALERT_TO = os.getenv("ALERT_TO", "jofrey.joseph@flame.edu.in")
 
 # behavior tuning
-ALLOWED_LAG_SECONDS = int(os.getenv("ALLOWED_LAG_SECONDS", 30 * 60))  # 30 mins
-WINDOW_START = (22, 50)
+ALLOWED_LAG_SECONDS = int(os.getenv("ALLOWED_LAG_SECONDS", 48 * 60 * 60))  # 48 hours
+WINDOW_START = (23, 0)
 WINDOW_END = (23, 10)
 POLL_INTERVAL = int(os.getenv("POLL_INTERVAL", 20))  # seconds during window
 STATUS_PORT = int(os.getenv("STATUS_PORT", 8050))
@@ -305,6 +306,28 @@ def find_latest_message_with_csv(service, user_id="me", subject=SEARCH_SUBJECT, 
             best_date = internalDate
     return best, best_date
 
+def find_latest_message_for_date(service, check_date, user_id="me", subject=SEARCH_SUBJECT, from_addr=SEARCH_FROM):
+    date_str = check_date.strftime("%Y-%m-%d")
+    next_date = check_date + timedelta(days=1)
+    next_str = next_date.strftime("%Y-%m-%d")
+    q = f'has:attachment subject:"{subject}"'
+    if from_addr:
+        q += f' from:{from_addr}'
+    q += f' after:{date_str} before:{next_str}'
+    resp = service.users().messages().list(userId=user_id, q=q, maxResults=50).execute()
+    msgs = resp.get("messages", [])
+    if not msgs:
+        return None, None
+    best = None
+    best_date = 0
+    for m in msgs:
+        msg = service.users().messages().get(userId=user_id, id=m["id"], format="metadata", metadataHeaders=[]).execute()
+        internalDate = int(msg.get("internalDate", 0))
+        if internalDate > best_date:
+            best = m["id"]
+            best_date = internalDate
+    return best, best_date
+
 def find_csv_attachment_in_message(service, message_id, user_id="me"):
     msg = service.users().messages().get(userId=user_id, id=message_id, format="full").execute()
     payload = msg.get("payload", {})
@@ -335,19 +358,6 @@ def download_attachment(service, message_id, attachment_id, user_id="me"):
 def sanitize_table_name(s):
     s = re.sub(r"[^\w]+", "_", s).strip("_").lower()
     return s or "imported_csv"
-
-def truncate_table(engine, table_name):
-    dialect = engine.dialect.name
-    with engine.begin() as conn:
-        if dialect.startswith("mysql") or dialect == "mariadb":
-            conn.execute(text(f"TRUNCATE TABLE `{table_name}`"))
-        elif dialect.startswith("postgresql"):
-            conn.execute(text(f"TRUNCATE TABLE \"{table_name}\" RESTART IDENTITY CASCADE"))
-        elif dialect == "sqlite":
-            conn.execute(text(f"DELETE FROM \"{table_name}\""))
-            conn.execute(text("VACUUM"))
-        else:
-            conn.execute(text(f"DELETE FROM {table_name}"))
 
 def process_once(engine, force: bool = False):
     """
@@ -450,8 +460,8 @@ def process_once(engine, force: bool = False):
         return False, "Downloaded attachment empty."
 
     try:
-        text = raw.decode("utf-8", errors="replace")
-        df = pd.read_csv(io.StringIO(text))
+        csv_content = raw.decode("utf-8", errors="replace")
+        df = pd.read_csv(io.StringIO(csv_content))
     except Exception as e:
         return False, f"Failed to parse CSV into DataFrame: {e}"
 
@@ -557,6 +567,8 @@ def worker_loop():
         start = now_k.replace(hour=WINDOW_START[0], minute=WINDOW_START[1], second=0, microsecond=0)
         end = now_k.replace(hour=WINDOW_END[0], minute=WINDOW_END[1], second=59, microsecond=0)
 
+        processed_new_in_window = False
+
         if start <= now_k <= end:
             if DEBUG:
                 print("In active window — polling for new email...")
@@ -584,6 +596,8 @@ def worker_loop():
                         print("Window: target table missing -> forcing import now")
 
                 ok, message = process_once(engine, force=force_now)
+                if ok:
+                    processed_new_in_window = True
                 with status_lock:
                     status["last_run"] = datetime.now().astimezone(KOLKATA_TZ).isoformat()
                     status["last_status"] = "success" if ok else "no-op"
@@ -603,6 +617,23 @@ def worker_loop():
                     status.update(last_status="error", last_error=str(e))
             time.sleep(POLL_INTERVAL)
         else:
+            # Check if we exited the window without processing a new email
+            if not processed_new_in_window:
+                # Verify if last processed is from today
+                last_internal_date = read_meta(engine)[1]
+                if last_internal_date:
+                    last_dt_k = datetime.fromtimestamp(last_internal_date / 1000.0, timezone.utc).astimezone(KOLKATA_TZ)
+                    today_str = now_k.strftime("%Y-%m-%d")
+                    last_str = last_dt_k.strftime("%Y-%m-%d")
+                    if last_str != today_str:
+                        msg = f"No new email arrived in the Gmail inbox by the end of the window ({WINDOW_END[0]:02d}:{WINDOW_END[1]:02d}). Last processed email is from {last_str}, expected for {today_str}."
+                        print(msg)
+                        send_alert_email("NOUT alert: Latest email missing", msg)
+                else:
+                    msg = f"No new email arrived in the Gmail inbox by the end of the window ({WINDOW_END[0]:02d}:{WINDOW_END[1]:02d}). No previous emails processed."
+                    print(msg)
+                    send_alert_email("NOUT alert: Latest email missing", msg)
+
             with status_lock:
                 status["running"] = False
                 status["last_status"] = "sleeping"
@@ -617,6 +648,105 @@ def worker_loop():
                 # re-evaluate (manual run-now can still trigger process_once directly)
                 if start <= now_k <= end:
                     break
+
+def monitor_loop():
+    try:
+        engine = make_engine()
+    except Exception as e:
+        msg = f"Monitor failed to create DB engine: {e}"
+        print(msg)
+        send_alert_email("NOUT monitor startup error: DB engine", msg)
+        return
+
+    while True:
+        any_insert = False
+        now_k = datetime.now(KOLKATA_TZ)
+        today = now_k.date()
+        yesterday = today - timedelta(days=1)
+        user_row = find_user_row_with_refresh_token(engine)
+        if not user_row or not user_row.get("refresh_token"):
+            print("Monitor: No refresh token")
+            time.sleep(600)
+            continue
+        refresh_tok = user_row["refresh_token"]
+        creds = Credentials(
+            token=None,
+            refresh_token=refresh_tok,
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=GOOGLE_CLIENT_ID,
+            client_secret=GOOGLE_CLIENT_SECRET,
+            scopes=["https://www.googleapis.com/auth/gmail.readonly"],
+        )
+        try:
+            creds.refresh(Request())
+        except Exception as e:
+            print(f"Monitor: Failed refresh: {e}")
+            time.sleep(600)
+            continue
+        service = build("gmail", "v1", credentials=creds, cache_discovery=False)
+        for check_date in [yesterday, today]:
+            mid, internal_ms = find_latest_message_for_date(service, check_date)
+            if not mid:
+                continue
+            found = find_csv_attachment_in_message(service, mid)
+            if not found:
+                continue
+            filename, attachment_id = found
+            raw = download_attachment(service, mid, attachment_id)
+            if not raw:
+                continue
+            csv_content = raw.decode("utf-8", errors="replace")
+            try:
+                df = pd.read_csv(io.StringIO(csv_content))
+            except Exception as e:
+                print(f"Monitor: Failed to parse CSV: {e}")
+                continue
+            if 'Case Number' not in df.columns:
+                continue
+            # If no TABLE_NAME, use date-specific table based on check_date
+            dt_suffix = check_date.strftime("%Y%m%d")
+            table_name = TABLE_NAME if TABLE_NAME else f"{sanitize_table_name(SEARCH_SUBJECT)}_{dt_suffix}"
+            try:
+                inspector = inspect(engine)
+                existing_tables = inspector.get_table_names()
+            except Exception:
+                existing_tables = []
+            try:
+                with engine.connect() as conn:
+                    result = conn.execute(text(f"SELECT `Case Number` FROM `{table_name}`"))
+                    existing_cases = set()
+                    for row in result.fetchall():
+                        if isinstance(row, tuple):
+                            existing_cases.add(row[0])
+                        elif hasattr(row, '_mapping'):
+                            existing_cases.add(row._mapping['Case Number'])
+                        else:
+                            existing_cases.add(row['Case Number'])
+            except Exception as e:
+                print(f"Monitor: Failed to query table: {e}")
+                continue
+            missing_df = df[~df['Case Number'].isin(existing_cases)]
+            if not missing_df.empty:
+                try:
+                    if_exists_mode = "append" if table_name in existing_tables else "replace"
+                    missing_df.to_sql(table_name, engine, if_exists=if_exists_mode, index=False)
+                    any_insert = True
+                    null_cases = []
+                    if RETURN_DATE_COL in missing_df.columns:
+                        null_df = missing_df[missing_df[RETURN_DATE_COL].isna()]
+                        null_cases = null_df['Case Number'].tolist()
+                    if null_cases:
+                        body = f"The following records were inserted in the nightout_report table with NULL return dates (monitor):\n" + "\n".join(null_cases)
+                        send_alert_email("NOUT warning: NULL return dates inserted (monitor)", body)
+                    # update meta if newer
+                    _, current_internal = read_meta(engine)
+                    if current_internal is None or internal_ms > current_internal:
+                        update_meta(engine, mid, internal_ms)
+                except Exception as e:
+                    print(f"Monitor: Failed to insert missing: {e}")
+                    send_alert_email("NOUT monitor insert error", str(e))
+        sleep_time = 1800 if not any_insert else 600
+        time.sleep(sleep_time)
 
 # Flask endpoints
 @app.route("/", methods=["GET"])
@@ -660,8 +790,14 @@ def start_worker_thread():
     t.start()
     return t
 
+def start_monitor_thread():
+    t = threading.Thread(target=monitor_loop, daemon=True)
+    t.start()
+    return t
+
 if __name__ == "__main__":
     # start background worker
     start_worker_thread()
+    start_monitor_thread()
     # run Flask on 8050
     app.run(host="0.0.0.0", port=STATUS_PORT)

@@ -1,11 +1,26 @@
 // services/authService.js
+import { load } from '@fingerprintjs/fingerprintjs';
+
 class AuthService {
+  async getDeviceId() {
+    let deviceId = localStorage.getItem('deviceId');
+    if (!deviceId) {
+      const fp = await load();
+      const result = await fp.get();
+      deviceId = result.visitorId;
+      localStorage.setItem('deviceId', deviceId);
+    }
+    return deviceId;
+  }
+
   async login(email, password) {
     try {
+      const deviceId = await this.getDeviceId();
       const response = await fetch('https://studenttracking.in:5173/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, deviceId }),
+        credentials: 'include',
       });
 
       const data = await response.json();
@@ -17,7 +32,6 @@ class AuthService {
         } else if (data.message === 'success') {
           localStorage.setItem('token', data.token);
           localStorage.setItem('expiresAt', data.expiresAt);
-          localStorage.setItem('refreshToken', data.refreshToken);
           localStorage.setItem('user', JSON.stringify(data.user));
           this.setAutoLogout();
           return data;
@@ -36,16 +50,60 @@ class AuthService {
     }
   }
 
-  async refresh() {
-    const refreshToken = localStorage.getItem('refreshToken');
-    if (!refreshToken) {
-      throw new Error('No refresh token available');
-    }
+  async verifyCode(userId, code) {
     try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/refresh', {
+      const deviceId = await this.getDeviceId();
+      const response = await fetch('https://studenttracking.in:5173/api/auth/verifyCode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify({ userId, code, deviceId }),
+        credentials: 'include',
+      });
+      const data = await response.json();
+      if (response.ok && data.message === 'success') {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('expiresAt', data.expiresAt);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        this.setAutoLogout();
+      }
+      return data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async verify2FA(userId, code) {
+    try {
+      const deviceId = await this.getDeviceId();
+      const response = await fetch('https://studenttracking.in:5173/api/auth/verify2FA', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, code, deviceId }),
+        credentials: 'include',
+      });
+      const data = await response.json();
+      if (response.ok && data.message === 'success') {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('expiresAt', data.expiresAt);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        this.setAutoLogout();
+      }
+      return data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async refresh() {
+    try {
+      const deviceId = await this.getDeviceId();
+      const response = await fetch('https://studenttracking.in:5173/api/auth/refresh', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-device-id': deviceId 
+        },
+        credentials: 'include',
       });
       const data = await response.json();
       if (!response.ok) {
@@ -53,7 +111,6 @@ class AuthService {
       }
       localStorage.setItem('token', data.token);
       localStorage.setItem('expiresAt', data.expiresAt);
-      localStorage.setItem('refreshToken', data.refreshToken);
       localStorage.setItem('user', JSON.stringify(data.user));
       this.setAutoLogout();
       return data;
@@ -62,7 +119,22 @@ class AuthService {
     }
   }
 
-  logout() {
+  async logout() {
+    const token = localStorage.getItem('token');
+    if (token) {
+      try {
+        await fetch('https://studenttracking.in:5173/api/auth/logout', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          credentials: 'include',
+        });
+      } catch (error) {
+        console.error('Logout error:', error);
+      }
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('expiresAt');
@@ -109,11 +181,11 @@ class AuthService {
     }
   }
 
-  init() {
+  async init() {
+    await this.getDeviceId(); // Ensure deviceId is generated
     if (this.isTokenExpired()) {
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        this.refresh().catch(() => this.logout());
+      if (localStorage.getItem('deviceId')) { // Check if we have deviceId instead of refreshToken
+        await this.refresh().catch(() => this.logout());
       } else {
         this.logout();
       }
