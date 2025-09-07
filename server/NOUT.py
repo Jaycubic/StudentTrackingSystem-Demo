@@ -731,13 +731,6 @@ def monitor_loop():
                     if_exists_mode = "append" if table_name in existing_tables else "replace"
                     missing_df.to_sql(table_name, engine, if_exists=if_exists_mode, index=False)
                     any_insert = True
-                    null_cases = []
-                    if RETURN_DATE_COL in missing_df.columns:
-                        null_df = missing_df[missing_df[RETURN_DATE_COL].isna()]
-                        null_cases = null_df['Case Number'].tolist()
-                    if null_cases:
-                        body = f"The following records were inserted in the nightout_report table with NULL return dates (monitor):\n" + "\n".join(null_cases)
-                        send_alert_email("NOUT warning: NULL return dates inserted (monitor)", body)
                     # update meta if newer
                     _, current_internal = read_meta(engine)
                     if current_internal is None or internal_ms > current_internal:
