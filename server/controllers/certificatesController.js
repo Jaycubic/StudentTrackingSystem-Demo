@@ -230,7 +230,7 @@ const triggerCertificateGeneration = async (req, res) => {
     }));
 
     // Paths
-    const templatePath = '/opt/View/StudentTrackingSystem/server/Deancertificates.pdf';
+    const templatePath = '/opt/View/StudentTrackingSystem/server/controllers/Deancertificates.pdf';
     const outputDir = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
     const outputPath = path.join(outputDir, `student_certificates_${Date.now()}.pdf`);
