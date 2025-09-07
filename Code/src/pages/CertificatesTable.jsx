@@ -68,6 +68,63 @@ function CertificatesTable() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
 
+  // Helper: format error/message and compute duration
+  const formatMessageForToast = (raw) => {
+    if (!raw) return 'Unknown error';
+    // If axios-like error with response.data.message
+    if (raw.response && raw.response.data && raw.response.data.message) {
+      return String(raw.response.data.message);
+    }
+    if (typeof raw === 'string') return raw;
+    if (raw.message) return String(raw.message);
+    try {
+      return JSON.stringify(raw, null, 2);
+    } catch (e) {
+      return String(raw);
+    }
+  };
+
+  const computeDurationMs = (status, text) => {
+    const len = (text || '').length || 0;
+    if (status === 'error') {
+      // Give more time for long error messages: ~90ms per char, min 4s, max 120s
+      return Math.min(Math.max(4000, len * 90), 120000);
+    }
+    // success/info: shorter but still scale a bit with length
+    return Math.min(Math.max(3000, len * 50), 20000);
+  };
+
+  // Reusable toast that formats and adjusts duration based on length
+  const showToast = ({ title = '', status = 'info', message = '' }) => {
+    const text = formatMessageForToast(message);
+    const duration = computeDurationMs(status, text);
+
+    toast({
+      duration,
+      isClosable: true,
+      position: 'top-right',
+      // Use custom render so we can preserve formatting and show title nicely
+      render: () => (
+        <Box
+          borderRadius="md"
+          p={3}
+          boxShadow="md"
+          maxW="xl"
+          whiteSpace="pre-wrap"
+          bg={status === 'error' ? 'red.600' : status === 'success' ? 'green.500' : 'yellow.400'}
+          color={status === 'error' ? 'white' : 'black'}
+        >
+          <Text fontWeight="bold" mb={2}>
+            {title}
+          </Text>
+          <Text as="pre" fontSize="sm" whiteSpace="pre-wrap" m={0}>
+            {text}
+          </Text>
+        </Box>
+      ),
+    });
+  };
+
   // Load completed from local storage
   useEffect(() => {
     const completed = JSON.parse(localStorage.getItem('completedCertificates')) || [];
@@ -89,11 +146,10 @@ function CertificatesTable() {
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
       } catch (error) {
-        toast({
+        showToast({
           title: 'Error loading data',
-          description: error.message,
           status: 'error',
-          duration: 3000,
+          message: error,
         });
       } finally {
         setIsLoading(false);
@@ -113,11 +169,10 @@ function CertificatesTable() {
     const nameParts = file.name.split('.');
     const ext = nameParts.length > 1 ? nameParts.pop().toLowerCase() : '';
     if (!allowedExts.includes(ext)) {
-      toast({
-        title: 'Error',
-        description: 'Only XLS, XLSX, and CSV files are allowed',
+      showToast({
+        title: 'Upload error',
         status: 'error',
-        duration: 3000,
+        message: 'Only XLS, XLSX, and CSV files are allowed',
       });
       return;
     }
@@ -125,11 +180,10 @@ function CertificatesTable() {
     setIsLoading(true);
     try {
       await certificatesService.uploadExcel(file);
-      toast({
+      showToast({
         title: 'Success',
-        description: 'File uploaded and processed successfully',
         status: 'success',
-        duration: 3000,
+        message: 'File uploaded and processed successfully',
       });
       // Refetch data properly and update local state
       const [certificatesData, total] = await Promise.all([
@@ -139,11 +193,10 @@ function CertificatesTable() {
       setCertificates(certificatesData);
       setTotalCount(total);
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: error.message,
+      showToast({
+        title: 'Upload failed',
         status: 'error',
-        duration: 3000,
+        message: error,
       });
     } finally {
       setIsLoading(false);
@@ -180,11 +233,10 @@ function CertificatesTable() {
   // Open config modal
   const handleOpenConfigModal = () => {
     if (selectedCertificates.length === 0) {
-      toast({
-        title: 'Error',
-        description: 'No certificates selected',
+      showToast({
+        title: 'No selection',
         status: 'error',
-        duration: 3000,
+        message: 'No certificates selected. Please select at least one certificate to generate.',
       });
       return;
     }
@@ -194,21 +246,19 @@ function CertificatesTable() {
   // Handle generate
   const handleGenerateCertificate = async () => {
     if (!semester || !academicYear) {
-      toast({
-        title: 'Error',
-        description: 'Please enter Semester and Academic Year',
+      showToast({
+        title: 'Missing fields',
         status: 'error',
-        duration: 3000,
+        message: 'Please enter Semester and Academic Year',
       });
       return;
     }
     const validIds = selectedCertificates.filter(id => id != null && !isNaN(parseInt(id, 10)));
     if (validIds.length === 0) {
-      toast({
-        title: 'Error',
-        description: 'No valid certificate IDs selected',
+      showToast({
+        title: 'Invalid selection',
         status: 'error',
-        duration: 3000,
+        message: 'No valid certificate IDs selected',
       });
       return;
     }
@@ -217,18 +267,16 @@ function CertificatesTable() {
     try {
       const response = await certificatesService.generateCertificate(validIds, semester, academicYear);
       setPdfPath(response.path);
-      toast({
+      showToast({
         title: 'Certificates Generated',
-        description: 'The student certificates have been generated successfully',
         status: 'success',
-        duration: 3000,
+        message: 'The student certificates have been generated successfully',
       });
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: error.message,
+      showToast({
+        title: 'Generation failed',
         status: 'error',
-        duration: 3000,
+        message: error,
       });
     } finally {
       setIsGenerating(false);
@@ -254,13 +302,13 @@ function CertificatesTable() {
     const newCompleted = [...new Set([...completedCertificates, ...selectedCertificates])];
     localStorage.setItem('completedCertificates', JSON.stringify(newCompleted));
     setCompletedCertificates(newCompleted);
+    const markedCount = selectedCertificates.length;
     setSelectedCertificates([]);
     setPdfPath(null);
-    toast({
+    showToast({
       title: 'Marked as Complete',
-      description: `${selectedCertificates.length} certificates marked as complete`,
       status: 'success',
-      duration: 2000,
+      message: `${markedCount} certificates marked as complete`,
     });
   };
 
