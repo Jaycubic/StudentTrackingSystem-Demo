@@ -27,23 +27,35 @@ async function cleanupOldNightoutReports() {
     )
   )`;
 
-  // Condition: either Return Date is NULL OR parsed date is <= cutoff
-  const condition = `(\`Return Date\` IS NULL OR (${parsedDateExpr}) <= ${cutoffSql})`;
+  // Condition: parsed date is <= cutoff (NULLs handled separately by update)
+  const condition = `(${parsedDateExpr}) <= ${cutoffSql}`;
 
   console.log(`[cronNightoutReportCleanup] checking deletions at ${new Date().toISOString()} with condition: ${condition}`);
 
   try {
-    // show how many will be deleted
-    const [countResult] = await sequelize.query(
-      `SELECT COUNT(*) AS cnt FROM \`nightout_report\` WHERE ${condition};`
-    );
-    const cnt = (countResult && countResult[0] && countResult[0].cnt) ? parseInt(countResult[0].cnt, 10) : 0;
-
-    if (!cnt || cnt === 0) return;
-
-    console.log(`[cronNightoutReportCleanup] will delete ${cnt} rows — archiving then removing`);
-
     await sequelize.transaction(async (tx) => {
+      // First, update NULL Return Dates to use Departure Date
+      const updateSql = `UPDATE \`nightout_report\` SET \`Return Date\` = \`Departure Date\` WHERE \`Return Date\` IS NULL;`;
+      const [updateResult] = await sequelize.query(updateSql, { transaction: tx });
+      const updatedCnt = updateResult ? (updateResult.affectedRows || 0) : 0;
+      if (updatedCnt > 0) {
+        console.log(`[cronNightoutReportCleanup] Updated ${updatedCnt} records with NULL Return Date to use Departure Date.`);
+      }
+
+      // Then, count how many will be deleted
+      const [countResult] = await sequelize.query(
+        `SELECT COUNT(*) AS cnt FROM \`nightout_report\` WHERE ${condition};`,
+        { transaction: tx }
+      );
+      const cnt = (countResult && countResult[0] && countResult[0].cnt) ? parseInt(countResult[0].cnt, 10) : 0;
+
+      if (!cnt || cnt === 0) {
+        console.log(`[cronNightoutReportCleanup] No rows to delete after update.`);
+        return;
+      }
+
+      console.log(`[cronNightoutReportCleanup] will delete ${cnt} rows — archiving then removing`);
+
       const insertSql = `
         INSERT INTO \`nightout_report_archive\` (
           \`Case Number\`, \`Student Batch\`, \`Contact Name\`, \`Contact: Email\`,

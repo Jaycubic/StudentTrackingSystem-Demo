@@ -98,6 +98,7 @@ function Sidebar() {
     { name: 'NightOut Status', href: '/nightout', icon: ClipboardDocumentIcon, roles: ['admin', 'RC', 'user', 'AdminLite'] },
     { name: 'Declaration Form', href: '/declaration-form', icon: UserGroupIcon, roles: ['admin', 'Council'] },
     { name: 'IDcard generation', href: '/analytics', icon: IdentificationIcon, roles: ['admin', 'AdminLite'] },
+    { name: 'Dean Certificates', href: '/certificates', icon: IdentificationIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Queue Management', href: '/calendar', icon: QueueListIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
     { name: 'Queue Dashboard', href: '/queue-dashboard', icon: ChartBarIcon, roles: ['user'] },

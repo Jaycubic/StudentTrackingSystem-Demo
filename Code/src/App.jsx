@@ -31,6 +31,7 @@ const ReportDay = lazy(() => import('./pages/ReportDay'))
 const QueueCounterDashboard = lazy(() => import('./pages/QueueCounterDashboard'))
 const StudentStatus = lazy(() => import('./pages/StudentStatusTracking'))
 const Nightout = lazy(() => import('./pages/NightoutTable'))
+const Certificates = lazy(() => import('./pages/CertificatesTable'))
 
 // Theme configuration
 const theme = extendTheme({
@@ -99,6 +100,7 @@ function App() {
                 <Route path="/report-day-dashboard" element={<QueueCounterDashboard />} />
                 <Route path="/studentStatus" element={<StudentStatus />} />
             	<Route path="/nightout" element={<Nightout />} />
+                <Route path="/certificates" element={<Certificates />} />
                 <Route path="/" element={<Dashboard />} />
               </Route>
 
