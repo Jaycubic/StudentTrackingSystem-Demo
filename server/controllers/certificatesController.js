@@ -6,17 +6,38 @@ const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const fontkit = require('fontkit'); // Import fontkit
 const { Op } = require('sequelize');
 const StudentCertificates = require('../models/StudentCertificates');
-const redis = require('redis');
-const { User } = require('../models');
 
-// --- Redis client setup ---
-const redisClient = redis.createClient({
-  url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
-  password: process.env.REDIS_PASSWORD || undefined,
-});
+// --- Helper function to format date to "Month, DayOrdinal Year" ---
+const formatDate = (dateInput) => {
+  if (!dateInput) return 'N/A';
+  let d;
+  if (typeof dateInput === 'string') {
+    d = new Date(dateInput);
+  } else if (dateInput instanceof Date) {
+    d = dateInput;
+  } else {
+    return 'N/A';
+  }
+  if (isNaN(d.getTime())) return 'N/A';
 
-// Assume redisClient is connected globally; connect if needed
-redisClient.connect().catch(console.error);
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const month = months[d.getMonth()];
+  const day = d.getDate();
+  const year = d.getFullYear();
+
+  const getOrdinal = (n) => {
+    if (n > 3 && n < 21) return 'th';
+    switch (n % 10) {
+      case 1: return 'st';
+      case 2: return 'nd';
+      case 3: return 'rd';
+      default: return 'th';
+    }
+  };
+
+  const ordinal = getOrdinal(day);
+  return `${month}, ${day}${ordinal} ${year}`;
+};
 
 // --- Multer / upload setup ---
 const uploadPath = '/opt/View/StudentTrackingSystem/server/excelUploads';
@@ -55,7 +76,6 @@ const upload = multer({
 }).single('file');
 
 // --- Handler: upload student certificates via Excel ---
-// NOTE: changed to `const uploadStudentCertificates = ...` to ensure the identifier exists
 const uploadStudentCertificates = async (req, res) => {
   upload(req, res, async (err) => {
     if (err) {
@@ -80,15 +100,13 @@ const uploadStudentCertificates = async (req, res) => {
         'Rank',
         'Student Num',
         'Name',
-        'Semester 4 CGPA',
-        'Major',
-        'Minor',
-        'Disciplinary Action',
-        'Dues',
-        'Documents',
-        'Academic Integrity',
-        'Academic Monitoring & Review Committee',
-        'Program Office Comments'
+        'Degree',
+        'AcademicYear',
+        'Semester',
+        'Dean',
+        'Gender',
+        'Date',
+        'Design'
       ];
       const mismatches = [];
       if (headers.length !== expectedHeaders.length) {
@@ -114,19 +132,35 @@ const uploadStudentCertificates = async (req, res) => {
           console.error(`Row ${i + 1} has insufficient columns, skipping`);
           continue;
         }
+        const rawDate = rawRow[8]; // Use rawRow for better date parsing
+        let dateStr = null;
+        if (rawDate) {
+          let parsed;
+          if (typeof rawDate === 'number') {
+            // Handle Excel serial date
+            const epoch = new Date(1899, 11, 30); // Excel epoch
+            parsed = new Date(epoch.getTime() + rawDate * 86400000);
+          } else {
+            parsed = new Date(rawDate);
+          }
+          if (!isNaN(parsed.getTime())) {
+            const year = parsed.getFullYear();
+            const month = String(parsed.getMonth() + 1).padStart(2, '0');
+            const day = String(parsed.getDate()).padStart(2, '0');
+            dateStr = `${year}-${month}-${day}`;
+          }
+        }
         const record = {
           Rank: row[0] || '',
           StudentNum: row[1] || '',
           Name: row[2] || '',
-          Semester4CGPA: row[3] || '',
-          Major: row[4] || '',
-          Minor: row[5] || '',
-          DisciplinaryAction: row[6] || '',
-          Dues: row[7] || '',
-          Documents: row[8] || '',
-          AcademicIntegrity: row[9] || '',
-          AcademicMonitoringReviewCommittee: row[10] || '',
-          ProgramOfficeComments: row[11] || '',
+          Degree: row[3] || null,
+          AcademicYear: row[4] || null,
+          Semester: row[5] || null,
+          Dean: row[6] || null,
+          Gender: row[7] || null,
+          Date: dateStr,
+          Design: row[9] || null,
         };
         records.push(record);
       }
@@ -159,7 +193,11 @@ const getCertificates = async (req, res) => {
       [Op.or]: [
         { Name: { [Op.like]: `%${search}%` } },
         { StudentNum: { [Op.like]: `%${search}%` } },
-        // Add more fields for search if needed
+        { Degree: { [Op.like]: `%${search}%` } },
+        { AcademicYear: { [Op.like]: `%${search}%` } },
+        { Semester: { [Op.like]: `%${search}%` } },
+        { Gender: { [Op.like]: `%${search}%` } },
+        { Rank: { [Op.like]: `%${search}%` } },
       ]
     } : {};
     const certificates = await StudentCertificates.findAll({
@@ -183,6 +221,11 @@ const getTotalCount = async (req, res) => {
       [Op.or]: [
         { Name: { [Op.like]: `%${search}%` } },
         { StudentNum: { [Op.like]: `%${search}%` } },
+        { Degree: { [Op.like]: `%${search}%` } },
+        { AcademicYear: { [Op.like]: `%${search}%` } },
+        { Semester: { [Op.like]: `%${search}%` } },
+        { Gender: { [Op.like]: `%${search}%` } },
+        { Rank: { [Op.like]: `%${search}%` } },
       ]
     } : {};
     const count = await StudentCertificates.count({ where });
@@ -196,23 +239,9 @@ const getTotalCount = async (req, res) => {
 // --- Handler: trigger certificate generation (creates PDF) ---
 const triggerCertificateGeneration = async (req, res) => {
   try {
-    const { studentIds, semester, academicYear } = req.body;
+    const { studentIds } = req.body;
     if (!Array.isArray(studentIds) || studentIds.length === 0) {
       return res.status(400).json({ message: 'Student IDs are required and must be an array' });
-    }
-    if (!semester || !academicYear) {
-      return res.status(400).json({ message: 'Semester and AcademicYear are required' });
-    }
-
-    // Store in Redis
-    await redisClient.set('cert_semester', semester);
-    await redisClient.set('cert_academicYear', academicYear);
-
-    // Retrieve from Redis (to follow instructions)
-    const storedSemester = await redisClient.get('cert_semester');
-    const storedAcademicYear = await redisClient.get('cert_academicYear');
-    if (storedSemester !== semester || storedAcademicYear !== academicYear) {
-      throw new Error('Redis storage mismatch');
     }
 
     const ids = studentIds.map(Number).filter(n => !isNaN(n));
@@ -225,61 +254,99 @@ const triggerCertificateGeneration = async (req, res) => {
       return res.status(404).json({ message: 'No students found for those IDs' });
     }
 
-    const studentsForPDF = students.map(s => ({
-      Name: s.Name || 'N/A',
-      Rank: s.Rank || 'N/A',
-    }));
+    // Group students by Degree
+    const degreeGroups = {};
+    students.forEach(s => {
+      const degree = s.Degree || 'Unknown';
+      if (!degreeGroups[degree]) {
+        degreeGroups[degree] = [];
+      }
+      degreeGroups[degree].push(s);
+    });
 
-    // Paths
-    const templatePath = '/opt/View/StudentTrackingSystem/server/controllers/Deancertificates.pdf';
-    const outputDir = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
-    if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
-    const outputPath = path.join(outputDir, `student_certificates_${Date.now()}.pdf`);
+    // Template mapping
+    const degreeTemplates = {
+      "Master of Business Administration (Communications Management)": '/opt/View/StudentTrackingSystem/server/controllers/MasterBACA.pdf',
+      "Bachelor of Design": '/opt/View/StudentTrackingSystem/server/controllers/BDES.pdf'
+    };
 
-    if (!fs.existsSync(templatePath)) {
-      throw new Error('Template PDF not found');
-    }
-
-    const templateBytes = fs.readFileSync(templatePath);
+    const unsupportedDegrees = [];
+    let hasValidPages = false;
     const finalDoc = await PDFDocument.create();
     const fontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf');
 
-    for (const student of studentsForPDF) {
-      const pdf = await PDFDocument.load(templateBytes);
-      pdf.registerFontkit(fontkit); // Register fontkit on the instance
-      const timesNewRomanFont = await pdf.embedFont(fontBytes);
-      const form = pdf.getForm();
-      const page = pdf.getPages()[0];
-
-      const fields = [
-        { label: 'Name', value: student.Name },
-        { label: 'Rank', value: student.Rank },
-        { label: 'Semester', value: storedSemester },
-        { label: 'AcademicYear', value: storedAcademicYear }
-      ];
-
-      for (const fieldInfo of fields) {
-        try {
-          const field = form.getTextField(fieldInfo.label);
-          field.setText(fieldInfo.value);
-          field.setFontSize(28);
-          field.updateAppearances(timesNewRomanFont);
-        } catch (e) {
-          console.warn(`Field ${fieldInfo.label} not found or error:`, e);
-        }
+    for (const [degree, group] of Object.entries(degreeGroups)) {
+      const templatePath = degreeTemplates[degree];
+      if (!templatePath || !fs.existsSync(templatePath)) {
+        unsupportedDegrees.push(degree);
+        console.warn(`No template for degree: ${degree}`);
+        continue;
       }
 
-      form.flatten();
-      const [copiedPage] = await finalDoc.copyPages(pdf, [0]);
-      finalDoc.addPage(copiedPage);
+      const templateBytes = fs.readFileSync(templatePath);
+      hasValidPages = true;
+
+      for (const s of group) {
+        const pdf = await PDFDocument.load(templateBytes);
+        pdf.registerFontkit(fontkit);
+        const timesNewRomanFont = await pdf.embedFont(fontBytes);
+        const form = pdf.getForm();
+        const page = pdf.getPages()[0];
+
+        // Map Gender to He/She
+        const upperGender = s.Gender ? s.Gender.toUpperCase() : '';
+        const genderValue = upperGender === 'MALE' ? 'He' : (upperGender === 'FEMALE' ? 'She' : (s.Gender || 'N/A'));
+
+        // Format Date to "September, 16th 2025"
+        const dateValue = formatDate(s.Date);
+
+        const fields = [
+          { label: 'Name', value: s.Name || 'N/A', fontSize: 28 },
+          { label: 'Rank', value: s.Rank || 'N/A', fontSize: 28 },
+          { label: 'Semester', value: s.Semester || 'N/A', fontSize: 28 },
+          { label: 'AcademicYear', value: s.AcademicYear || 'N/A', fontSize: 28 },
+          { label: 'Gender', value: genderValue, fontSize: 18 },
+          { label: 'Date', value: dateValue, fontSize: 7 }
+        ];
+
+        for (const fieldInfo of fields) {
+          try {
+            const field = form.getTextField(fieldInfo.label);
+            field.setText(fieldInfo.value);
+            field.setFontSize(fieldInfo.fontSize);
+            field.updateAppearances(timesNewRomanFont);
+          } catch (e) {
+            console.warn(`Field ${fieldInfo.label} not found or error:`, e);
+          }
+        }
+
+        form.flatten();
+        const [copiedPage] = await finalDoc.copyPages(pdf, [0]);
+        finalDoc.addPage(copiedPage);
+      }
     }
+
+    if (!hasValidPages) {
+      const message = unsupportedDegrees.length > 0 
+        ? `Currently There are No certificate Template For the Selected Degree: ${unsupportedDegrees.join(', ')}. Please Contact Administrator For Further Settings`
+        : 'No valid students found for PDF generation';
+      return res.status(400).json({ message });
+    }
+
+    const outputDir = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
+    if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
+    const outputPath = path.join(outputDir, `student_certificates_${Date.now()}.pdf`);
 
     const pdfBytes = await finalDoc.save();
     fs.writeFileSync(outputPath, pdfBytes);
     console.log(`PDF saved to ${outputPath}`);
 
     const pdfUrl = `/generated_pdfs/${path.basename(outputPath)}`;
-    res.json({ message: 'Certificates generated successfully', path: pdfUrl });
+    let message = 'Certificates generated successfully';
+    if (unsupportedDegrees.length > 0) {
+      message += `. Note: Certificates could not be generated for degrees: ${unsupportedDegrees.join(', ')} due to missing templates. Please contact administrator.`;
+    }
+    res.json({ message, path: pdfUrl });
 
     // NOTE: Email sending has been removed. If you want to re-enable email reports later,
     // add a mailer and call it here.

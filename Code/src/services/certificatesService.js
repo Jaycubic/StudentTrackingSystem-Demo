@@ -23,7 +23,7 @@ const certificatesService = {
     }
   },
 
-  generateCertificate: async (studentIds, semester, academicYear) => {
+  generateCertificate: async (studentIds) => {
     try {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -35,9 +35,7 @@ const certificatesService = {
         throw new Error('No valid student IDs provided');
       }
       const response = await axios.post(`${API_URL}/generate`, {
-        studentIds: parsedStudentIds,
-        semester,
-        academicYear
+        studentIds: parsedStudentIds
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });

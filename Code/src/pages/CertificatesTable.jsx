@@ -25,10 +25,7 @@ import {
   Modal,
   ModalOverlay,
   ModalContent,
-  ModalHeader,
-  ModalCloseButton,
   ModalBody,
-  ModalFooter,
   Button,
   Icon,
   Checkbox,
@@ -55,9 +52,6 @@ function CertificatesTable() {
   const [selectedCertificates, setSelectedCertificates] = useState([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [pdfPath, setPdfPath] = useState(null);
-  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
-  const [semester, setSemester] = useState('');
-  const [academicYear, setAcademicYear] = useState('');
   const [completedCertificates, setCompletedCertificates] = useState([]);
 
   const toast = useToast();
@@ -230,26 +224,13 @@ function CertificatesTable() {
     }
   };
 
-  // Open config modal
-  const handleOpenConfigModal = () => {
+  // Handle generate
+  const handleGenerateCertificates = async () => {
     if (selectedCertificates.length === 0) {
       showToast({
         title: 'No selection',
         status: 'error',
         message: 'No certificates selected. Please select at least one certificate to generate.',
-      });
-      return;
-    }
-    setIsConfigModalOpen(true);
-  };
-
-  // Handle generate
-  const handleGenerateCertificate = async () => {
-    if (!semester || !academicYear) {
-      showToast({
-        title: 'Missing fields',
-        status: 'error',
-        message: 'Please enter Semester and Academic Year',
       });
       return;
     }
@@ -263,14 +244,13 @@ function CertificatesTable() {
       return;
     }
     setIsGenerating(true);
-    setIsConfigModalOpen(false);
     try {
-      const response = await certificatesService.generateCertificate(validIds, semester, academicYear);
+      const response = await certificatesService.generateCertificate(validIds);
       setPdfPath(response.path);
       showToast({
         title: 'Certificates Generated',
         status: 'success',
-        message: 'The student certificates have been generated successfully',
+        message: response.message || 'The student certificates have been generated successfully',
       });
     } catch (error) {
       showToast({
@@ -348,7 +328,7 @@ function CertificatesTable() {
               </Button>
               <Button
                 colorScheme="blue"
-                onClick={handleOpenConfigModal}
+                onClick={handleGenerateCertificates}
                 isDisabled={selectedCertificates.length === 0}
               >
                 Generate Certificates
@@ -414,27 +394,25 @@ function CertificatesTable() {
                   <Th color="white" borderColor="white">Rank</Th>
                   <Th color="white" borderColor="white">Student Num</Th>
                   <Th color="white" borderColor="white">Name</Th>
-                  <Th color="white" borderColor="white">Semester 4 CGPA</Th>
-                  <Th color="white" borderColor="white">Major</Th>
-                  <Th color="white" borderColor="white">Minor</Th>
-                  <Th color="white" borderColor="white">Disciplinary Action</Th>
-                  <Th color="white" borderColor="white">Dues</Th>
-                  <Th color="white" borderColor="white">Documents</Th>
-                  <Th color="white" borderColor="white">Academic Integrity</Th>
-                  <Th color="white" borderColor="white">Academic Monitoring & Review Committee</Th>
-                  <Th color="white" borderColor="white">Program Office Comments</Th>
+                  <Th color="white" borderColor="white">Degree</Th>
+                  <Th color="white" borderColor="white">AcademicYear</Th>
+                  <Th color="white" borderColor="white">Semester</Th>
+                  <Th color="white" borderColor="white">Dean</Th>
+                  <Th color="white" borderColor="white">Gender</Th>
+                  <Th color="white" borderColor="white">Date</Th>
+                  <Th color="white" borderColor="white">Design</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {isLoading ? (
                   <Tr>
-                    <Td colSpan={13} textAlign="center" py={8} borderColor={borderColor}>
+                    <Td colSpan={11} textAlign="center" py={8} borderColor={borderColor}>
                       <Spinner size="sm" mr={2} /> Loading...
                     </Td>
                   </Tr>
                 ) : certificates.length === 0 ? (
                   <Tr>
-                    <Td colSpan={13} textAlign="center" py={8} borderColor={borderColor}>
+                    <Td colSpan={11} textAlign="center" py={8} borderColor={borderColor}>
                       No certificates found
                     </Td>
                   </Tr>
@@ -454,15 +432,13 @@ function CertificatesTable() {
                       <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Rank || 'N/A'}</Text></Td>
                       <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.StudentNum || 'N/A'}</Text></Td>
                       <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Name || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Semester4CGPA || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Major || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Minor || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.DisciplinaryAction || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Dues || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Documents || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.AcademicIntegrity || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.AcademicMonitoringReviewCommittee || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.ProgramOfficeComments || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Degree || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.AcademicYear || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Semester || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Dean || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Gender || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Date || 'N/A'}</Text></Td>
+                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Design || 'N/A'}</Text></Td>
                     </Tr>
                   ))
                 )}
@@ -497,37 +473,6 @@ function CertificatesTable() {
         accept=".xls,.xlsx,.csv"
         style={{ display: 'none' }}
       />
-
-      {/* Config Modal for Semester and Academic Year */}
-      <Modal isOpen={isConfigModalOpen} onClose={() => setIsConfigModalOpen(false)}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Certificate Configuration</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Stack spacing={4}>
-              <Input
-                placeholder="Enter Semester (e.g., 4)"
-                value={semester}
-                onChange={e => setSemester(e.target.value)}
-              />
-              <Input
-                placeholder="Enter Academic Year (e.g., 2024/2025)"
-                value={academicYear}
-                onChange={e => setAcademicYear(e.target.value)}
-              />
-            </Stack>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="outline" onClick={() => setIsConfigModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button colorScheme="blue" onClick={handleGenerateCertificate} ml={3}>
-              Generate
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
     </Box>
   );
 }

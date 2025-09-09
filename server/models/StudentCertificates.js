@@ -12,63 +12,53 @@ StudentCertificates.init({
   Rank: {
     type: DataTypes.STRING(255),
     allowNull: false,
-    field: 'Rank'
+    field: 'Rank',
   },
   StudentNum: {
     type: DataTypes.STRING(255),
     allowNull: false,
     unique: true,
-    field: 'Student Num'
+    field: 'Student Num',
   },
   Name: {
     type: DataTypes.STRING(255),
     allowNull: false,
-    field: 'Name'
+    field: 'Name',
   },
-  Semester4CGPA: {
+  Degree: {
     type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Semester 4 CGPA'
+    allowNull: true,
+    field: 'Degree',
   },
-  Major: {
+  AcademicYear: {
     type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Major'
+    allowNull: true,
+    field: 'AcademicYear',
   },
-  Minor: {
+  Semester: {
     type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Minor'
+    allowNull: true,
+    field: 'Semester',
   },
-  DisciplinaryAction: {
+  Dean: {
     type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Disciplinary Action'
+    allowNull: true,
+    field: 'Dean',
   },
-  Dues: {
-    type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Dues'
+  Gender: {
+    type: DataTypes.STRING(50),
+    allowNull: true,
+    field: 'Gender',
   },
-  Documents: {
-    type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Documents'
+  Date: {
+    type: DataTypes.DATEONLY, // SQL DATE type
+    allowNull: true,
+    field: 'Date',
   },
-  AcademicIntegrity: {
+  Design: {
     type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Academic Integrity'
-  },
-  AcademicMonitoringReviewCommittee: {
-    type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Academic Monitoring & Review Committee'
-  },
-  ProgramOfficeComments: {
-    type: DataTypes.STRING(255),
-    allowNull: false,
-    field: 'Program Office Comments'
+    allowNull: true,
+    field: 'Design',
   },
 }, {
   sequelize,
