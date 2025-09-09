@@ -257,20 +257,19 @@ async function startNightoutUpdateMonitor() {
             const prev = (typeof nlog.inOut === 'string') ? nlog.inOut : (nlog['IN-OUT'] || null);
             try {
               await sequelize.transaction(async (tx) => {
-                nlog.inOut = 'IN';
-                await nlog.save({ transaction: tx });
+                await nlog.destroy({ transaction: tx });
               });
             } catch (e) {
-              console.warn(`cronNightout: failed to update NightoutLog id=${nlog.id} to IN`, e);
+              console.warn(`cronNightout: failed to remove NightoutLog id=${nlog.id}`, e);
               continue;
             }
 
             try {
               const io = getIo();
-              io.emit('nightoutUpdated', { nightoutId: nlog.id, cvue, previousInOut: prev, newInOut: 'IN' });
+              io.emit('nightoutRemoved', { nightoutId: nlog.id, cvue, previousInOut: prev, action: 'removed' });
             } catch (e) { /* ignore socket errors */ }
 
-            console.log(`cronNightout: NightoutLog id=${nlog.id} cvue=${cvue} updated ${prev} -> IN`);
+            console.log(`cronNightout: NightoutLog id=${nlog.id} cvue=${cvue} removed (was ${prev})`);
           }
         } catch (inner) {
           console.error('cronNightout: monitor inner error', inner);

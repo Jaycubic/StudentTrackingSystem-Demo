@@ -332,7 +332,7 @@ function CertificatesTable() {
           <Flex justify="space-between" align="center" mb={4}>
             <Box>
               <Text fontSize="2xl" fontWeight="bold" color="gray.700">
-                Student Certificates
+                Deans Roll of Honour Certificates
               </Text>
               <Text color={textColor} fontSize="sm">
                 Manage certificate data and generate certificates
@@ -382,7 +382,7 @@ function CertificatesTable() {
                 <MagnifyingGlassIcon className="h-5 w-5" />
               </InputLeftElement>
               <Input
-                placeholder="Search certificates..."
+                placeholder="Search student name..."
                 value={filters.search}
                 onChange={e => setFilters({ ...filters, search: e.target.value })}
               />

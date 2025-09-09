@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const XLSX = require('xlsx');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+const fontkit = require('fontkit'); // Import fontkit
 const { Op } = require('sequelize');
 const StudentCertificates = require('../models/StudentCertificates');
 const redis = require('redis');
@@ -241,10 +242,12 @@ const triggerCertificateGeneration = async (req, res) => {
 
     const templateBytes = fs.readFileSync(templatePath);
     const finalDoc = await PDFDocument.create();
-    const timesRomanFont = await finalDoc.embedFont(StandardFonts.TimesRoman);
+    const fontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf');
 
     for (const student of studentsForPDF) {
       const pdf = await PDFDocument.load(templateBytes);
+      pdf.registerFontkit(fontkit); // Register fontkit on the instance
+      const timesNewRomanFont = await pdf.embedFont(fontBytes);
       const form = pdf.getForm();
       const page = pdf.getPages()[0];
 
@@ -260,7 +263,7 @@ const triggerCertificateGeneration = async (req, res) => {
           const field = form.getTextField(fieldInfo.label);
           field.setText(fieldInfo.value);
           field.setFontSize(28);
-          field.updateAppearances(timesRomanFont);
+          field.updateAppearances(timesNewRomanFont);
         } catch (e) {
           console.warn(`Field ${fieldInfo.label} not found or error:`, e);
         }
