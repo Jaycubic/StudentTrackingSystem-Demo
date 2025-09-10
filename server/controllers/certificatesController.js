@@ -267,7 +267,13 @@ const triggerCertificateGeneration = async (req, res) => {
     // Template mapping
     const degreeTemplates = {
       "Master of Business Administration (Communications Management)": '/opt/View/StudentTrackingSystem/server/controllers/MasterBACA.pdf',
-      "Bachelor of Design": '/opt/View/StudentTrackingSystem/server/controllers/BDES.pdf'
+      "Bachelor of Design": '/opt/View/StudentTrackingSystem/server/controllers/BDES.pdf',
+      "Master of Business Administration": '/opt/View/StudentTrackingSystem/server/controllers/MasterBA.pdf',
+      "Bachelor of Arts": '/opt/View/StudentTrackingSystem/server/controllers/BA.pdf',
+      "Bachelor of Science": '/opt/View/StudentTrackingSystem/server/controllers/Bsc.pdf',
+      "Bachelor of Business Administration": '/opt/View/StudentTrackingSystem/server/controllers/BBA.pdf',
+      "Bachelor of Business Administration (Communication Management)": '/opt/View/StudentTrackingSystem/server/controllers/BBACA.pdf',
+      "Under Graduate": '/opt/View/StudentTrackingSystem/server/controllers/UG.pdf'
     };
 
     const unsupportedDegrees = [];
