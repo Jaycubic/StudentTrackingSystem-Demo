@@ -274,6 +274,7 @@ const triggerCertificateGeneration = async (req, res) => {
     let hasValidPages = false;
     const finalDoc = await PDFDocument.create();
     const fontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf');
+    const italicFontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Italic.ttf');
 
     for (const [degree, group] of Object.entries(degreeGroups)) {
       const templatePath = degreeTemplates[degree];
@@ -290,6 +291,7 @@ const triggerCertificateGeneration = async (req, res) => {
         const pdf = await PDFDocument.load(templateBytes);
         pdf.registerFontkit(fontkit);
         const timesNewRomanFont = await pdf.embedFont(fontBytes);
+        const timesNewRomanItalicFont = await pdf.embedFont(italicFontBytes);
         const form = pdf.getForm();
         const page = pdf.getPages()[0];
 
@@ -314,7 +316,8 @@ const triggerCertificateGeneration = async (req, res) => {
             const field = form.getTextField(fieldInfo.label);
             field.setText(fieldInfo.value);
             field.setFontSize(fieldInfo.fontSize);
-            field.updateAppearances(timesNewRomanFont);
+            const fontToUse = fieldInfo.label === 'Gender' ? timesNewRomanItalicFont : timesNewRomanFont;
+            field.updateAppearances(fontToUse);
           } catch (e) {
             console.warn(`Field ${fieldInfo.label} not found or error:`, e);
           }
