@@ -5,6 +5,7 @@ const XLSX = require('xlsx');
 const { PDFDocument, StandardFonts, rgb, TextAlignment } = require('pdf-lib');
 const fontkit = require('fontkit'); // Import fontkit
 const { Op } = require('sequelize');
+const sequelize = require('../config/database');
 const StudentCertificates = require('../models/StudentCertificates');
 
 // --- Helper function to format date to "Month, DayOrdinal Year" ---
@@ -167,7 +168,7 @@ const uploadStudentCertificates = async (req, res) => {
       if (records.length === 0) {
         throw new Error('No valid records found after processing');
       }
-      const result = await StudentCertificates.bulkCreate(records, { ignoreDuplicates: true });
+      const result = await StudentCertificates.bulkCreate(records);
       console.log(`Successfully inserted ${result.length} records`);
       res.status(200).json({
         message: 'Student certificates data uploaded successfully',
@@ -241,6 +242,21 @@ const getTotalCount = async (req, res) => {
   } catch (error) {
     console.error('Error fetching count:', error);
     res.status(500).json({ message: 'Error fetching total count: ' + error.message });
+  }
+};
+
+// --- Handler: get unique degrees ---
+const getUniqueDegrees = async (req, res) => {
+  try {
+    const degrees = await StudentCertificates.findAll({
+      attributes: [[sequelize.fn('DISTINCT', sequelize.col('Degree')), 'Degree']],
+      where: { Degree: { [Op.not]: null } },
+      order: [['Degree', 'ASC']],
+    });
+    res.json(degrees.map(d => d.Degree));
+  } catch (error) {
+    console.error('Error fetching unique degrees:', error);
+    res.status(500).json({ message: 'Error fetching unique degrees: ' + error.message });
   }
 };
 
@@ -369,7 +385,7 @@ const triggerCertificateGeneration = async (req, res) => {
     }
 
     if (!hasValidPages) {
-      const message = unsupportedDegrees.length > 0 
+      const message = unsupportedDegrees.length > 0
         ? `Currently There are No certificate Template For the Selected Degree: ${unsupportedDegrees.join(', ')}. Please Contact Administrator For Further Settings`
         : 'No valid students found for PDF generation';
       return res.status(400).json({ message });
@@ -407,5 +423,6 @@ module.exports = {
   uploadStudentCertificates,
   triggerCertificateGeneration,
   getCertificates,
-  getTotalCount
+  getTotalCount,
+  getUniqueDegrees
 };

@@ -35,12 +35,9 @@ import {
   ChevronRightIcon,
   MagnifyingGlassIcon,
   ArrowDownTrayIcon,
-  ArrowUpTrayIcon, // <- fixed import
+  ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline';
 import certificatesService from '../services/certificatesService';
-
-// Assume a backend service for fetching certificates data; adapt as needed
-// For this example, assume certificatesService also has getCertificates, getTotalCount methods
 
 function CertificatesTable() {
   const [certificates, setCertificates] = useState([]);
@@ -53,6 +50,7 @@ function CertificatesTable() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [pdfPath, setPdfPath] = useState(null);
   const [completedCertificates, setCompletedCertificates] = useState([]);
+  const [availableDegrees, setAvailableDegrees] = useState([]);
 
   const toast = useToast();
   const fileInputRef = useRef(null);
@@ -65,7 +63,6 @@ function CertificatesTable() {
   // Helper: format error/message and compute duration
   const formatMessageForToast = (raw) => {
     if (!raw) return 'Unknown error';
-    // If axios-like error with response.data.message
     if (raw.response && raw.response.data && raw.response.data.message) {
       return String(raw.response.data.message);
     }
@@ -81,10 +78,8 @@ function CertificatesTable() {
   const computeDurationMs = (status, text) => {
     const len = (text || '').length || 0;
     if (status === 'error') {
-      // Give more time for long error messages: ~90ms per char, min 4s, max 120s
       return Math.min(Math.max(4000, len * 90), 120000);
     }
-    // success/info: shorter but still scale a bit with length
     return Math.min(Math.max(3000, len * 50), 20000);
   };
 
@@ -97,7 +92,6 @@ function CertificatesTable() {
       duration,
       isClosable: true,
       position: 'top-right',
-      // Use custom render so we can preserve formatting and show title nicely
       render: () => (
         <Box
           borderRadius="md"
@@ -125,12 +119,11 @@ function CertificatesTable() {
     setCompletedCertificates(completed);
   }, []);
 
-  // Fetch data
+  // Fetch data and available degrees
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        // Assume certificatesService.getCertificates and getTotalCount exist
         const [certificatesData, total] = await Promise.all([
           certificatesService.getCertificates(currentPage, filters),
           certificatesService.getTotalCount(filters),
@@ -139,6 +132,10 @@ function CertificatesTable() {
         setCertificates(certificatesData);
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
+
+        // Extract unique degrees from certificates
+        const degrees = [...new Set(certificatesData.map(c => c.Degree).filter(d => d))];
+        setAvailableDegrees(degrees);
       } catch (error) {
         showToast({
           title: 'Error loading data',
@@ -158,7 +155,6 @@ function CertificatesTable() {
     const file = event.target.files[0];
     if (!file) return;
 
-    // Client-side extension check (browser-safe)
     const allowedExts = ['xls', 'xlsx', 'csv'];
     const nameParts = file.name.split('.');
     const ext = nameParts.length > 1 ? nameParts.pop().toLowerCase() : '';
@@ -179,13 +175,14 @@ function CertificatesTable() {
         status: 'success',
         message: 'File uploaded and processed successfully',
       });
-      // Refetch data properly and update local state
       const [certificatesData, total] = await Promise.all([
         certificatesService.getCertificates(currentPage, filters),
         certificatesService.getTotalCount(filters),
       ]);
       setCertificates(certificatesData);
       setTotalCount(total);
+      const degrees = [...new Set(certificatesData.map(c => c.Degree).filter(d => d))];
+      setAvailableDegrees(degrees);
     } catch (error) {
       showToast({
         title: 'Upload failed',
@@ -373,14 +370,9 @@ function CertificatesTable() {
               onChange={e => setFilters({ ...filters, degree: e.target.value })}
               maxW={{ md: '300px' }}
             >
-              <option value="Master of Business Administration (Communications Management)">Master of Business Administration (Communications Management)</option>
-              <option value="Bachelor of Design">Bachelor of Design</option>
-              <option value="Master of Business Administration">Master of Business Administration</option>
-              <option value="Bachelor of Arts">Bachelor of Arts</option>
-              <option value="Bachelor of Science">Bachelor of Science</option>
-              <option value="Bachelor of Business Administration">Bachelor of Business Administration</option>
-              <option value="Bachelor of Business Administration (Communication Management)">Bachelor of Business Administration (Communication Management)</option>
-              <option value="Under Graduate">Under Graduate</option>
+              {availableDegrees.map(degree => (
+                <option key={degree} value={degree}>{degree}</option>
+              ))}
             </Select>
           </Stack>
 
@@ -478,10 +470,8 @@ function CertificatesTable() {
               </Tbody>
             </Table>
           </Box>
-
         </Box>
       </Card>
-
       <input
         type="file"
         ref={fileInputRef}
