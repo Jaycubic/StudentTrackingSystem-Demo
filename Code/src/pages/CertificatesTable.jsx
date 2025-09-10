@@ -46,7 +46,7 @@ function CertificatesTable() {
   const [certificates, setCertificates] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [filters, setFilters] = useState({ search: '' });
+  const [filters, setFilters] = useState({ search: '', degree: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedCertificates, setSelectedCertificates] = useState([]);
@@ -151,7 +151,7 @@ function CertificatesTable() {
     };
 
     fetchData();
-  }, [currentPage, filters.search]); // kept same as you had
+  }, [currentPage, filters.search, filters.degree]);
 
   // Handle file upload
   const handleFileUpload = async (event) => {
@@ -367,11 +367,44 @@ function CertificatesTable() {
                 onChange={e => setFilters({ ...filters, search: e.target.value })}
               />
             </InputGroup>
+            <Select
+              placeholder="Filter by Degree"
+              value={filters.degree}
+              onChange={e => setFilters({ ...filters, degree: e.target.value })}
+              maxW={{ md: '300px' }}
+            >
+              <option value="Master of Business Administration (Communications Management)">Master of Business Administration (Communications Management)</option>
+              <option value="Bachelor of Design">Bachelor of Design</option>
+              <option value="Master of Business Administration">Master of Business Administration</option>
+              <option value="Bachelor of Arts">Bachelor of Arts</option>
+              <option value="Bachelor of Science">Bachelor of Science</option>
+              <option value="Bachelor of Business Administration">Bachelor of Business Administration</option>
+              <option value="Bachelor of Business Administration (Communication Management)">Bachelor of Business Administration (Communication Management)</option>
+              <option value="Under Graduate">Under Graduate</option>
+            </Select>
           </Stack>
 
           <Text color={textColor} fontSize="sm" mb={4}>
             Showing {certificates.length} of {totalCount} certificates
           </Text>
+
+          <Flex justify="space-between" mb={4}>
+            <Button
+              leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
+              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+              isDisabled={currentPage === 1}
+            >
+              Previous
+            </Button>
+            <Text>Page {currentPage} of {totalPages}</Text>
+            <Button
+              rightIcon={<ChevronRightIcon className="h-5 w-5" />}
+              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+              isDisabled={currentPage === totalPages}
+            >
+              Next
+            </Button>
+          </Flex>
 
           <Box overflowX="auto" maxHeight="calc(100vh - 300px)">
             <Table>
@@ -446,23 +479,6 @@ function CertificatesTable() {
             </Table>
           </Box>
 
-          <Flex justify="space-between" mt={4}>
-            <Button
-              leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-              isDisabled={currentPage === 1}
-            >
-              Previous
-            </Button>
-            <Text>Page {currentPage} of {totalPages}</Text>
-            <Button
-              rightIcon={<ChevronRightIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-              isDisabled={currentPage === totalPages}
-            >
-              Next
-            </Button>
-          </Flex>
         </Box>
       </Card>
 

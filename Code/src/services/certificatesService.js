@@ -51,7 +51,7 @@ const certificatesService = {
       if (!token) {
         throw new Error('No authentication token found');
       }
-      const response = await axios.get(`${API_URL}?page=${page}&search=${filters.search || ''}`, {
+      const response = await axios.get(`${API_URL}?page=${page}&search=${filters.search || ''}&degree=${filters.degree || ''}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       return response.data;
@@ -66,7 +66,7 @@ const certificatesService = {
       if (!token) {
         throw new Error('No authentication token found');
       }
-      const response = await axios.get(`${API_URL}/count?search=${filters.search || ''}`, {
+      const response = await axios.get(`${API_URL}/count?search=${filters.search || ''}&degree=${filters.degree || ''}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       return response.data.count;

@@ -183,14 +183,15 @@ const uploadStudentCertificates = async (req, res) => {
   });
 };
 
-// --- Handler: get certificates (paginated with search) ---
+// --- Handler: get certificates (paginated with search and degree filter) ---
 const getCertificates = async (req, res) => {
   try {
-    const { page = 1, search = '' } = req.query;
+    const { page = 1, search = '', degree = '' } = req.query;
     const limit = 100;
     const offset = (page - 1) * limit;
-    const where = search ? {
-      [Op.or]: [
+    const where = {};
+    if (search) {
+      where[Op.or] = [
         { Name: { [Op.like]: `%${search}%` } },
         { StudentNum: { [Op.like]: `%${search}%` } },
         { Degree: { [Op.like]: `%${search}%` } },
@@ -198,8 +199,11 @@ const getCertificates = async (req, res) => {
         { Semester: { [Op.like]: `%${search}%` } },
         { Gender: { [Op.like]: `%${search}%` } },
         { Rank: { [Op.like]: `%${search}%` } },
-      ]
-    } : {};
+      ];
+    }
+    if (degree) {
+      where.Degree = degree;
+    }
     const certificates = await StudentCertificates.findAll({
       where,
       limit,
@@ -213,12 +217,13 @@ const getCertificates = async (req, res) => {
   }
 };
 
-// --- Handler: get total count (with search) ---
+// --- Handler: get total count (with search and degree filter) ---
 const getTotalCount = async (req, res) => {
   try {
-    const { search = '' } = req.query;
-    const where = search ? {
-      [Op.or]: [
+    const { search = '', degree = '' } = req.query;
+    const where = {};
+    if (search) {
+      where[Op.or] = [
         { Name: { [Op.like]: `%${search}%` } },
         { StudentNum: { [Op.like]: `%${search}%` } },
         { Degree: { [Op.like]: `%${search}%` } },
@@ -226,8 +231,11 @@ const getTotalCount = async (req, res) => {
         { Semester: { [Op.like]: `%${search}%` } },
         { Gender: { [Op.like]: `%${search}%` } },
         { Rank: { [Op.like]: `%${search}%` } },
-      ]
-    } : {};
+      ];
+    }
+    if (degree) {
+      where.Degree = degree;
+    }
     const count = await StudentCertificates.count({ where });
     res.json({ count });
   } catch (error) {
@@ -273,7 +281,7 @@ const triggerCertificateGeneration = async (req, res) => {
       "Bachelor of Science": '/opt/View/StudentTrackingSystem/server/controllers/Bsc.pdf',
       "Bachelor of Business Administration": '/opt/View/StudentTrackingSystem/server/controllers/BBA.pdf',
       "Bachelor of Business Administration  (Communications Management)": '/opt/View/StudentTrackingSystem/server/controllers/BBACA.pdf',
-      "Under Graduate": '/opt/View/StudentTrackingSystem/server/controllers/UG.pdf'
+      "Undergraduate": '/opt/View/StudentTrackingSystem/server/controllers/UG.pdf'
     };
 
     const unsupportedDegrees = [];
