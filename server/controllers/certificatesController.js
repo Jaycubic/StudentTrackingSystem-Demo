@@ -2,7 +2,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const XLSX = require('xlsx');
-const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+const { PDFDocument, StandardFonts, rgb, TextAlignment } = require('pdf-lib');
 const fontkit = require('fontkit'); // Import fontkit
 const { Op } = require('sequelize');
 const StudentCertificates = require('../models/StudentCertificates');
@@ -272,15 +272,17 @@ const triggerCertificateGeneration = async (req, res) => {
       "Bachelor of Arts": '/opt/View/StudentTrackingSystem/server/controllers/BA.pdf',
       "Bachelor of Science": '/opt/View/StudentTrackingSystem/server/controllers/Bsc.pdf',
       "Bachelor of Business Administration": '/opt/View/StudentTrackingSystem/server/controllers/BBA.pdf',
-      "Bachelor of Business Administration (Communication Management)": '/opt/View/StudentTrackingSystem/server/controllers/BBACA.pdf',
+      "Bachelor of Business Administration  (Communications Management)": '/opt/View/StudentTrackingSystem/server/controllers/BBACA.pdf',
       "Under Graduate": '/opt/View/StudentTrackingSystem/server/controllers/UG.pdf'
     };
 
     const unsupportedDegrees = [];
     let hasValidPages = false;
     const finalDoc = await PDFDocument.create();
-    const fontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf');
+    const regularFontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf');
     const italicFontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Italic.ttf');
+    const boldFontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf');
+    const boldItalicFontBytes = fs.readFileSync('/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold_Italic.ttf');
 
     for (const [degree, group] of Object.entries(degreeGroups)) {
       const templatePath = degreeTemplates[degree];
@@ -296,14 +298,24 @@ const triggerCertificateGeneration = async (req, res) => {
       for (const s of group) {
         const pdf = await PDFDocument.load(templateBytes);
         pdf.registerFontkit(fontkit);
-        const timesNewRomanFont = await pdf.embedFont(fontBytes);
+        const timesNewRomanFont = await pdf.embedFont(regularFontBytes);
         const timesNewRomanItalicFont = await pdf.embedFont(italicFontBytes);
+        const timesNewRomanBoldFont = await pdf.embedFont(boldFontBytes);
+        const timesNewRomanBoldItalicFont = await pdf.embedFont(boldItalicFontBytes);
         const form = pdf.getForm();
         const page = pdf.getPages()[0];
 
         // Map Gender to He/She
         const upperGender = s.Gender ? s.Gender.toUpperCase() : '';
         const genderValue = upperGender === 'MALE' ? 'He' : (upperGender === 'FEMALE' ? 'She' : (s.Gender || 'N/A'));
+
+        // Determine Gender 2 based on genderValue
+        let gender2Value = '';
+        if (genderValue.toLowerCase() === 'she') {
+          gender2Value = 'her';
+        } else if (genderValue.toLowerCase() === 'he') {
+          gender2Value = 'his';
+        }
 
         // Format Date to "September, 16th 2025"
         const dateValue = formatDate(s.Date);
@@ -314,6 +326,7 @@ const triggerCertificateGeneration = async (req, res) => {
           { label: 'Semester', value: s.Semester || 'N/A', fontSize: 28 },
           { label: 'AcademicYear', value: s.AcademicYear || 'N/A', fontSize: 28 },
           { label: 'Gender', value: genderValue, fontSize: 18 },
+          { label: 'Gender 2', value: gender2Value, fontSize: 18 },
           { label: 'Date', value: dateValue, fontSize: 7 }
         ];
 
@@ -322,7 +335,19 @@ const triggerCertificateGeneration = async (req, res) => {
             const field = form.getTextField(fieldInfo.label);
             field.setText(fieldInfo.value);
             field.setFontSize(fieldInfo.fontSize);
-            const fontToUse = fieldInfo.label === 'Gender' ? timesNewRomanItalicFont : timesNewRomanFont;
+            let fontToUse;
+            if (fieldInfo.label === 'Name') {
+              fontToUse = timesNewRomanBoldFont;
+            } else if (fieldInfo.label === 'Semester' || fieldInfo.label === 'AcademicYear') {
+              fontToUse = timesNewRomanBoldItalicFont;
+            } else if (fieldInfo.label === 'Gender' || fieldInfo.label === 'Gender 2') {
+              fontToUse = timesNewRomanItalicFont;
+            } else {
+              fontToUse = timesNewRomanBoldItalicFont;
+            }
+            if (['Name', 'Rank', 'Semester'].includes(fieldInfo.label)) {
+              field.setAlignment(TextAlignment.Center);
+            }
             field.updateAppearances(fontToUse);
           } catch (e) {
             console.warn(`Field ${fieldInfo.label} not found or error:`, e);
