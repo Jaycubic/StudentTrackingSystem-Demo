@@ -201,19 +201,20 @@ export default function NightoutTable() {
                   <Th color="white" borderColor="white">Parent Email Ids</Th>
                   <Th color="white" borderColor="white">Last Punch Date</Th>
                   <Th color="white" borderColor="white">IN-OUT</Th>
+                  <Th color="white" borderColor="white">Email Status</Th>
                 </Tr>
               </Thead>
 
               <Tbody>
                 {loading ? (
                   <Tr>
-                    <Td colSpan={7} textAlign="center" py={8}>
+                    <Td colSpan={8} textAlign="center" py={8}>
                       <Spinner size="sm" mr={2} /> Loading...
                     </Td>
                   </Tr>
                 ) : rows.length === 0 ? (
                   <Tr>
-                    <Td colSpan={7} textAlign="center" py={8}>No records</Td>
+                    <Td colSpan={8} textAlign="center" py={8}>No records</Td>
                   </Tr>
                 ) : rows.map(row => (
                   <Tr key={row.id} _hover={{ bg: 'gray.50' }}>
@@ -246,6 +247,12 @@ export default function NightoutTable() {
                     </Td>
                     <Td><Text fontSize="sm">{fmtDateShort(row.lastPunchDate)}</Text></Td>
                     <Td bg="red.100"><Text fontSize="sm" color="red.800">{row.inOut || '-'}</Text></Td>
+                    <Td>
+                      <VStack align="center" spacing={1}>
+                        <Text fontSize="xs" color="gray.600">{row.emailSentAt ? fmtDateShort(row.emailSentAt) : 'Not sent'}</Text>
+                        <Box w="10px" h="10px" borderRadius="full" bg={row.emailSuccess === 1 ? 'green.500' : row.emailSuccess === 0 ? 'red.500' : 'gray.300'} />
+                      </VStack>
+                    </Td>
                   </Tr>
                 ))}
               </Tbody>

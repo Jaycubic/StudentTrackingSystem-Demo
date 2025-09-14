@@ -124,18 +124,15 @@ function CertificatesTable() {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const [certificatesData, total] = await Promise.all([
+        const [certificatesResponse, total] = await Promise.all([
           certificatesService.getCertificates(currentPage, filters),
           certificatesService.getTotalCount(filters),
         ]);
 
-        setCertificates(certificatesData);
+        setCertificates(certificatesResponse.certificates);
+        setAvailableDegrees(certificatesResponse.uniqueDegrees);
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
-
-        // Extract unique degrees from certificates
-        const degrees = [...new Set(certificatesData.map(c => c.Degree).filter(d => d))];
-        setAvailableDegrees(degrees);
       } catch (error) {
         showToast({
           title: 'Error loading data',
@@ -175,14 +172,13 @@ function CertificatesTable() {
         status: 'success',
         message: 'File uploaded and processed successfully',
       });
-      const [certificatesData, total] = await Promise.all([
+      const [certificatesResponse, total] = await Promise.all([
         certificatesService.getCertificates(currentPage, filters),
         certificatesService.getTotalCount(filters),
       ]);
-      setCertificates(certificatesData);
+      setCertificates(certificatesResponse.certificates);
+      setAvailableDegrees(certificatesResponse.uniqueDegrees);
       setTotalCount(total);
-      const degrees = [...new Set(certificatesData.map(c => c.Degree).filter(d => d))];
-      setAvailableDegrees(degrees);
     } catch (error) {
       showToast({
         title: 'Upload failed',

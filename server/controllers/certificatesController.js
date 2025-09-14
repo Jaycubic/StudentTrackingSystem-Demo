@@ -211,7 +211,13 @@ const getCertificates = async (req, res) => {
       offset,
       order: [['id', 'ASC']],
     });
-    res.json(certificates);
+    const uniqueDegreesQuery = await StudentCertificates.findAll({
+      attributes: [[sequelize.fn('DISTINCT', sequelize.col('Degree')), 'Degree']],
+      where: { Degree: { [Op.not]: null } },
+      order: [['Degree', 'ASC']],
+    });
+    const uniqueDegrees = uniqueDegreesQuery.map(d => d.Degree);
+    res.json({ certificates, uniqueDegrees });
   } catch (error) {
     console.error('Error fetching certificates:', error);
     res.status(500).json({ message: 'Error fetching certificates: ' + error.message });
@@ -297,7 +303,7 @@ const triggerCertificateGeneration = async (req, res) => {
       "Bachelor of Science": '/opt/View/StudentTrackingSystem/server/controllers/Bsc.pdf',
       "Bachelor of Business Administration": '/opt/View/StudentTrackingSystem/server/controllers/BBA.pdf',
       "Bachelor of Business Administration  (Communications Management)": '/opt/View/StudentTrackingSystem/server/controllers/BBACA.pdf',
-      "Undergraduate": '/opt/View/StudentTrackingSystem/server/controllers/UG.pdf'
+      "UnderGraduate": '/opt/View/StudentTrackingSystem/server/controllers/UG.pdf'
     };
 
     const unsupportedDegrees = [];
