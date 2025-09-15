@@ -15,6 +15,17 @@ const dayjs = (() => {
   try { return require('dayjs'); } catch (e) { return null; }
 })();
 
+if (dayjs) {
+  try {
+    const utc = require('dayjs/plugin/utc');
+    const timezone = require('dayjs/plugin/timezone');
+    dayjs.extend(utc);
+    dayjs.extend(timezone);
+  } catch (e) {
+    // plugins may not be available; we silently continue and will still use dayjs where possible
+  }
+}
+
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
 const REDIS_PASS = process.env.REDIS_PASSWORD || undefined;
 const REDIS_PROCESSED_SET = 'nightout:processed';
@@ -29,9 +40,25 @@ const UPDATE_POLL_SECONDS = parseInt(process.env.NIGHTOUT_UPDATE_POLL_SECONDS ||
 // Batching size for scanning StudentData table to ensure we iterate all matching rows
 const BATCH_SIZE = parseInt(process.env.NIGHTOUT_BATCH_SIZE || '1000', 10);
 
+// NOTE: default cron timezone (used for computing "yesterday" correctly)
+const DEFAULT_CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
+
 function processedKeyForStudent(cvue, lastPunchDate) {
   const lpdDate = dayjs ? dayjs(lastPunchDate).format('YYYY-MM-DD') : new Date(lastPunchDate).toISOString().slice(0, 10);
   return `cvue:${String(cvue)}|lpd:${lpdDate}`;
+}
+
+/**
+ * Compute the "previous day" (one day minus the provided date) in the configured timezone.
+ * If dayjs with timezone is available, we use that to ensure 'yesterday' is computed
+ * with respect to DEFAULT_CRON_TZ. Otherwise fall back to local Date arithmetic.
+ */
+function previousDayDate(reference = new Date()) {
+  if (dayjs && dayjs.tz) {
+    return dayjs(reference).tz(DEFAULT_CRON_TZ).subtract(1, 'day').startOf('day').toDate();
+  }
+  // fallback: naive previous local calendar day
+  return new Date(reference.getFullYear(), reference.getMonth(), reference.getDate() - 1);
 }
 
 async function processFlaggedStudentsForDay(targetDate) {
@@ -293,23 +320,25 @@ async function startNightoutUpdateMonitor() {
 // NOTE: We force the schedule expression to run at 12:01 AM daily ('1 0 * * *')
 // and use an explicit timezone default so it runs at that local midnight regardless of system TZ.
 const FORCED_SCHEDULE_EXPR = '1 0 * * *';
-const DEFAULT_CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
 
 function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
   console.log(`cronNightout: scheduling flagged students check with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
-  // Initial run for yesterday
-  const now = new Date();
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  processFlaggedStudentsForDay(yesterday).then(r => {
-    console.log('cronNightout: initial run for yesterday result', r);
-  }).catch(e => console.error('cronNightout: initial run for yesterday failed', e));
+  // Initial run for yesterday (computed in configured timezone)
+  try {
+    const yesterday = previousDayDate(new Date());
+    processFlaggedStudentsForDay(yesterday).then(r => {
+      console.log('cronNightout: initial run for yesterday result', r);
+    }).catch(e => console.error('cronNightout: initial run for yesterday failed', e));
+  } catch (e) {
+    console.error('cronNightout: failed to compute initial yesterday date', e);
+  }
 
   // Schedule repeating job at 12:01 AM (forced schedule expression)
   cron.schedule(scheduleExpr, async () => {
     try {
       const runDate = new Date();
-      const previousDay = new Date(runDate.getFullYear(), runDate.getMonth(), runDate.getDate() - 1);
+      const previousDay = previousDayDate(runDate);
       const res = await processFlaggedStudentsForDay(previousDay);
       if (process.env.DEBUG === '1') console.log('cronNightout: scheduled run result', res);
     } catch (err) {
@@ -354,8 +383,7 @@ if (require.main === module) {
   // and also for today so it truly runs immediately when you start the script.
   (async () => {
     try {
-      const now = new Date();
-      const previousDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const previousDay = previousDayDate(new Date());
       console.log('cronNightout: manual immediate run for previous day starting...');
       const rPrev = await processFlaggedStudentsForDay(previousDay);
       console.log('cronNightout: manual previous-day run result', rPrev);
