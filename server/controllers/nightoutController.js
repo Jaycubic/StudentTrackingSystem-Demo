@@ -229,6 +229,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         // emit frontend progress/error
         try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: errMsg }); } catch (e) {}
         // persist failed EmailLog
+        const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
         try {
           await EmailLog.create({
             nightoutLogId: id,
@@ -240,7 +241,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             body: null,
             success: 0,
             errorMessage: errMsg,
-            sentAt: new Date()
+            sentAt: sentAtFormatted
           });
         } catch (e) {
           console.warn('Failed to write EmailLog for missing parent email:', e);
@@ -283,6 +284,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         info = await transporter.sendMail(mailOptions);
       } catch (sendErr) {
         // log failed EmailLog
+        const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
         try {
           await EmailLog.create({
             nightoutLogId: id,
@@ -294,7 +296,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             body: bodyText,
             success: 0,
             errorMessage: String(sendErr),
-            sentAt: new Date()
+            sentAt: sentAtFormatted
           });
         } catch (e) {
           console.warn('Failed to write EmailLog after send failure:', e);
@@ -304,6 +306,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
       }
 
       // log success to EmailLog
+      const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
       try {
         await EmailLog.create({
           nightoutLogId: id,
@@ -315,7 +318,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
           body: bodyText,
           success: 1,
           errorMessage: null,
-          sentAt: new Date()
+          sentAt: sentAtFormatted
         });
       } catch (e) {
         console.warn('Failed to write EmailLog after successful send:', e);
@@ -328,6 +331,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
     } catch (err) {
       try { io.emit('nightoutEmailProgress', { id: nightoutIdForProgress, index: jobIndex, total, success: false, error: String(err) }); } catch (e) {}
       // log generic failure
+      const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
       try {
         await EmailLog.create({
           nightoutLogId: nightoutIdForProgress || null,
@@ -339,7 +343,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
           body: null,
           success: 0,
           errorMessage: String(err),
-          sentAt: new Date()
+          sentAt: sentAtFormatted
         });
       } catch (e) {
         // ignore

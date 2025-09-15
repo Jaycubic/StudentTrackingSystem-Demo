@@ -16,6 +16,7 @@ const sequelize = new Sequelize(
       acquire: 30000,
       idle:    10000,
     },
+    timezone: '+05:30' // <-- send JS Date values to MySQL as IST
   }
 );
 
