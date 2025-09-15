@@ -66,13 +66,11 @@ function Login() {
     const token = query.get('token');
     const user = query.get('user');
     const expiresAt = query.get('expiresAt');
-    const refreshToken = query.get('refreshToken');
     const errorMsg = query.get('error');
-    if (token && user && expiresAt && refreshToken) {
+    if (token && user && expiresAt) {
       localStorage.setItem('token', token);
       localStorage.setItem('user', user);
       localStorage.setItem('expiresAt', expiresAt);
-      localStorage.setItem('refreshToken', refreshToken);
       toast({ title: 'Login Successful', status: 'success', duration: 3000 });
       navigate('/');
     } else if (errorMsg) {
@@ -110,7 +108,6 @@ function Login() {
       } else if (response.message === 'success') {
         localStorage.setItem('token', response.token);
         localStorage.setItem('expiresAt', response.expiresAt);
-        localStorage.setItem('refreshToken', response.refreshToken);
         localStorage.setItem('user', JSON.stringify(response.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');
@@ -155,7 +152,6 @@ function Login() {
       } else if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('expiresAt', data.expiresAt);
-        localStorage.setItem('refreshToken', data.refreshToken);
         localStorage.setItem('user', JSON.stringify(data.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');
@@ -209,7 +205,6 @@ function Login() {
       if (data.message === 'success') {
         localStorage.setItem('token', data.token);
         localStorage.setItem('expiresAt', data.expiresAt);
-        localStorage.setItem('refreshToken', data.refreshToken);
         localStorage.setItem('user', JSON.stringify(data.user));
         toast({ title: 'Login Successful', status: 'success', duration: 3000 });
         navigate('/');

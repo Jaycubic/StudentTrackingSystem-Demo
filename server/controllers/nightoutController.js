@@ -217,15 +217,24 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
       // fetch emails directly from NightoutLog
       const fatherEmail = row.fatherEmailId || null;
       const motherEmail = row.motherEmailId || null;
-      const studentEmail = row.emailId || null;
+      const studentEmail = (row.emailId && String(row.emailId).trim()) ? String(row.emailId).trim() : null;
       const studentName = row.studentName || null;
 
       // pick parent priority: father -> mother
       const parentEmail = (fatherEmail && String(fatherEmail).trim()) ? String(fatherEmail).trim() :
                           (motherEmail && String(motherEmail).trim()) ? String(motherEmail).trim() : null;
 
-      if (!parentEmail) {
-        const errMsg = `No parent email (father/mother) found for CVUE ${cvue} (NightoutLog id ${id})`;
+      let toEmail;
+      let ccEmail = null;
+      if (parentEmail) {
+        toEmail = parentEmail;
+        if (studentEmail) {
+          ccEmail = studentEmail;
+        }
+      } else if (studentEmail) {
+        toEmail = studentEmail;
+      } else {
+        const errMsg = `No parent or student email found for CVUE ${cvue} (NightoutLog id ${id})`;
         // emit frontend progress/error
         try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: errMsg }); } catch (e) {}
         // persist failed EmailLog
@@ -236,7 +245,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             cvue: cvue || null,
             studentName: studentName || null,
             toEmail: null,
-            ccEmail: studentEmail || null,
+            ccEmail: null,
             subject: null,
             body: null,
             success: 0,
@@ -244,7 +253,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             sentAt: sentAtFormatted
           });
         } catch (e) {
-          console.warn('Failed to write EmailLog for missing parent email:', e);
+          console.warn('Failed to write EmailLog for missing emails:', e);
         }
         return { id, success: false, error: errMsg };
       }
@@ -268,14 +277,14 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
 
       const mailOptions = {
         from: EMAIL_USER,
-        to: parentEmail,
+        to: toEmail,
         subject,
         text: bodyText,
         html: bodyHtml,
       };
 
-      if (studentEmail) {
-        mailOptions.cc = studentEmail;
+      if (ccEmail) {
+        mailOptions.cc = ccEmail;
       }
 
       // attempt send
@@ -290,8 +299,8 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             nightoutLogId: id,
             cvue: cvue || null,
             studentName: studentName || null,
-            toEmail: parentEmail,
-            ccEmail: studentEmail || null,
+            toEmail: toEmail,
+            ccEmail: ccEmail || null,
             subject,
             body: bodyText,
             success: 0,
@@ -312,8 +321,8 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
           nightoutLogId: id,
           cvue: cvue || null,
           studentName: studentName || null,
-          toEmail: parentEmail,
-          ccEmail: studentEmail || null,
+          toEmail: toEmail,
+          ccEmail: ccEmail || null,
           subject,
           body: bodyText,
           success: 1,
