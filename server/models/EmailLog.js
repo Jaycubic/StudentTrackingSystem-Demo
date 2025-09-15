@@ -1,4 +1,3 @@
-// models/EmailLog.js
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
@@ -49,8 +48,12 @@ const EmailLog = sequelize.define('EmailLog', {
     allowNull: true,
     field: 'error_message'
   },
+  /**
+   * Store sentAt as a string (IST-formatted) to avoid timezone conversion on write.
+   * Your code already writes strings like 'YYYY-MM-DD HH:mm:ss' in Asia/Kolkata.
+   */
   sentAt: {
-    type: DataTypes.DATE,
+    type: DataTypes.STRING,
     allowNull: true,
     field: 'sent_at'
   }

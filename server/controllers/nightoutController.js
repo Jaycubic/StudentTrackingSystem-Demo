@@ -19,6 +19,11 @@ const REDIS_PASSWORD = process.env.REDIS_PASSWORD || undefined;
 const REDIS_SEND_QUEUE = 'nightout:send_queue';
 const SMTP_CONCURRENCY = parseInt(process.env.SMTP_CONCURRENCY || '4', 10); // parallel SMTP sends
 
+// Progress throttle & retry config
+const PROGRESS_EMIT_INTERVAL = parseInt(process.env.PROGRESS_EMIT_INTERVAL || '5', 10); // emit progress every N items
+const MAX_EMAIL_RETRIES = parseInt(process.env.MAX_EMAIL_RETRIES || '3', 10); // total attempts = 1 + retries
+const RETRY_BASE_DELAY_MS = parseInt(process.env.RETRY_BASE_DELAY_MS || '1000', 10); // base backoff in ms
+
 // setup redis client (v4)
 const redisClient = redis.createClient({
   url: REDIS_URL,
@@ -194,6 +199,33 @@ async function getNightoutLogs(req, res) {
   }
 }
 
+/**
+ * Helper: attempt send with retries (in-process).
+ * - mailOptions: nodemailer mail options
+ * - maxRetries: number (default MAX_EMAIL_RETRIES)
+ * - baseDelayMs: base delay for exponential backoff
+ *
+ * Returns: { success: true, info } or { success: false, error }
+ */
+async function attemptSendWithRetries(mailOptions, maxRetries = MAX_EMAIL_RETRIES, baseDelayMs = RETRY_BASE_DELAY_MS) {
+  let attempt = 0;
+  let lastErr = null;
+  while (attempt <= maxRetries) {
+    try {
+      const info = await transporter.sendMail(mailOptions);
+      return { success: true, info, attempts: attempt + 1 };
+    } catch (err) {
+      lastErr = err;
+      attempt++;
+      if (attempt > maxRetries) break;
+      // exponential backoff
+      const delay = baseDelayMs * Math.pow(2, attempt - 1);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  return { success: false, error: lastErr, attempts: attempt };
+}
+
 async function processEmailJobs(parsed, io, isFromWorker = false) {
   const total = parsed.length;
   if (total === 0) return [];
@@ -235,10 +267,10 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         toEmail = studentEmail;
       } else {
         const errMsg = `No parent or student email found for CVUE ${cvue} (NightoutLog id ${id})`;
-        // emit frontend progress/error
+        // emit frontend progress/error immediately
         try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: errMsg }); } catch (e) {}
-        // persist failed EmailLog
-        const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+        // persist failed EmailLog (IST)
+        const sentAtFormatted = dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
         try {
           await EmailLog.create({
             nightoutLogId: id,
@@ -258,8 +290,8 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         return { id, success: false, error: errMsg };
       }
 
-      // Use current time in Asia/Kolkata for dates
-      const now = dayjs.utc().tz('Asia/Kolkata');
+      // Use current time in Asia/Kolkata for dates (IST)
+      const now = dayjs().tz('Asia/Kolkata');
       const formattedDate = now.format('YYYY-MM-DD');
       const prevDate = now.subtract(1, 'day').format('YYYY-MM-DD');
       const formattedTime = '12:00 AM';
@@ -287,13 +319,12 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         mailOptions.cc = ccEmail;
       }
 
-      // attempt send
-      let info;
-      try {
-        info = await transporter.sendMail(mailOptions);
-      } catch (sendErr) {
-        // log failed EmailLog
-        const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+      // attempt send with retries (in-process)
+      const sendResult = await attemptSendWithRetries(mailOptions, MAX_EMAIL_RETRIES, RETRY_BASE_DELAY_MS);
+
+      if (!sendResult.success) {
+        // log failed EmailLog (IST)
+        const sentAtFormatted = dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
         try {
           await EmailLog.create({
             nightoutLogId: id,
@@ -304,18 +335,19 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             subject,
             body: bodyText,
             success: 0,
-            errorMessage: String(sendErr),
+            errorMessage: String(sendResult.error || 'Unknown send error'),
             sentAt: sentAtFormatted
           });
         } catch (e) {
           console.warn('Failed to write EmailLog after send failure:', e);
         }
-        try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: String(sendErr) }); } catch (e) {}
-        return { id, success: false, error: String(sendErr) };
+        // emit progress immediately for failures
+        try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: String(sendResult.error) }); } catch (e) {}
+        return { id, success: false, error: String(sendResult.error) };
       }
 
-      // log success to EmailLog
-      const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+      // log success to EmailLog (IST)
+      const sentAtFormatted = dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
       try {
         await EmailLog.create({
           nightoutLogId: id,
@@ -333,14 +365,23 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         console.warn('Failed to write EmailLog after successful send:', e);
       }
 
-      // emit progress
-      io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: true });
+      // emit progress (throttled): immediate for final item or every N items
+      try {
+        if (jobIndex === total || (jobIndex % PROGRESS_EMIT_INTERVAL) === 0) {
+          io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: true });
+        } else {
+          // Optionally still emit very sparse success updates (no-op if you prefer)
+          // do nothing (throttled)
+        }
+      } catch (e) {
+        // ignore socket errors
+      }
 
-      return { id, success: true, error: null, info };
+      return { id, success: true, error: null, info: sendResult.info };
     } catch (err) {
       try { io.emit('nightoutEmailProgress', { id: nightoutIdForProgress, index: jobIndex, total, success: false, error: String(err) }); } catch (e) {}
-      // log generic failure
-      const sentAtFormatted = dayjs.utc().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+      // log generic failure (IST)
+      const sentAtFormatted = dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
       try {
         await EmailLog.create({
           nightoutLogId: nightoutIdForProgress || null,
