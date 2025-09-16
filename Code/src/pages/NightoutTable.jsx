@@ -1,5 +1,11 @@
 // components/NightoutTable.jsx
 import React, { useEffect, useState, useRef } from 'react';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
 import {
   Box, Table, Thead, Tbody, Tr, Th, Td, Checkbox, Button, Input, HStack,
   Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, Spinner, Text, useToast,
@@ -20,8 +26,24 @@ const PAGE_LIMIT = 20;
 
 function fmtDateShort(d) {
   if (!d) return 'N/A';
-  return d.replace('T', ' ').slice(0, 19);
+  // d may be:
+  //  - an IST-formatted string like "2025-09-14 00:01:00" (no timezone) -- stored by server
+  //  - an ISO string like "2025-09-14T00:01:00.000Z" (UTC)
+  // Handle both: parse then display in Asia/Kolkata
+  try {
+    const s = String(d);
+    // If looks like ISO (has 'T' or ends with 'Z'), parse normally then convert to IST
+    if (s.includes('T') || s.endsWith('Z')) {
+      return dayjs(s).tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+    }
+    // Otherwise assume it's already an IST-like string; parse as Asia/Kolkata and format
+    return dayjs.tz(s, 'Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+  } catch (e) {
+    // fallback to original simple formatting (keeps UI robust)
+    return String(d).replace('T', ' ').slice(0, 19);
+  }
 }
+
 
 export default function NightoutTable() {
   const [rows, setRows] = useState([]);
