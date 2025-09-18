@@ -7,11 +7,9 @@ const sequelize = require('../config/database');
 const CRON_EXPR = process.env.NIGHTOUT_REPORT_CLEANUP_CRON_EXPR || '*/1 * * * *';
 const CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
 
-// Default retention: delete records older than 2 days (you can override with env)
-const DELETE_INTERVAL_DAYS = parseInt(process.env.NIGHTOUT_REPORT_RETENTION_DAYS || '2', 10);
-
 async function cleanupOldNightoutReports() {
-  const cutoffSql = `DATE_SUB(CURDATE(), INTERVAL ${DELETE_INTERVAL_DAYS} DAY)`;
+  // Changed: Now using CURDATE() as cutoff (delete if return_date < today)
+  const cutoffSql = `CURDATE()`;
 
   // token: first word, commas removed, trimmed
   // we only call STR_TO_DATE if token matches d/m/yyyy pattern to avoid warnings.
@@ -27,10 +25,10 @@ async function cleanupOldNightoutReports() {
     )
   )`;
 
-  // Condition: parsed date is <= cutoff (NULLs handled separately by update)
-  const condition = `(${parsedDateExpr}) <= ${cutoffSql}`;
+  // Changed condition: parsed date is < today (strictly less than, not <=)
+  const condition = `(${parsedDateExpr}) < ${cutoffSql}`;
 
-  console.log(`[cronNightoutReportCleanup] checking deletions at ${new Date().toISOString()} with condition: ${condition}`);
+  console.log(`[cronNightoutReportCleanup] checking deletions at ${new Date().toISOString()} with condition: return_date < today`);
 
   try {
     await sequelize.transaction(async (tx) => {
@@ -50,11 +48,11 @@ async function cleanupOldNightoutReports() {
       const cnt = (countResult && countResult[0] && countResult[0].cnt) ? parseInt(countResult[0].cnt, 10) : 0;
 
       if (!cnt || cnt === 0) {
-        console.log(`[cronNightoutReportCleanup] No rows to delete after update.`);
+        console.log(`[cronNightoutReportCleanup] No rows to delete (no records with return_date < today).`);
         return;
       }
 
-      console.log(`[cronNightoutReportCleanup] will delete ${cnt} rows — archiving then removing`);
+      console.log(`[cronNightoutReportCleanup] will delete ${cnt} rows with return_date < today — archiving then removing`);
 
       const insertSql = `
         INSERT INTO \`nightout_report_archive\` (
@@ -74,7 +72,7 @@ async function cleanupOldNightoutReports() {
       const deleteSql = `DELETE FROM \`nightout_report\` WHERE ${condition};`;
       await sequelize.query(deleteSql, { transaction: tx });
 
-      console.log(`[cronNightoutReportCleanup] archived and deleted ${cnt} rows (transaction committed).`);
+      console.log(`[cronNightoutReportCleanup] archived and deleted ${cnt} rows where return_date < today (transaction committed).`);
     });
 
   } catch (err) {
@@ -89,7 +87,7 @@ function startNightoutReportCleanup(scheduleExpr = CRON_EXPR) {
     return scheduledTask;
   }
 
-  console.log(`cronNightoutReportCleanup: scheduling cleanup '${scheduleExpr}' timezone='${CRON_TZ}' (retentionDays=${DELETE_INTERVAL_DAYS})`);
+  console.log(`cronNightoutReportCleanup: scheduling cleanup '${scheduleExpr}' timezone='${CRON_TZ}' (deleting where return_date < today)`);
   scheduledTask = cron.schedule(scheduleExpr, async () => {
     try {
       await cleanupOldNightoutReports();
