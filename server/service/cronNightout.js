@@ -89,7 +89,9 @@ async function sendReportEmail(report, targetDateStr) {
 }
 
 async function processFlaggedStudentsForDay(targetDate) {
-  const targetDateStr = dayjs ? dayjs(targetDate).format('YYYY-MM-DD') : targetDate.toISOString().slice(0, 10);
+  const targetDateStr = (dayjs && dayjs.tz)
+    ? dayjs(targetDate).tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD')
+    : (dayjs ? dayjs(targetDate).format('YYYY-MM-DD') : targetDate.toISOString().slice(0, 10));
   const scanResults = [];
   let totalOut = 0;
 
@@ -164,7 +166,9 @@ async function processFlaggedStudentsForDay(targetDate) {
               validRequest = await NightoutReport.findOne({
                 where: {
                   cvueStudentNumber: cvue,
-                  returnDate: { [Op.gte]: targetDateStr } // Must cover target date
+                  [Op.and]: [
+                    sequelize.where(fn('DATE', col('returnDate')), { [Op.gte]: targetDateStr })
+                  ]
                 },
                 raw: true
               });
@@ -387,7 +391,9 @@ function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
 
       setTimeout(async () => {
         try {
-          const targetDateStr = dayjs ? dayjs(previousDay).format('YYYY-MM-DD') : previousDay.toISOString().slice(0, 10);
+          const targetDateStr = (dayjs && dayjs.tz)
+            ? dayjs(previousDay).tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD')
+            : (dayjs ? dayjs(previousDay).format('YYYY-MM-DD') : previousDay.toISOString().slice(0, 10));
           let totalOut = 0;
           try {
             const query = `SELECT COUNT(*) as count FROM \`${StudentData.tableName}\` WHERE \`IN-OUT\` = 'OUT' AND DATE(\`Last Punch Date\`) = :targetDateStr`;
