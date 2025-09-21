@@ -66,7 +66,7 @@ function StudentHouseTracking() {
   const userRcName = isRC ? currentUser.username : null;
   const [filters, setFilters] = useState({
     search: '',
-    rcName: isRC ? userRcName : '',
+    rcName: '',
     inout: '',
     noOfDays: ''
   });
@@ -324,7 +324,6 @@ function StudentHouseTracking() {
               value={filters.rcName}
               onChange={e => setFilters({ ...filters, rcName: e.target.value })}
               maxW={{ md: '200px' }}
-              isDisabled={isRC}
             >
               {rcNames.map(rcName => (
                 <option key={rcName} value={rcName}>{rcName}</option>
