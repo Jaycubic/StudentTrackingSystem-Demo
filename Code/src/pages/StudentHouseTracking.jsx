@@ -67,7 +67,8 @@ function StudentHouseTracking() {
   const [filters, setFilters] = useState({
     search: '',
     rcName: isRC ? userRcName : '',
-    inout: ''
+    inout: '',
+    noOfDays: ''
   });
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -337,6 +338,17 @@ function StudentHouseTracking() {
             >
               <option value="IN">IN</option>
               <option value="OUT">OUT</option>
+            </Select>
+            <Select
+              placeholder="Filter by No of Days"
+              value={filters.noOfDays}
+              onChange={e => setFilters({ ...filters, noOfDays: e.target.value })}
+              maxW={{ md: '200px' }}
+            >
+              <option value="1">One Day</option>
+              <option value="2">Two Days</option>
+              <option value="3">Three Days</option>
+              <option value=">3">Greater than Three Days</option>
             </Select>
           </Stack>
           <Text color={textColor} fontSize="sm" mb={4}>

@@ -5,10 +5,10 @@ const API_URL = 'https://studenttracking.in:5173/students';
 
 const studentHouseTrackingService = {
   getHousingDetails: async (page = 1, filters = {}) => {
-    const { search = '', rcName = '', inout = '' } = filters;
+    const { search = '', rcName = '', inout = '', noOfDays = '' } = filters;
     try {
       const response = await axios.get(`${API_URL}/housing-details`, {
-        params: { page, search, rcName, inout }
+        params: { page, search, rcName, inout, noOfDays }
       });
       return response.data;
     } catch (error) {
@@ -17,10 +17,10 @@ const studentHouseTrackingService = {
   },
 
   getTotalCount: async (filters = {}) => {
-    const { search = '', rcName = '', inout = '' } = filters;
+    const { search = '', rcName = '', inout = '', noOfDays = '' } = filters;
     try {
       const response = await axios.get(`${API_URL}/total-count`, {
-        params: { search, rcName, inout }
+        params: { search, rcName, inout, noOfDays }
       });
       return response.data.total;
     } catch (error) {

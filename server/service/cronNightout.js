@@ -16,14 +16,20 @@ const dayjs = (() => {
   try { return require('dayjs'); } catch (e) { return null; }
 })();
 
+const fs = require('fs').promises; // <-- added: write report file
+const path = require('path');     // <-- added: build filepath
+
+// If dayjs exists, try to load useful plugins (timezone + utc + customParseFormat)
 if (dayjs) {
   try {
     const utc = require('dayjs/plugin/utc');
     const timezone = require('dayjs/plugin/timezone');
+    const customParseFormat = require('dayjs/plugin/customParseFormat');
     dayjs.extend(utc);
     dayjs.extend(timezone);
+    dayjs.extend(customParseFormat);
   } catch (e) {
-    // plugins may not be available; we silently continue and will still use dayjs where possible
+    // some plugins might not be available in some environments; continue gracefully
   }
 }
 
@@ -45,7 +51,19 @@ const BATCH_SIZE = parseInt(process.env.NIGHTOUT_BATCH_SIZE || '1000', 10);
 const DEFAULT_CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
 
 function processedKeyForStudent(cvue, lastPunchDate) {
-  const lpdDate = dayjs ? dayjs(lastPunchDate).format('YYYY-MM-DD') : new Date(lastPunchDate).toISOString().slice(0, 10);
+  // Normalize lastPunchDate to DEFAULT_CRON_TZ (IST) for dedupe key
+  let lpdDate;
+  if (dayjs && dayjs.tz) {
+    try {
+      lpdDate = dayjs(lastPunchDate).tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD');
+    } catch (e) {
+      lpdDate = dayjs(lastPunchDate).format('YYYY-MM-DD');
+    }
+  } else if (dayjs) {
+    lpdDate = dayjs(lastPunchDate).format('YYYY-MM-DD');
+  } else {
+    lpdDate = new Date(lastPunchDate).toISOString().slice(0, 10);
+  }
   return `cvue:${String(cvue)}|lpd:${lpdDate}`;
 }
 
@@ -54,12 +72,53 @@ function processedKeyForStudent(cvue, lastPunchDate) {
  * If dayjs with timezone is available, we use that to ensure 'yesterday' is computed
  * with respect to DEFAULT_CRON_TZ. Otherwise fall back to local Date arithmetic.
  */
-function previousDayDate(reference = new Date()) {
+function previousDayDate(reference = null) {
+  // IMPORTANT: always compute "yesterday" using the *server's current time interpreted in IST*.
+  // This avoids cases where a caller passes a Date constructed in UTC or another TZ which would
+  // shift the calendar label back one more day when converted.
   if (dayjs && dayjs.tz) {
-    return dayjs(reference).tz(DEFAULT_CRON_TZ).subtract(1, 'day').startOf('day').toDate();
+    try {
+      // Use the server's now, interpreted in DEFAULT_CRON_TZ (IST), then subtract one calendar day.
+      const nowIst = dayjs().tz(DEFAULT_CRON_TZ);
+      return nowIst.subtract(1, 'day').startOf('day').toDate();
+    } catch (e) {
+      console.warn('cronNightout: previousDayDate dayjs.tz failed, falling back to server-local calc', e);
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    }
   }
-  // fallback: naive previous local calendar day
-  return new Date(reference.getFullYear(), reference.getMonth(), reference.getDate() - 1);
+
+  // Fallback: server local clock. Use server's current local date and subtract one calendar day.
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+}
+/**
+ * Given a targetDate (Date or dayjs-able), treat it as a calendar-day label in DEFAULT_CRON_TZ
+ * and return the UTC-window that corresponds to that entire IST-day. This ensures that when
+ * LastPunchDate is stored in UTC we can compare using >= startUtc AND < nextStartUtc (half-open).
+ */
+function utcWindowForIstDate(targetDateOrStr) {
+  if (dayjs && dayjs.tz) {
+    // Interpret target as a YYYY-MM-DD label in DEFAULT_CRON_TZ
+    const startIst = dayjs.tz(typeof targetDateOrStr === 'string' ? targetDateOrStr : dayjs(targetDateOrStr).format('YYYY-MM-DD'), 'YYYY-MM-DD', DEFAULT_CRON_TZ).startOf('day');
+    const startUtc = startIst.utc();
+    const nextStartUtc = startIst.add(1, 'day').utc();
+    // Use ISO without timezone designator to match DB DATETIME stored in UTC ("YYYY-MM-DD HH:mm:ss")
+    return {
+      startUtcStr: startUtc.format('YYYY-MM-DD HH:mm:ss'),
+      nextStartUtcStr: nextStartUtc.format('YYYY-MM-DD HH:mm:ss'),
+      targetDateStr: startIst.format('YYYY-MM-DD') // label in IST, used for reporting/filename
+    };
+  }
+
+  // Fallback: do naive arithmetic using JS Date (assume server local tz == DEFAULT_CRON_TZ ideally)
+  const ref = (typeof targetDateOrStr === 'string') ? new Date(targetDateOrStr) : targetDateOrStr;
+  const start = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), 0, 0, 0);
+  const startUtcStr = new Date(start.getTime() - (start.getTimezoneOffset() * 60 * 1000)).toISOString().slice(0, 19).replace('T', ' ');
+  const nextStart = new Date(start.getTime() + (24 * 60 * 60 * 1000));
+  const nextStartUtcStr = new Date(nextStart.getTime() - (nextStart.getTimezoneOffset() * 60 * 1000)).toISOString().slice(0, 19).replace('T', ' ');
+  const targetDateStr = start.toISOString().slice(0, 10);
+  return { startUtcStr, nextStartUtcStr, targetDateStr };
 }
 
 async function sendReportEmail(report, targetDateStr) {
@@ -89,22 +148,78 @@ async function sendReportEmail(report, targetDateStr) {
 }
 
 async function processFlaggedStudentsForDay(targetDate) {
-  const targetDateStr = (dayjs && dayjs.tz)
-    ? dayjs(targetDate).tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD')
-    : (dayjs ? dayjs(targetDate).format('YYYY-MM-DD') : targetDate.toISOString().slice(0, 10));
+  // Always attempt to fetch authoritative IST date from worldtimeapi.org and use that
+  // to derive the "previous day" label. This avoids relying on caller-supplied Dates
+  // which may have been constructed in UTC and cause off-by-one errors.
+
+  // Lightweight fetch helper (works if node-fetch is installed or Node has global fetch)
+  let _fetch = null;
+  try {
+    _fetch = require('node-fetch');
+    if (_fetch && _fetch.default) _fetch = _fetch.default;
+  } catch (e) {
+    if (typeof global.fetch === 'function') _fetch = global.fetch.bind(global);
+  }
+
+  async function getIstDateFromInternet() {
+    if (!_fetch) throw new Error('no-fetch');
+    const res = await _fetch('http://worldtimeapi.org/api/timezone/Asia/Kolkata');
+    if (!res || typeof res.json !== 'function') throw new Error('bad-fetch-response');
+    const data = await res.json();
+    // data.datetime looks like: "2025-09-21T03:12:45.123456+05:30"
+    if (data && data.datetime) {
+      return data.datetime.slice(0, 10); // YYYY-MM-DD
+    }
+    throw new Error('no-datetime');
+  }
+
+  // Determine the IST date label (YYYY-MM-DD) to consider as "today" in IST.
+  // We'll then subtract one day to get the target (previous day) label.
+  let istTodayLabel = null;
+  try {
+    istTodayLabel = await getIstDateFromInternet();
+  } catch (e) {
+    // fallback to server clock interpreted in DEFAULT_CRON_TZ
+    if (dayjs && dayjs.tz) {
+      istTodayLabel = dayjs().tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD');
+    } else {
+      const now = new Date();
+      // assume server local time is IST or accept its local date
+      istTodayLabel = now.toISOString().slice(0, 10);
+    }
+  }
+
+  // compute the previous (target) day label in IST
+  let targetLabel; // YYYY-MM-DD
+  if (dayjs && dayjs.tz) {
+    targetLabel = dayjs(istTodayLabel).tz(DEFAULT_CRON_TZ).subtract(1, 'day').format('YYYY-MM-DD');
+  } else {
+    const parts = istTodayLabel.split('-').map(p => parseInt(p, 10));
+    const dt = new Date(parts[0], parts[1] - 1, parts[2] - 1);
+    targetLabel = dt.toISOString().slice(0, 10);
+  }
+
+  // From here on we use targetLabel as the calendar-day label in IST (ignores incoming targetDate)
+  const { startUtcStr, nextStartUtcStr, targetDateStr } = utcWindowForIstDate(targetLabel);
   const scanResults = [];
   let totalOut = 0;
 
   for (let scanNum = 1; scanNum <= 2; scanNum++) {
-    // Fetch total count before each scan using raw SQL
+    // Fetch total count before each scan using raw SQL (use UTC window to match stored UTC datetimes)
     let currentTotalOut = 0;
     try {
-      const query = `SELECT COUNT(*) as count FROM \`${StudentData.tableName}\` WHERE \`IN-OUT\` = 'OUT' AND DATE(\`Last Punch Date\`) = :targetDateStr`;
-      const [res] = await sequelize.query(query, {
-        replacements: { targetDateStr },
-        type: sequelize.QueryTypes.SELECT
-      });
-      currentTotalOut = res.count;
+      const query = `SELECT COUNT(*) as count FROM \`${StudentData.tableName}\` WHERE \`IN-OUT\` = 'OUT' AND \`Last Punch Date\` >= :startUtcStr AND \`Last Punch Date\` < :nextStartUtcStr`;
+      const replacements = { startUtcStr, nextStartUtcStr };
+      const [rows] = await sequelize.query(query, { replacements, type: sequelize.QueryTypes.SELECT });
+      // sequelize with QueryTypes.SELECT typically returns an array of objects; rows may be array or object depending on dialect
+      if (Array.isArray(rows)) {
+        currentTotalOut = rows[0] && rows[0].count ? rows[0].count : 0;
+      } else if (rows && rows.count !== undefined) {
+        currentTotalOut = rows.count;
+      } else {
+        // some sequelize versions return results differently
+        currentTotalOut = 0;
+      }
       if (scanNum === 1) totalOut = currentTotalOut;
     } catch (err) {
       console.error(`cronNightout: Failed to fetch total OUT records for scan ${scanNum}`, err);
@@ -114,11 +229,12 @@ async function processFlaggedStudentsForDay(targetDate) {
     const result = { totalOut: currentTotalOut, checked: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [], skippedDetails: [] };
 
     try {
-      // Build the where clause once
+      // Build the where clause once - compare Last Punch Date against the UTC window
       const whereClause = {
         [Op.and]: [
           { INOUT: 'OUT' },
-          sequelize.where(fn('DATE', col('Last Punch Date')), targetDateStr)
+          sequelize.where(col('Last Punch Date'), { [Op.gte]: startUtcStr }),
+          sequelize.where(col('Last Punch Date'), { [Op.lt]: nextStartUtcStr })
         ]
       };
 
@@ -160,30 +276,97 @@ async function processFlaggedStudentsForDay(targetDate) {
               continue;
             }
 
-            // Check if student has valid nightout request covering the target date
-            let validRequest = null;
+            // Check if student exists in nightout_report
+            let hasNightoutRequest = false;
             try {
-              validRequest = await NightoutReport.findOne({
-                where: {
-                  cvueStudentNumber: cvue,
-                  [Op.and]: [
-                    sequelize.where(fn('DATE', col('returnDate')), { [Op.gte]: targetDateStr })
-                  ]
-                },
-                raw: true
-              });
+              const requestCount = await NightoutReport.count({ where: { cvueStudentNumber: cvue } });
+              hasNightoutRequest = requestCount > 0;
             } catch (e) {
-              result.errors.push(`NightoutReport validation failed for CVUE ${cvue}: ${e.message || e}`);
-              console.error('cronNightout: NightoutReport validation error for cvue=', cvue, e);
+              result.errors.push(`NightoutReport count failed for CVUE ${cvue}: ${e.message || e}`);
+              console.error('cronNightout: NightoutReport count error for cvue=', cvue, e);
               continue;
             }
 
-            if (validRequest) {
-              const reason = `valid_nightout_request_until_${validRequest.returnDate}`;
-              result.skipped++;
-              result.skippedDetails.push({ cvue, reason, returnDate: validRequest.returnDate });
-              console.log(`cronNightout: skipped cvue=${cvue} - valid permission until ${validRequest.returnDate} (checking ${targetDateStr})`);
-              continue;
+            if (hasNightoutRequest) {
+              // Fetch one NightoutReport row for this cvue (we'll do robust date-only check in JS)
+              let r = null;
+              try {
+                r = await NightoutReport.findOne({
+                  where: { cvueStudentNumber: cvue },
+                  order: [['returnDate', 'DESC']],
+                  raw: true
+                });
+              } catch (e) {
+                result.errors.push(`NightoutReport findOne failed for CVUE ${cvue}: ${e.message || e}`);
+                console.error('cronNightout: NightoutReport.findOne error for cvue=', cvue, e);
+                r = null;
+              }
+
+              if (r && r.returnDate) {
+                // r.returnDate may be stored as a string like D/M/YY or D/M/YYYY, or as a proper date.
+                // We treat it as a date-only label and parse using dayjs (prefer parsing in DEFAULT_CRON_TZ).
+                let returnDateLabel;
+                try {
+                  if (typeof r.returnDate === 'string') {
+                    // Try to parse common slash formats
+                    if (dayjs && dayjs.tz) {
+                      // Accept both D/M/YYYY and D/M/YY
+                      const parsed = dayjs(r.returnDate, ['D/M/YYYY', 'D/M/YY', 'DD/MM/YYYY', 'DD/MM/YY'], true);
+                      if (parsed.isValid()) {
+                        // Format as YYYY-MM-DD in IST label
+                        returnDateLabel = parsed.tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD');
+                      } else {
+                        // Attempt loose parse
+                        const loose = dayjs(r.returnDate);
+                        returnDateLabel = loose.isValid() ? loose.tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD') : null;
+                      }
+                    } else if (dayjs) {
+                      const parsed = dayjs(r.returnDate, ['D/M/YYYY', 'D/M/YY', 'DD/MM/YYYY', 'DD/MM/YY'], true);
+                      returnDateLabel = parsed.isValid() ? parsed.format('YYYY-MM-DD') : dayjs(r.returnDate).isValid() ? dayjs(r.returnDate).format('YYYY-MM-DD') : null;
+                    } else {
+                      // Fallback: try to split by '/'
+                      const parts = r.returnDate.split('/').map(p => p.trim());
+                      if (parts.length >= 3) {
+                        const d = parts[0].padStart(2, '0');
+                        const m = parts[1].padStart(2, '0');
+                        let y = parts[2];
+                        if (y.length === 2) {
+                          // assume 20xx for two-digit years (common for modern data)
+                          y = `20${y}`;
+                        }
+                        returnDateLabel = `${y}-${m}-${d}`;
+                      } else {
+                        returnDateLabel = null;
+                      }
+                    }
+                  } else if (r.returnDate instanceof Date) {
+                    // Date object
+                    if (dayjs && dayjs.tz) {
+                      returnDateLabel = dayjs(r.returnDate).tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD');
+                    } else if (dayjs) {
+                      returnDateLabel = dayjs(r.returnDate).format('YYYY-MM-DD');
+                    } else {
+                      returnDateLabel = r.returnDate.toISOString().slice(0, 10);
+                    }
+                  } else {
+                    // Unknown type: coerce to string and try
+                    const s = String(r.returnDate);
+                    const parsed = dayjs && dayjs.tz ? dayjs(s, ['D/M/YYYY', 'D/M/YY', 'YYYY-MM-DD'], true) : (dayjs ? dayjs(s) : null);
+                    returnDateLabel = (parsed && parsed.isValid()) ? parsed.format('YYYY-MM-DD') : null;
+                  }
+                } catch (e) {
+                  returnDateLabel = null;
+                }
+
+                // Now compare labels (both are YYYY-MM-DD strings in DEFAULT_CRON_TZ)
+                if (returnDateLabel && returnDateLabel >= targetDateStr) {
+                  const reason = `valid_nightout_request_until_${r.returnDate}`;
+                  result.skipped++;
+                  result.skippedDetails.push({ cvue, reason, returnDate: r.returnDate });
+                  console.log(`cronNightout: skipped cvue=${cvue} - valid permission until ${r.returnDate} (parsed ${returnDateLabel} against ${targetDateStr})`);
+                  continue;
+                }
+              }
             }
 
             // If we reach here, student has no valid permission for target date
@@ -299,6 +482,29 @@ async function processFlaggedStudentsForDay(targetDate) {
     scanResults.push(result);
   }
 
+  // write a text report file to the same folder as this script
+  try {
+    // Consolidate all skippedDetails across scans so the file contains *every* skipped entry in one place
+    const allSkippedDetails = scanResults.reduce((acc, s) => {
+      if (Array.isArray(s.skippedDetails) && s.skippedDetails.length) {
+        acc.push(...s.skippedDetails);
+      }
+      return acc;
+    }, []);
+
+    const out = {
+      targetDate: targetDateStr,
+      generatedAt: (dayjs && dayjs.tz) ? dayjs().tz(DEFAULT_CRON_TZ).format() : new Date().toISOString(),
+      scanResults,
+      skippedDetailsAll: allSkippedDetails // <-- new consolidated list
+    };
+    const filename = path.resolve(__dirname, `nightout_report_${targetDateStr}_${Date.now()}.txt`);
+    await fs.writeFile(filename, JSON.stringify(out, null, 2), 'utf8');
+    console.log(`cronNightout: saved report to ${filename}`);
+  } catch (e) {
+    console.error('cronNightout: failed to write report file', e);
+  }
+
   // For compatibility, return the scanResults
   return scanResults;
 }
@@ -391,23 +597,30 @@ function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
 
       setTimeout(async () => {
         try {
-          const targetDateStr = (dayjs && dayjs.tz)
-            ? dayjs(previousDay).tz(DEFAULT_CRON_TZ).format('YYYY-MM-DD')
-            : (dayjs ? dayjs(previousDay).format('YYYY-MM-DD') : previousDay.toISOString().slice(0, 10));
+          const { startUtcStr, nextStartUtcStr, targetDateStr } = utcWindowForIstDate(previousDay);
           let totalOut = 0;
           try {
-            const query = `SELECT COUNT(*) as count FROM \`${StudentData.tableName}\` WHERE \`IN-OUT\` = 'OUT' AND DATE(\`Last Punch Date\`) = :targetDateStr`;
-            const [resTotal] = await sequelize.query(query, {
-              replacements: { targetDateStr },
+            const query = `SELECT COUNT(*) as count FROM \`${StudentData.tableName}\` WHERE \`IN-OUT\` = 'OUT' AND \`Last Punch Date\` >= :startUtcStr AND \`Last Punch Date\` < :nextStartUtcStr`;
+            const [rows] = await sequelize.query(query, {
+              replacements: { startUtcStr, nextStartUtcStr },
               type: sequelize.QueryTypes.SELECT
             });
-            totalOut = resTotal.count;
+            if (Array.isArray(rows)) {
+              totalOut = rows[0] && rows[0].count ? rows[0].count : 0;
+            } else if (rows && rows.count !== undefined) {
+              totalOut = rows.count;
+            }
           } catch (err) {
             console.error('cronNightout: Failed to fetch total OUT records for final report', err);
           }
 
           const flaggedCount = await NightoutLog.count({
-            where: sequelize.where(fn('DATE', col('Last Punch Date')), targetDateStr)
+            where: {
+              [Op.and]: [
+                sequelize.where(col('Last Punch Date'), { [Op.gte]: startUtcStr }),
+                sequelize.where(col('Last Punch Date'), { [Op.lt]: nextStartUtcStr })
+              ]
+            }
           });
 
           let report = `Total records with OUT: ${totalOut}\n`;

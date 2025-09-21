@@ -1,6 +1,6 @@
 const { getIo } = require('../socket');
 const StudentData = require("../models/StudentData");
-const { Sequelize, QueryTypes } = require("sequelize");
+const { Sequelize, QueryTypes, Op } = require("sequelize");
 const sequelize = require("../config/database");
 const redis = require('redis');
 const path = require('path');
@@ -38,9 +38,11 @@ const getTotalStudentCount = async (req, res) => {
     const inout = req.query.inout || '';
     const fromDate = req.query.fromDate || '';
     const toDate = req.query.toDate || '';
+    const rcName = req.query.rcName || '';
+    const noOfDays = req.query.noOfDays || '';
 
     let whereClause = {};
-    if (search || batch || gender || inout || fromDate || toDate) {
+    if (search || batch || gender || inout || fromDate || toDate || rcName || noOfDays) {
       whereClause = {
         [Sequelize.Op.and]: [],
       };
@@ -77,9 +79,29 @@ const getTotalStudentCount = async (req, res) => {
         if (toDate) dateCondition[Sequelize.Op.lte] = `${toDate} 23:59:59`;
         whereClause[Sequelize.Op.and].push({ LastPunchDate: dateCondition });
       }
+
+      if (rcName) {
+        whereClause[Sequelize.Op.and].push({ RCName: rcName });
+      }
+
+      if (noOfDays) {
+        let daysCondition;
+        if (noOfDays === '1') {
+          daysCondition = { NoOfDays: 1 };
+        } else if (noOfDays === '2') {
+          daysCondition = { NoOfDays: 2 };
+        } else if (noOfDays === '3') {
+          daysCondition = { NoOfDays: 3 };
+        } else if (noOfDays === '>3') {
+          daysCondition = { NoOfDays: { [Op.gt]: 3 } };
+        }
+        if (daysCondition) {
+          whereClause[Sequelize.Op.and].push(daysCondition);
+        }
+      }
     }
 
-    const cachedKey = `totalStudentCount:search:${search}:batch:${batch}:gender:${gender}:inout:${inout}:from:${fromDate}:to:${toDate}`;
+    const cachedKey = `totalStudentCount:search:${search}:batch:${batch}:gender:${gender}:inout:${inout}:from:${fromDate}:to:${toDate}:rcName:${rcName}:noOfDays:${noOfDays}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log('Serving totalStudentCount from Redis cache');
@@ -704,10 +726,11 @@ const getParentsInfo = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const search = req.query.search || '';
+    const rcName = req.query.rcName || '';
     const limit = 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `parentsInfo:page:${page}:search:${search}`;
+    const cachedKey = `parentsInfo:page:${page}:search:${search}:rcName:${rcName}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving parentsInfo page ${page} with search "${search}" from Redis cache`);
@@ -723,8 +746,22 @@ const getParentsInfo = async (req, res) => {
           { StudentCvueNo: { [Sequelize.Op.like]: `%${search}%` } },
           { FatherName: { [Sequelize.Op.like]: `%${search}%` } },
           { MotherName: { [Sequelize.Op.like]: `%${search}%` } },
+          { RCName: { [Sequelize.Op.like]: `%${search}%` } },
         ],
       };
+    }
+
+    if (rcName) {
+      if (Object.keys(whereClause).length === 0) {
+        whereClause = { RCName: rcName };
+      } else {
+        whereClause = {
+          [Sequelize.Op.and]: [
+            { [Sequelize.Op.or]: whereClause[Sequelize.Op.or] },
+            { RCName: rcName },
+          ]
+        };
+      }
     }
 
     const students = await StudentData.findAll({
@@ -739,6 +776,7 @@ const getParentsInfo = async (req, res) => {
         "MotherName",
         'MotherEmailID',
         "MotherMobileNo",
+        "RCName",
       ],
       where: whereClause,
       raw: true,
@@ -748,7 +786,7 @@ const getParentsInfo = async (req, res) => {
 
     await redisClient.setEx(cachedKey, 600, JSON.stringify(students));
     const io = getIo();
-    io.emit('parentsInfoUpdated', { page, search, data: students });
+    io.emit('parentsInfoUpdated', { page, search, rcName, data: students });
     res.json(students);
   } catch (error) {
     console.error("Error in getParentsInfo:", error);
@@ -763,10 +801,11 @@ const getStudentInfo = async (req, res) => {
     const search = req.query.search || '';
     const batch = req.query.batch || '';
     const gender = req.query.gender || '';
+    const rcName = req.query.rcName || '';
     const limit = 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `studentInfo:page:${page}:search:${search}:batch:${batch}:gender:${gender}`;
+    const cachedKey = `studentInfo:page:${page}:search:${search}:batch:${batch}:gender:${gender}:rcName:${rcName}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving studentInfo page ${page} with search "${search}", batch "${batch}", gender "${gender}" from Redis cache`);
@@ -774,7 +813,7 @@ const getStudentInfo = async (req, res) => {
     }
 
     let whereClause = {};
-    if (search || batch || gender) {
+    if (search || batch || gender || rcName) {
       whereClause = {
         [Sequelize.Op.and]: [],
       };
@@ -789,6 +828,7 @@ const getStudentInfo = async (req, res) => {
             { HomeTown: { [Sequelize.Op.like]: `%${search}%` } },
             { House: { [Sequelize.Op.like]: `%${search}%` } },
             { StudentCvueNo: { [Sequelize.Op.like]: `%${search}%` } },
+            { RCName: { [Sequelize.Op.like]: `%${search}%` } },
           ],
         });
       }
@@ -799,6 +839,10 @@ const getStudentInfo = async (req, res) => {
 
       if (gender) {
         whereClause[Sequelize.Op.and].push({ Gender: gender });
+      }
+
+      if (rcName) {
+        whereClause[Sequelize.Op.and].push({ RCName: rcName });
       }
     }
 
@@ -821,7 +865,8 @@ const getStudentInfo = async (req, res) => {
         "MotherName",
         "MotherEmailID",
         "MotherMobileNo",
-        "BloodGroup"
+        "BloodGroup",
+        "RCName"
       ],
       where: whereClause,
       raw: true,
@@ -831,7 +876,7 @@ const getStudentInfo = async (req, res) => {
 
     await redisClient.setEx(cachedKey, 600, JSON.stringify(students));
     const io = getIo();
-    io.emit('studentInfoUpdated', { page, search, batch, gender, data: students });
+    io.emit('studentInfoUpdated', { page, search, batch, gender, rcName, data: students });
     res.json(students);
   } catch (error) {
     console.error("Error in getStudentInfo:", error);
@@ -846,19 +891,21 @@ const getHousingDetails = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const search = req.query.search || '';
     const rcName = req.query.rcName || '';
+    const inout = req.query.inout || '';
+    const noOfDays = req.query.noOfDays || '';
     const limit = 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `housingDetails:page:${page}:search:${search}:rcName:${rcName}`;
+    const cachedKey = `housingDetails:page:${page}:search:${search}:rcName:${rcName}:inout:${inout}:noOfDays:${noOfDays}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving housingDetails page ${page} with search "${search}" and rcName "${rcName}" from Redis cache`);
       return res.json(JSON.parse(cachedData));
     }
 
-    let whereClause = {};
+    let whereClause = { [Sequelize.Op.and]: [] };
     if (search) {
-      whereClause = {
+      whereClause[Sequelize.Op.and].push({
         [Sequelize.Op.or]: [
           { StudentName: { [Sequelize.Op.like]: `%${search}%` } },
           { EmailID: { [Sequelize.Op.like]: `%${search}%` } },
@@ -869,10 +916,31 @@ const getHousingDetails = async (req, res) => {
           { INOUT: { [Sequelize.Op.like]: `%${search}%` } },
           { House: { [Sequelize.Op.like]: `%${search}%` } },
         ],
-      };
+      });
     }
     if (rcName) {
-      whereClause.RCName = rcName;
+      whereClause[Sequelize.Op.and].push({ RCName: rcName });
+    }
+    if (inout) {
+      whereClause[Sequelize.Op.and].push({ INOUT: inout });
+    }
+    if (noOfDays) {
+      let daysCondition;
+      if (noOfDays === '1') {
+        daysCondition = { NoOfDays: 1 };
+      } else if (noOfDays === '2') {
+        daysCondition = { NoOfDays: 2 };
+      } else if (noOfDays === '3') {
+        daysCondition = { NoOfDays: 3 };
+      } else if (noOfDays === '>3') {
+        daysCondition = { NoOfDays: { [Op.gt]: 3 } };
+      }
+      if (daysCondition) {
+        whereClause[Sequelize.Op.and].push(daysCondition);
+      }
+    }
+    if (whereClause[Sequelize.Op.and].length === 0) {
+      whereClause = {};
     }
 
     const students = await StudentData.findAll({
@@ -896,7 +964,7 @@ const getHousingDetails = async (req, res) => {
 
     await redisClient.setEx(cachedKey, 600, JSON.stringify(students));
     const io = getIo();
-    io.emit('housingDetailsUpdated', { page, search, rcName, data: students });
+    io.emit('housingDetailsUpdated', { page, search, rcName, inout, noOfDays, data: students });
     res.json(students);
   } catch (error) {
     console.error('Error in getHousingDetails:', error);
@@ -910,10 +978,11 @@ const getTrackingInfo = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const search = req.query.search || '';
     const inout = req.query.inout || '';
+    const rcName = req.query.rcName || '';
     const limit = 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `trackingInfo:page:${page}:search:${search}:inout:${inout}`;
+    const cachedKey = `trackingInfo:page:${page}:search:${search}:inout:${inout}:rcName:${rcName}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving trackingInfo page ${page} with search "${search}" from Redis cache`);
@@ -929,6 +998,7 @@ const getTrackingInfo = async (req, res) => {
           { EmailID: { [Sequelize.Op.like]: `%${search}%` } },
           { INOUT: { [Sequelize.Op.like]: `%${search}%` } },
           { DeviceName: { [Sequelize.Op.like]: `%${search}%` } },
+          { RCName: { [Sequelize.Op.like]: `%${search}%` } },
         ],
       };
     }
@@ -946,6 +1016,19 @@ const getTrackingInfo = async (req, res) => {
       }
     }
 
+    if (rcName) {
+      if (Object.keys(whereClause).length === 0) {
+        whereClause = { RCName: rcName };
+      } else {
+        whereClause = {
+          [Sequelize.Op.and]: [
+            { [Sequelize.Op.or]: whereClause[Sequelize.Op.or] },
+            { RCName: rcName },
+          ]
+        };
+      }
+    }
+
     const students = await StudentData.findAll({
       attributes: [
         'id',
@@ -957,6 +1040,7 @@ const getTrackingInfo = async (req, res) => {
         'DeviceName',
         'LastPunchDate',
         'DeviceId',
+        'RCName'
       ],
       where: whereClause,
       raw: true,
@@ -966,7 +1050,7 @@ const getTrackingInfo = async (req, res) => {
 
     await redisClient.setEx(cachedKey, 600, JSON.stringify(students));
     const io = getIo();
-    io.emit('trackingInfoUpdated', { page, search, data: students });
+    io.emit('trackingInfoUpdated', { page, search, inout, rcName, data: students });
     res.json(students);
   } catch (error) {
     console.error('Error in getTrackingInfo:', error);
