@@ -1,0 +1,1152 @@
+{
+  "targetDate": "2025-09-21",
+  "generatedAt": "2025-09-22T00:01:01+05:30",
+  "scanResults": [
+    {
+      "totalOut": 64,
+      "checked": 64,
+      "inserted": 13,
+      "skipped": 51,
+      "duplicates": 0,
+      "errors": [],
+      "skippedDetails": [
+        {
+          "cvue": 240112,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220494,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230520,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240840,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240615,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240102,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230481,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230609,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240161,
+          "reason": "valid_nightout_request_until_23/9/2025",
+          "returnDate": "23/9/2025"
+        },
+        {
+          "cvue": 230148,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230410,
+          "reason": "valid_nightout_request_until_28/9/2025",
+          "returnDate": "28/9/2025"
+        },
+        {
+          "cvue": 230631,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230233,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240315,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240909,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230776,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230450,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230350,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230801,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230393,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230155,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230378,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220356,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230630,
+          "reason": "valid_nightout_request_until_23/9/2025",
+          "returnDate": "23/9/2025"
+        },
+        {
+          "cvue": 230484,
+          "reason": "valid_nightout_request_until_5/10/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 240778,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230599,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230744,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230750,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240208,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240886,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220621,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230649,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230493,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220368,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230428,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220511,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230632,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250029,
+          "reason": "valid_nightout_request_until_23/9/2025",
+          "returnDate": "23/9/2025"
+        },
+        {
+          "cvue": 250157,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250906,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250772,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250723,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250866,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250625,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250438,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250898,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250519,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250888,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250217,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250210,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        }
+      ]
+    },
+    {
+      "totalOut": 64,
+      "checked": 64,
+      "inserted": 0,
+      "skipped": 51,
+      "duplicates": 13,
+      "errors": [],
+      "skippedDetails": [
+        {
+          "cvue": 240112,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220494,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240150,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230520,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240840,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240615,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240102,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230481,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230609,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230156,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 240161,
+          "reason": "valid_nightout_request_until_23/9/2025",
+          "returnDate": "23/9/2025"
+        },
+        {
+          "cvue": 230148,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230410,
+          "reason": "valid_nightout_request_until_28/9/2025",
+          "returnDate": "28/9/2025"
+        },
+        {
+          "cvue": 230631,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230233,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240193,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 240315,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240909,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240334,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230776,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230450,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230509,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230350,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230801,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230393,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230155,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230378,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230324,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 220356,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230630,
+          "reason": "valid_nightout_request_until_23/9/2025",
+          "returnDate": "23/9/2025"
+        },
+        {
+          "cvue": 230484,
+          "reason": "valid_nightout_request_until_5/10/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 240778,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230599,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230744,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230750,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240719,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 240208,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 240886,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220621,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230649,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220218,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230493,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 220368,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230428,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230331,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 220511,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 230204,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230353,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230632,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250029,
+          "reason": "valid_nightout_request_until_23/9/2025",
+          "returnDate": "23/9/2025"
+        },
+        {
+          "cvue": 250101,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 250157,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250906,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250772,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250723,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250866,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250625,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250438,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250898,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250519,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250888,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250217,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250210,
+          "reason": "valid_nightout_request_until_22/9/2025",
+          "returnDate": "22/9/2025"
+        },
+        {
+          "cvue": 250784,
+          "reason": "redis_dedup"
+        }
+      ]
+    }
+  ],
+  "skippedDetailsAll": [
+    {
+      "cvue": 240112,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220494,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230520,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240840,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240615,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240102,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230481,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230609,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240161,
+      "reason": "valid_nightout_request_until_23/9/2025",
+      "returnDate": "23/9/2025"
+    },
+    {
+      "cvue": 230148,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230410,
+      "reason": "valid_nightout_request_until_28/9/2025",
+      "returnDate": "28/9/2025"
+    },
+    {
+      "cvue": 230631,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230233,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240315,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240909,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230776,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230450,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230350,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230801,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230393,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230155,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230378,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220356,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230630,
+      "reason": "valid_nightout_request_until_23/9/2025",
+      "returnDate": "23/9/2025"
+    },
+    {
+      "cvue": 230484,
+      "reason": "valid_nightout_request_until_5/10/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 240778,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230599,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230744,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230750,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240208,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240886,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220621,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230649,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230493,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220368,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230428,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220511,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230632,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250029,
+      "reason": "valid_nightout_request_until_23/9/2025",
+      "returnDate": "23/9/2025"
+    },
+    {
+      "cvue": 250157,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250906,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250772,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250723,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250866,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250625,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250438,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250898,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250519,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250888,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250217,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250210,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240112,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220494,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240150,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230520,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240840,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240615,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240102,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230481,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230609,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230156,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 240161,
+      "reason": "valid_nightout_request_until_23/9/2025",
+      "returnDate": "23/9/2025"
+    },
+    {
+      "cvue": 230148,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230410,
+      "reason": "valid_nightout_request_until_28/9/2025",
+      "returnDate": "28/9/2025"
+    },
+    {
+      "cvue": 230631,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230233,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240193,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 240315,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240909,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240334,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230776,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230450,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230509,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230350,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230801,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230393,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230155,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230378,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230324,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 220356,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230630,
+      "reason": "valid_nightout_request_until_23/9/2025",
+      "returnDate": "23/9/2025"
+    },
+    {
+      "cvue": 230484,
+      "reason": "valid_nightout_request_until_5/10/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 240778,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230599,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230744,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230750,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240719,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 240208,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 240886,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220621,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230649,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220218,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230493,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 220368,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230428,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230331,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 220511,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 230204,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230353,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230632,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250029,
+      "reason": "valid_nightout_request_until_23/9/2025",
+      "returnDate": "23/9/2025"
+    },
+    {
+      "cvue": 250101,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 250157,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250906,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250772,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250723,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250866,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250625,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250438,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250898,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250519,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250888,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250217,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250210,
+      "reason": "valid_nightout_request_until_22/9/2025",
+      "returnDate": "22/9/2025"
+    },
+    {
+      "cvue": 250784,
+      "reason": "redis_dedup"
+    }
+  ]
+}

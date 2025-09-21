@@ -1,3 +1,4 @@
+// src/services/studentInfoService.js
 import axios from 'axios';
 
 const API_URL = 'https://studenttracking.in:5173/students';
@@ -31,6 +32,15 @@ const studentInfoService = {
       return response.data;
     } catch (error) {
       throw new Error('Failed to fetch batches');
+    }
+  },
+
+  getRCNames: async () => {
+    try {
+      const response = await axios.get(`${API_URL}/rc-names`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch RC names');
     }
   },
 

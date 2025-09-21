@@ -4,10 +4,10 @@ const API_URL = 'https://studenttracking.in:5173/students';
 
 const ParentInfoService = {
   getParentDetails: async (page = 1, filters = {}) => {
-    const { search = '' } = filters;
+    const { search = '', rcName = '' } = filters;
     try {
       const response = await axios.get(`${API_URL}/parents-info`, {
-        params: { page, search }
+        params: { page, search, rcName }
       });
       return response.data;
     } catch (error) {
@@ -16,10 +16,10 @@ const ParentInfoService = {
   },
 
   getTotalCount: async (filters = {}) => {
-    const { search = '' } = filters;
+    const { search = '', rcName = '' } = filters;
     try {
       const response = await axios.get(`${API_URL}/total-count`, {
-        params: { search }
+        params: { search, rcName }
       });
       return response.data.total;
     } catch (error) {
@@ -41,6 +41,15 @@ const ParentInfoService = {
       await axios.delete(`${API_URL}/${id}`);
     } catch (error) {
       throw new Error(error.response?.data?.message || 'Failed to delete student');
+    }
+  },
+
+  getRCNames: async () => {
+    try {
+      const response = await axios.get(`${API_URL}/rc-names`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch RC names');
     }
   },
 };

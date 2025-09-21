@@ -33,6 +33,7 @@ import {
   useBreakpointValue,
   ButtonGroup,
   Button,
+  Select,
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
@@ -45,6 +46,7 @@ import ParentInfoService from '../services/ParentInfoService';
 function ParentInfo() {
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [rcNames, setRcNames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -56,7 +58,7 @@ function ParentInfo() {
     MotherEmailID: '',
     MotherMobileNo: ''
   });
-  const [filters, setFilters] = useState({ search: '' });
+  const [filters, setFilters] = useState({ search: '', rcName: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const toast = useToast();
@@ -79,6 +81,11 @@ function ParentInfo() {
         setStudents(studentsData);
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
+
+        if (rcNames.length === 0) {
+          const rcNamesData = await ParentInfoService.getRCNames();
+          setRcNames(rcNamesData);
+        }
       } catch (error) {
         toast({
           title: 'Error loading data',
@@ -181,6 +188,16 @@ function ParentInfo() {
                 onChange={e => setFilters({ ...filters, search: e.target.value })}
               />
             </InputGroup>
+            <Select
+              placeholder="Filter by RC Name"
+              value={filters.rcName}
+              onChange={e => setFilters({ ...filters, rcName: e.target.value })}
+              maxW={{ md: '200px' }}
+            >
+              {rcNames.map(rcName => (
+                <option key={rcName} value={rcName}>{rcName}</option>
+              ))}
+            </Select>
           </Stack>
           <Text color={textColor} fontSize="sm" mb={4}>
             Showing {students.length} of {totalCount} students
@@ -195,22 +212,21 @@ function ParentInfo() {
                     <Th color="white" borderColor="white">Student ID</Th>
                     <Th color="white" borderColor="white">Student Info</Th>
                     <Th color="white" borderColor="white">Father Info</Th>
-                    <Th color="white" borderColor="white">Father Mobile</Th>
                     <Th color="white" borderColor="white">Mother Info</Th>
-                    <Th color="white" borderColor="white">Mother Mobile</Th>
+                    <Th color="white" borderColor="white">RC Name</Th>
                     <Th color="white" borderColor="white">Actions</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
                   {isLoading ? (
                     <Tr>
-                      <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
+                      <Td colSpan={6} textAlign="center" py={8} borderColor={borderColor}>
                         <Spinner size="sm" mr={2} /> Loading...
                       </Td>
                     </Tr>
                   ) : students.length === 0 ? (
                     <Tr>
-                      <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
+                      <Td colSpan={6} textAlign="center" py={8} borderColor={borderColor}>
                         No students found
                       </Td>
                     </Tr>
@@ -232,19 +248,18 @@ function ParentInfo() {
                           <VStack align="start" spacing={1}>
                             <Text fontWeight="medium">{student.FatherName || 'N/A'}</Text>
                             <Text fontSize="sm" color={textColor}>{student.FatherEmailID || 'N/A'}</Text>
+                            <Text fontSize="sm" color={textColor}>{student.FatherMobileNo || 'N/A'}</Text>
                           </VStack>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>{student.FatherMobileNo || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
                           <VStack align="start" spacing={1}>
                             <Text fontWeight="medium">{student.MotherName || 'N/A'}</Text>
                             <Text fontSize="sm" color={textColor}>{student.MotherEmailID || 'N/A'}</Text>
+                            <Text fontSize="sm" color={textColor}>{student.MotherMobileNo || 'N/A'}</Text>
                           </VStack>
                         </Td>
                         <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>{student.MotherMobileNo || 'N/A'}</Text>
+                          <Text fontSize="sm" color={textColor}>{student.RCName || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
                           <Tooltip label="Edit student" hasArrow>
@@ -286,6 +301,7 @@ function ParentInfo() {
                       <Text fontSize="sm">Mother Name: {student.MotherName || 'N/A'}</Text>
                       <Text fontSize="sm">Mother Email: {student.MotherEmailID || 'N/A'}</Text>
                       <Text fontSize="sm">Mother Mobile: {student.MotherMobileNo || 'N/A'}</Text>
+                      <Text fontSize="sm">RC Name: {student.RCName || 'N/A'}</Text>
                       <IconButton
                         icon={<PencilSquareIcon className="h-4 w-4" />}
                         variant="outline"

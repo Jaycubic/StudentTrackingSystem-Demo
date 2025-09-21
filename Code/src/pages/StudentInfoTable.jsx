@@ -53,10 +53,11 @@ function StudentInfoTable() {
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [batches, setBatches] = useState([]);
+  const [rcNames, setRcNames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({ id: '', HomeTown: '', ContactNo: '' });
-  const [filters, setFilters] = useState({ search: '', batch: '', gender: '' });
+  const [filters, setFilters] = useState({ search: '', batch: '', gender: '', rcName: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -77,7 +78,7 @@ function StudentInfoTable() {
   // Reset page to 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [filters.search, filters.batch, filters.gender]);
+  }, [filters.search, filters.batch, filters.gender, filters.rcName]);
 
   // Fetch data with all filters
   useEffect(() => {
@@ -98,6 +99,12 @@ function StudentInfoTable() {
           const batchesData = await studentInfoService.getBatches();
           setBatches(batchesData);
         }
+
+        // Fetch RC names only once
+        if (rcNames.length === 0) {
+          const rcNamesData = await studentInfoService.getRCNames();
+          setRcNames(rcNamesData);
+        }
       } catch (error) {
         toast({
           title: 'Error loading data',
@@ -111,7 +118,7 @@ function StudentInfoTable() {
     };
 
     fetchData();
-  }, [currentPage, filters.search, filters.batch, filters.gender]);
+  }, [currentPage, filters.search, filters.batch, filters.gender, filters.rcName]);
 
   // Handle edit click
   const handleEditClick = (student) => {
@@ -319,6 +326,17 @@ function StudentInfoTable() {
               <option value="Male">Male</option>
               <option value="Female">Female</option>
             </Select>
+
+            <Select
+              placeholder="Filter by RC Name"
+              value={filters.rcName}
+              onChange={e => setFilters({ ...filters, rcName: e.target.value })}
+              maxW={{ md: '200px' }}
+            >
+              {rcNames.map(rcName => (
+                <option key={rcName} value={rcName}>{rcName}</option>
+              ))}
+            </Select>
           </Stack>
 
           <Text color={textColor} fontSize="sm" mb={4}>
@@ -336,7 +354,7 @@ function StudentInfoTable() {
                     <Th color="white" borderColor="white">Student ID</Th>
                     <Th color="white" borderColor="white">Student Info</Th>
                     <Th color="white" borderColor="white">Batch</Th>
-                    <Th color="white" borderColor="white">DOB</Th>
+                    <Th color="white" borderColor="white">RC Name</Th>
                     <Th color="white" borderColor="white">House</Th>
                     <Th color="white" borderColor="white">Home Town</Th>
                     <Th color="white" borderColor="white">Contact No</Th>
@@ -372,6 +390,9 @@ function StudentInfoTable() {
                               <Text>-</Text>
                               <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
                             </HStack>
+                            <Text fontSize="sm" color={textColor}>
+                              {formatDate(student.DOB)}
+                            </Text>
                           </VStack>
                         </Td>
                         <Td borderColor={borderColor}>
@@ -381,7 +402,7 @@ function StudentInfoTable() {
                         </Td>
                         <Td borderColor={borderColor}>
                           <Text fontSize="sm" color={textColor}>
-                            {formatDate(student.DOB)}
+                            {student.RCName || 'N/A'}
                           </Text>
                         </Td>
                         <Td borderColor={borderColor}>
@@ -447,11 +468,14 @@ function StudentInfoTable() {
                           <Text>-</Text>
                           <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
                         </HStack>
+                        <Text fontSize="sm" color={textColor}>
+                          {formatDate(student.DOB)}
+                        </Text>
                       </VStack>
                       <HStack spacing={4}>
                         <Text fontSize="sm">Batch: {student.Batch}</Text>
                       </HStack>
-                      <Text fontSize="sm">DOB: {formatDate(student.DOB)}</Text>
+                      <Text fontSize="sm">RC Name: {student.RCName || 'N/A'}</Text>
                       <Text fontSize="sm">House: {student.House || 'N/A'}</Text>
                       <Text fontSize="sm">Home Town: {student.HomeTown || 'N/A'}</Text>
                       <Text fontSize="sm">Contact: {student.ContactNo || 'N/A'}</Text>
