@@ -1,0 +1,39 @@
+{
+  "targetDate": "2025-09-21",
+  "generatedAt": "2025-09-22T17:56:04+05:30",
+  "scanResults": [
+    {
+      "totalOut": 6,
+      "checked": 6,
+      "inserted": 0,
+      "skipped": 0,
+      "duplicates": 0,
+      "errors": [
+        "NightoutReport fetch failed for CVUE 240577: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 240161: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230630: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230484: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230555: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230632: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'"
+      ],
+      "skippedDetails": []
+    },
+    {
+      "totalOut": 6,
+      "checked": 6,
+      "inserted": 0,
+      "skipped": 0,
+      "duplicates": 0,
+      "errors": [
+        "NightoutReport fetch failed for CVUE 240577: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 240161: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230630: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230484: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230555: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'",
+        "NightoutReport fetch failed for CVUE 230632: Unknown column 'NightoutReport.CVUEStudentNumber' in 'where clause'"
+      ],
+      "skippedDetails": []
+    }
+  ],
+  "skippedDetailsAll": []
+}

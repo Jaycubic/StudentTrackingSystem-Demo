@@ -35,6 +35,11 @@ const NightoutLog = sequelize.define('NightoutLog', {
     allowNull: true,
     field: 'Email ID'
   },
+  rcName: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+    field: 'RC Name'
+  },
   inOut: {
     type: DataTypes.STRING(50),
     allowNull: true,
