@@ -81,6 +81,7 @@ async function getNightoutLogs(req, res) {
     const q = (req.query.q || '').trim();
     const batchFilter = (req.query.batch || '').trim();
     const genderFilter = (req.query.gender || '').trim();
+    const rcFilter = (req.query.rc || '').trim();
 
     // Build WHERE and replacements safely
     const whereParts = ['1=1'];
@@ -106,6 +107,10 @@ async function getNightoutLogs(req, res) {
       whereParts.push('`Gender` = :gender');
       replacements.gender = genderFilter;
     }
+    if (rcFilter) {
+      whereParts.push('`RC Name` LIKE :rc');
+      replacements.rc = `%${rcFilter}%`;
+    }
 
     const whereSQL = whereParts.join(' AND ');
 
@@ -124,6 +129,7 @@ async function getNightoutLogs(req, res) {
         \`Batch\` AS \`batch\`,
         \`Gender\` AS \`gender\`,
         \`Email ID\` AS \`emailId\`,
+        \`RC Name\` AS \`rcName\`,
         \`IN-OUT\` AS \`inOut\`,
         \`Device Name\` AS \`deviceName\`,
         \`DeviceId\` AS \`deviceId\`,
@@ -175,6 +181,7 @@ async function getNightoutLogs(req, res) {
         batch: r.batch,
         gender: r.gender,
         emailId: r.emailId,
+        rcName: r.rcName,
         inOut: r.inOut,
         deviceName: r.deviceName,
         deviceId: r.deviceId,

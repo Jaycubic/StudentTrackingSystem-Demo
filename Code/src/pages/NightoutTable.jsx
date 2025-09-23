@@ -55,7 +55,9 @@ export default function NightoutTable() {
   const [loading, setLoading] = useState(true);
   const [batchFilter, setBatchFilter] = useState('');
   const [genderFilter, setGenderFilter] = useState('');
+  const [rcFilter, setRcFilter] = useState('');
   const [batches, setBatches] = useState([]);
+  const [rcs, setRcs] = useState([]);
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState({ sent: 0, total: 0, results: [] });
   const toast = useToast();
@@ -75,7 +77,7 @@ export default function NightoutTable() {
   useEffect(() => {
     fetchPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, batchFilter, genderFilter]);
+  }, [page, debouncedSearch, batchFilter, genderFilter, rcFilter]);
 
   useEffect(() => {
     // socket setup for progress events
@@ -116,7 +118,7 @@ export default function NightoutTable() {
   async function fetchPage() {
     setLoading(true);
     try {
-      const resp = await nightoutService.getLogs(page, PAGE_LIMIT, debouncedSearch, batchFilter, genderFilter);
+      const resp = await nightoutService.getLogs(page, PAGE_LIMIT, debouncedSearch, batchFilter, genderFilter, rcFilter);
       setRows(resp.data || []);
       setTotalPages(resp.totalPages || 1);
 
@@ -124,6 +126,12 @@ export default function NightoutTable() {
       if (batches.length === 0) {
         const uniq = Array.from(new Set((resp.data || []).map(r => r.batch).filter(Boolean))).sort();
         setBatches(uniq);
+      }
+
+      // populate rc filter dropdown if empty (first load)
+      if (rcs.length === 0) {
+        const uniq = Array.from(new Set((resp.data || []).map(r => r.rcName).filter(Boolean))).sort();
+        setRcs(uniq);
       }
     } catch (err) {
       toast({ title: 'Error loading logs', description: (err?.message || JSON.stringify(err)), status: 'error', duration: 4000 });
@@ -198,6 +206,10 @@ export default function NightoutTable() {
               <option value='Male'>Male</option>
               <option value='Female'>Female</option>
             </Select>
+            <Select placeholder="Filter by RC" value={rcFilter} onChange={e => { setRcFilter(e.target.value); setPage(1); }} maxW="240px">
+              <option value=''>All</option>
+              {rcs.map(rc => <option key={rc} value={rc}>{rc}</option>)}
+            </Select>
 
             {/* Keep small control buttons (no separate Search button) */}
             <Button onClick={handleSelectAll} size="sm">All</Button>
@@ -220,6 +232,7 @@ export default function NightoutTable() {
                   <Th color="white" borderColor="white">CVUE</Th>
                   <Th color="white" borderColor="white">Student Info</Th>
                   <Th color="white" borderColor="white">Batch</Th>
+                  <Th color="white" borderColor="white">RC Name</Th>
                   <Th color="white" borderColor="white">Parent Email Ids</Th>
                   <Th color="white" borderColor="white">Last Punch Date</Th>
                   <Th color="white" borderColor="white">IN-OUT</Th>
@@ -230,13 +243,13 @@ export default function NightoutTable() {
               <Tbody>
                 {loading ? (
                   <Tr>
-                    <Td colSpan={8} textAlign="center" py={8}>
+                    <Td colSpan={9} textAlign="center" py={8}>
                       <Spinner size="sm" mr={2} /> Loading...
                     </Td>
                   </Tr>
                 ) : rows.length === 0 ? (
                   <Tr>
-                    <Td colSpan={8} textAlign="center" py={8}>No records</Td>
+                    <Td colSpan={9} textAlign="center" py={8}>No records</Td>
                   </Tr>
                 ) : rows.map(row => (
                   <Tr key={row.id} _hover={{ bg: 'gray.50' }}>
@@ -260,6 +273,7 @@ export default function NightoutTable() {
                     </Td>
 
                     <Td><Text fontSize="sm" color="gray.700">{row.batch || 'N/A'}</Text></Td>
+                    <Td><Text fontSize="sm" color="gray.700">{row.rcName || 'N/A'}</Text></Td>
                     <Td>
                       <VStack align="start" spacing={1}>
                         {row.fatherEmailId && <Text fontSize="sm" color="gray.700">Father: {row.fatherEmailId}</Text>}

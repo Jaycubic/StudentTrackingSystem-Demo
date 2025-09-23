@@ -30,6 +30,33 @@ import {
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import TrackingInfoService from '../services/TrackingInfoService';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+const PAGE_LIMIT = 20;
+
+function fmtDateShort(d) {
+  if (!d) return 'N/A';
+  // d may be:
+  //  - an IST-formatted string like "2025-09-14 00:01:00" (no timezone) -- stored by server
+  //  - an ISO string like "2025-09-14T00:01:00.000Z" (UTC)
+  // Handle both: parse then display in Asia/Kolkata
+  try {
+    const s = String(d);
+    // If looks like ISO (has 'T' or ends with 'Z'), parse normally then convert to IST
+    if (s.includes('T') || s.endsWith('Z')) {
+      return dayjs(s).tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+    }
+    // Otherwise assume it's already an IST-like string; parse as Asia/Kolkata and format
+    return dayjs.tz(s, 'Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
+  } catch (e) {
+    // fallback to original simple formatting (keeps UI robust)
+    return String(d).replace('T', ' ').slice(0, 19);
+  }
+}
 
 function TrackingInfo() {
   const [students, setStudents] = useState([]);
@@ -69,11 +96,11 @@ function TrackingInfo() {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const [studentsData, total] = await Promise.all([
+        const [studentsDataData, total] = await Promise.all([
           TrackingInfoService.getTrackingDetails(currentPage, filters),
           TrackingInfoService.getTotalCount(filters),
         ]);
-        setStudents(studentsData);
+        setStudents(studentsDataData);
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
       } catch (error) {
@@ -231,7 +258,7 @@ function TrackingInfo() {
                           <Text fontSize="sm" color={textColor}>{student.DeviceName || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>{student.LastPunchDate || 'N/A'}</Text>
+                          <Text fontSize="sm" color={textColor}>{fmtDateShort(student.LastPunchDate) || 'N/A'}</Text>
                         </Td>
                         <Td borderColor={borderColor} textAlign="center">
                           <Text fontSize="sm" color={textColor}>{student.DeviceId || 'N/A'}</Text>
@@ -267,7 +294,7 @@ function TrackingInfo() {
                         <Text fontSize="sm" textAlign="center" color={textColor}>Days: {student.NoOfDays != null ? student.NoOfDays : 'N/A'}</Text>
                       </Box>
                       <Text fontSize="sm">Device: {student.DeviceName || 'N/A'}</Text>
-                      <Text fontSize="sm">Last Punch: {student.LastPunchDate || 'N/A'}</Text>
+                      <Text fontSize="sm">Last Punch: {fmtDateShort(student.LastPunchDate) || 'N/A'}</Text>
                       <Text fontSize="sm">Device ID: {student.DeviceId || 'N/A'}</Text>
                     </VStack>
                   </Card>
