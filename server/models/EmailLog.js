@@ -56,10 +56,27 @@ const EmailLog = sequelize.define('EmailLog', {
     type: DataTypes.STRING,
     allowNull: true,
     field: 'sent_at'
+  },
+
+  /**
+   * NEW: sentForDate records the YYYY-MM-DD date this log is "for".
+   * Use DataTypes.DATEONLY so Sequelize maps to the DATE column without time.
+   */
+  sentForDate: {
+    type: DataTypes.DATEONLY,
+    allowNull: true,
+    field: 'sent_for_date'
   }
 }, {
   tableName: 'email_logs',
-  timestamps: false
+  timestamps: false,
+  indexes: [
+    // helpful index for queries scoped by nightout_log_id + sent_for_date
+    {
+      name: 'idx_nightout_sent_for_date',
+      fields: ['nightout_log_id', 'sent_for_date']
+    }
+  ]
 });
 
 module.exports = EmailLog;
