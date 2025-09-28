@@ -123,10 +123,11 @@ function istWindowForIstDate(targetDateOrStr, startOffsetMinutes = 0) {
   const ref = (typeof targetDateOrStr === 'string') ? new Date(targetDateOrStr) : targetDateOrStr;
   const start = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), 0, 0, 0);
   const startWithOffset = new Date(start.getTime() + startOffsetMinutes * 60 * 1000);
-  const startStr = startWithOffset.toISOString().slice(0, 19).replace('T', ' ');
+  const pad = (n) => n.toString().padStart(2, '0');
+  const startStr = `${startWithOffset.getFullYear()}-${pad(startWithOffset.getMonth() + 1)}-${pad(startWithOffset.getDate())} ${pad(startWithOffset.getHours())}:${pad(startWithOffset.getMinutes())}:${pad(startWithOffset.getSeconds())}`;
   const nextStart = new Date(start.getTime() + (24 * 60 * 60 * 1000));
-  const nextStartStr = nextStart.toISOString().slice(0, 19).replace('T', ' ');
-  const targetDateStr = start.toISOString().slice(0, 10);
+  const nextStartStr = `${nextStart.getFullYear()}-${pad(nextStart.getMonth() + 1)}-${pad(nextStart.getDate())} ${pad(nextStart.getHours())}:${pad(nextStart.getMinutes())}:${pad(nextStart.getSeconds())}`;
+  const targetDateStr = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
   return { startStr, nextStartStr, targetDateStr };
 }
 

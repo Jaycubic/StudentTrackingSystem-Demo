@@ -88,7 +88,7 @@ ALERT_TO = os.getenv("ALERT_TO", "jofrey.joseph@flame.edu.in")
 # behavior tuning
 ALLOWED_LAG_SECONDS = int(os.getenv("ALLOWED_LAG_SECONDS", 48 * 60 * 60))  # 48 hours
 WINDOW_START = (23, 0)
-WINDOW_END = (23, 10)
+WINDOW_END = (23, 50)
 POLL_INTERVAL = int(os.getenv("POLL_INTERVAL", 20))  # seconds during window
 STATUS_PORT = int(os.getenv("STATUS_PORT", 8050))
 
