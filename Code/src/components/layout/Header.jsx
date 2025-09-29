@@ -1,3 +1,4 @@
+// src/components/Header.jsx
 import { useState, useEffect } from 'react'
 import {
   Box,
@@ -22,6 +23,18 @@ import {
   Circle,
   Icon,
   Portal,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalCloseButton,
+  ModalBody,
+  ModalFooter,
+  Button,
+  FormControl,
+  FormLabel,
+  Input,
+  useDisclosure,
 } from '@chakra-ui/react'
 import { BellIcon, MoonIcon, SunIcon, UserIcon, ArrowLeftOnRectangleIcon } from '@heroicons/react/24/outline'
 import { useNavigate } from 'react-router-dom'
@@ -62,13 +75,18 @@ function Header() {
   }
 
   const [notifications, setNotifications] = useState([])
+  const [selectedFlagged, setSelectedFlagged] = useState(null)
+  const [comment, setComment] = useState('')
+  const { isOpen: isResolveOpen, onOpen: onResolveOpen, onClose: onResolveClose } = useDisclosure()
+  const { isOpen: isPopupOpen, onOpen: onPopupOpen, onClose: onPopupClose } = useDisclosure()
+  const [popupComments, setPopupComments] = useState({})
 
   const fetchNotifications = async () => {
     try {
       const data = await notificationService.getNotifications();
       setNotifications(data);
     } catch (error) {
-      console.error('Error fetching notifications:', error);
+      console.error('Error fetching flagged students:', error);
     }
   };
 
@@ -76,36 +94,51 @@ function Header() {
     fetchNotifications();
   }, []);
 
-  const unreadCount = notifications.filter(n => !n.isRead).length
+  useEffect(() => {
+    const initialComments = {}
+    notifications.forEach(flagged => {
+      initialComments[flagged.id] = flagged.comment || ''
+    })
+    setPopupComments(initialComments)
+  }, [notifications])
 
-  const handleNotificationClick = async (id) => {
+  const unreadCount = notifications.length
+
+  const openResolveModal = (flagged) => {
+    setSelectedFlagged(flagged)
+    setComment(flagged.comment || '')
+    onResolveOpen()
+  };
+
+  const handleResolve = async () => {
+    if (!selectedFlagged) return;
     try {
-      await notificationService.markNotificationAsRead(id);
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+      await notificationService.updateFlagged(selectedFlagged.id, { comment, status: 0 });
+      onResolveClose()
+      fetchNotifications()
     } catch (error) {
-      console.error('Error marking notification as read:', error);
+      console.error('Error resolving flagged student:', error);
     }
   };
 
-  const markAllAsRead = async () => {
+  const handlePopupResolve = async (id) => {
     try {
-      const activityIds = notifications.map(n => n.id);
-      await notificationService.markAllAsRead(activityIds);
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      await notificationService.updateFlagged(id, { comment: popupComments[id] || '', status: 0 });
+      fetchNotifications()
     } catch (error) {
-      console.error('Error marking all as read:', error);
+      console.error('Error resolving flagged student:', error);
     }
   };
 
-  const clearNotifications = async () => {
-    try {
-      const activityIds = notifications.map(n => n.id);
-      await notificationService.clearAll(activityIds);
-      setNotifications([]);
-    } catch (error) {
-      console.error('Error clearing notifications:', error);
+  useEffect(() => {
+    if (user && user.role === 'RC') {
+      const newLogin = localStorage.getItem('newLogin') === 'true'
+      if (newLogin && notifications.length > 0) {
+        onPopupOpen()
+        localStorage.setItem('newLogin', 'false')
+      }
     }
-  };
+  }, [notifications, user]);
 
   const endlessRiverGradient = useColorModeValue(
     'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
@@ -188,7 +221,7 @@ function Header() {
                       variant="ghost"
                       bg="transparent"
                       icon={<BellIcon className="h-5 w-5 md:h-6 md:w-6" />}
-                      aria-label="Notifications"
+                      aria-label="Flagged Students"
                       color={iconColor}
                       _hover={{ bg: hoverBg }}
                       onClick={fetchNotifications}
@@ -214,34 +247,30 @@ function Header() {
                     <PopoverArrow />
                     <PopoverHeader borderBottomWidth="1px" py={4}>
                       <Flex justify="space-between" align="center">
-                        <Text fontWeight="medium">Notifications</Text>
-                        <HStack spacing={2}>
-                          <Text fontSize="sm" color={markAllColor} cursor="pointer" onClick={markAllAsRead} _hover={{ textDecoration: 'underline' }}>Mark all as read</Text>
-                          <Text fontSize="sm" color="red.500" cursor="pointer" onClick={clearNotifications} _hover={{ textDecoration: 'underline' }}>Clear all</Text>
-                        </HStack>
+                        <Text fontWeight="medium">Flagged Students</Text>
                       </Flex>
                     </PopoverHeader>
                     <PopoverBody p={0}>
                       <Stack spacing={0} maxH="400px" overflowY="auto">
                         {notifications.length === 0 ? (
                           <Box p={4} textAlign="center">
-                            <Text color="gray.500">No notifications</Text>
+                            <Text color="gray.500">No flagged students</Text>
                           </Box>
                         ) : (
                           notifications.map(notification => (
                             <Box
                               key={notification.id}
                               p={4}
-                              bg={notification.isRead ? 'transparent' : unreadBg}
+                              bg='transparent'
                               _hover={{ bg: hoverBgColor }}
                               cursor="pointer"
-                              onClick={() => handleNotificationClick(notification.id)}
+                              onClick={() => openResolveModal(notification)}
                               borderBottomWidth="1px"
                               borderColor="inherit"
                             >
-                              <Text fontWeight="medium" fontSize="sm">{notification.title}</Text>
-                              <Text fontSize="sm" color="gray.500" mt={1}>{notification.description}</Text>
-                              <Text fontSize="xs" color="gray.400" mt={1}>{new Date(notification.time).toLocaleString()}</Text>
+                              <Text fontWeight="medium" fontSize="sm">{notification.studentName}</Text>
+                              <Text fontSize="sm" color="gray.500" mt={1}>Flagged for {notification.noOfDays} days (Batch: {notification.batch})</Text>
+                              <Text fontSize="xs" color="gray.400" mt={1}>{new Date(notification.updatedAt).toLocaleString()}</Text>
                             </Box>
                           ))
                         )}
@@ -289,6 +318,68 @@ function Header() {
           </HStack>
         </Box>
       </Flex>
+
+      {/* Resolve Modal */}
+      <Modal isOpen={isResolveOpen} onClose={onResolveClose}>
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Resolve Flagged Student</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            {selectedFlagged && (
+              <>
+                <Text mb={2}>Student: {selectedFlagged.studentName} (Cvue No: {selectedFlagged.studentCvueNo})</Text>
+                <Text mb={2}>Batch: {selectedFlagged.batch}</Text>
+                <Text mb={2}>RC Name: {selectedFlagged.rcName}</Text>
+                <Text mb={4}>No. of Days: {selectedFlagged.noOfDays}</Text>
+                <FormControl>
+                  <FormLabel>Comment</FormLabel>
+                  <Input value={comment} onChange={(e) => setComment(e.target.value)} />
+                </FormControl>
+              </>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button colorScheme="blue" mr={3} onClick={handleResolve}>
+              Resolve
+            </Button>
+            <Button onClick={onResolveClose}>Cancel</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Popup Modal for new login */}
+      <Modal isOpen={isPopupOpen} onClose={onPopupClose} size="xl">
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Flagged Students Alert</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <Stack spacing={4}>
+              {notifications.map((flagged) => {
+                const popupComment = popupComments[flagged.id] || ''
+                return (
+                  <Box key={flagged.id} p={4} borderWidth={1} borderRadius="md">
+                    <Text fontWeight="medium">{flagged.studentName} (Cvue No: {flagged.studentCvueNo})</Text>
+                    <Text>Batch: {flagged.batch}</Text>
+                    <Text>No. of Days: {flagged.noOfDays}</Text>
+                    <FormControl mt={2}>
+                      <FormLabel>Comment</FormLabel>
+                      <Input value={popupComment} onChange={(e) => setPopupComments(prev => ({...prev, [flagged.id]: e.target.value}))} />
+                    </FormControl>
+                    <Button mt={2} colorScheme="blue" onClick={() => handlePopupResolve(flagged.id)}>
+                      Resolve
+                    </Button>
+                  </Box>
+                )
+              })}
+            </Stack>
+          </ModalBody>
+          <ModalFooter>
+            <Button onClick={onPopupClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
   )
 }

@@ -1,49 +1,40 @@
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/api/activity-tracker';
-
-// Helper function to get the Authorization header with the token
-const getAuthHeaders = () => {
-  const token = localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
+// services/notificationService.js
+import { authService } from './authService';
 
 const notificationService = {
   getNotifications: async () => {
-    try {
-      const response = await axios.get(API_URL, { headers: getAuthHeaders() });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch notifications');
+    const user = authService.getCurrentUser();
+    let query = 'status=1';
+    if (user.role === 'RC') {
+      query += `&rcName=${encodeURIComponent(user.username)}`;
     }
+    const response = await fetch(`https://studenttracking.in:5173/api/flagged-students?${query}`, {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      throw new Error('Failed to fetch flagged students');
+    }
+    const data = await response.json();
+    return data.flagged;
   },
-  markNotificationAsRead: async (activityId) => {
-    try {
-      await axios.put(`${API_URL}/mark-read/${activityId}`, {}, { headers: getAuthHeaders() });
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to mark notification as read');
+
+  updateFlagged: async (id, data) => {
+    const response = await fetch(`https://studenttracking.in:5173/api/flagged-students/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: JSON.stringify(data),
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      throw new Error('Failed to update flagged student');
     }
-  },
-  clearNotification: async (activityId) => {
-    try {
-      await axios.put(`${API_URL}/clear/${activityId}`, {}, { headers: getAuthHeaders() });
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to clear notification');
-    }
-  },
-  markAllAsRead: async (activityIds) => {
-    try {
-      await axios.put(`${API_URL}/mark-read`, { activityIds }, { headers: getAuthHeaders() });
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to mark all as read');
-    }
-  },
-  clearAll: async (activityIds) => {
-    try {
-      await axios.put(`${API_URL}/clear`, { activityIds }, { headers: getAuthHeaders() });
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to clear all notifications');
-    }
+    return await response.json();
   },
 };
 

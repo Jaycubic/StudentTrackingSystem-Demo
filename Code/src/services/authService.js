@@ -33,6 +33,7 @@ class AuthService {
           localStorage.setItem('token', data.token);
           localStorage.setItem('expiresAt', data.expiresAt);
           localStorage.setItem('user', JSON.stringify(data.user));
+          localStorage.setItem('newLogin', 'true');
           this.setAutoLogout();
           return data;
         } else {
@@ -64,6 +65,7 @@ class AuthService {
         localStorage.setItem('token', data.token);
         localStorage.setItem('expiresAt', data.expiresAt);
         localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('newLogin', 'true');
         this.setAutoLogout();
       }
       return data;
@@ -86,6 +88,7 @@ class AuthService {
         localStorage.setItem('token', data.token);
         localStorage.setItem('expiresAt', data.expiresAt);
         localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('newLogin', 'true');
         this.setAutoLogout();
       }
       return data;
