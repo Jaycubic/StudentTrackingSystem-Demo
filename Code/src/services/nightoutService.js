@@ -53,6 +53,47 @@ class NightoutService {
       throw new Error(err.response?.data?.message || err.message || 'Failed to trigger processing');
     }
   }
+
+  async downloadEmailLogs() {
+    try {
+      const resp = await axios.get(`${API_BASE}/nightout/email-logs-export`, {
+        headers: this.getAuthHeaders(),
+        responseType: 'blob'
+      });
+
+      // Check if response is JSON (e.g., error message)
+      const contentType = resp.headers['content-type'];
+      if (contentType.includes('json')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const json = JSON.parse(reader.result);
+            throw new Error(json.message || 'No email have been sent yet for current NightoutProcess');
+          } catch (e) {
+            throw new Error('Failed to parse error response');
+          }
+        };
+        reader.readAsText(resp.data);
+        return; // Will throw in onload
+      }
+
+      // Otherwise, it's the Excel file; trigger download
+      const url = window.URL.createObjectURL(new Blob([resp.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      const filename = resp.headers['content-disposition']?.split('filename=')[1]?.replace(/"/g, '') || 'email_logs.xlsx';
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      return { success: true };
+    } catch (err) {
+      console.error('downloadEmailLogs error', err);
+      throw new Error(err.message || 'No email logs detail available for existing Students in the Nightoutlogs');
+    }
+  }
 }
 
 export const nightoutService = new NightoutService();

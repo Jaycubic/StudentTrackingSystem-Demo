@@ -174,6 +174,15 @@ export default function NightoutTable() {
     }
   }
 
+  async function handleDownloadEmailLogs() {
+    try {
+      await nightoutService.downloadEmailLogs();
+      toast({ title: 'Excel downloaded', status: 'success', duration: 2000 });
+    } catch (err) {
+      toast({ title: 'No email logs', description: err.message || 'No email logs detail available for existing Students in the Nightoutlogs', status: 'info', duration: 4000 });
+    }
+  }
+
   return (
     <Box p={8}>
       <Card bg={cardBg} boxShadow="sm" borderRadius="lg" overflow="hidden">
@@ -187,6 +196,7 @@ export default function NightoutTable() {
               <Button colorScheme="green" onClick={handleSendEmails} isDisabled={selected.length === 0 || sending}>
                 {sending ? `Sending (${progress.sent}/${progress.total})` : 'Send Email'}
               </Button>
+              <Button colorScheme="blue" onClick={handleDownloadEmailLogs}>Email Logs</Button>
             </HStack>
           </Flex>
 

@@ -11,6 +11,7 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 const nodemailer = require('nodemailer');
 require('dotenv').config();
+const XLSX = require('xlsx');
 
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
 const REDIS_PASSWORD = process.env.REDIS_PASSWORD || undefined;
@@ -463,6 +464,45 @@ async function enqueueSendEmails(req, res) {
   }
 }
 
+/**
+ * GET /api/nightout/email-logs-export
+ * Exports email logs for the previous day (sentForDate) as Excel.
+ * If no logs, returns JSON error.
+ */
+async function exportEmailLogs(req, res) {
+  try {
+    const now = dayjs().tz('Asia/Kolkata');
+    const prevDate = now.subtract(1, 'day').format('YYYY-MM-DD');
+
+    const logs = await EmailLog.findAll({
+      where: { sentForDate: prevDate },
+      order: [['sentAt', 'DESC']],
+      raw: true
+    });
+
+    if (logs.length === 0) {
+      return res.status(404).json({ message: 'No email have been sent yet for current NightoutProcess' });
+    }
+
+    // Create Excel worksheet from logs
+    const ws = XLSX.utils.json_to_sheet(logs);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'EmailLogs');
+
+    // Generate buffer
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+    // Set headers for download
+    res.setHeader('Content-Disposition', `attachment; filename="email_logs_${prevDate}.xlsx"`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    return res.send(buf);
+  } catch (err) {
+    console.error('exportEmailLogs error:', err);
+    return res.status(500).json({ message: 'Failed to export logs', error: String(err) });
+  }
+}
+
 // Email worker (keeps your existing behavior) but modified to send to parent and cc student, log EmailLog
 let emailWorkerRunning = false;
 async function startEmailWorker() {
@@ -514,5 +554,6 @@ startEmailWorker().catch((e) => {
 // Express handlers export
 module.exports = {
   getNightoutLogs,
-  enqueueSendEmails
+  enqueueSendEmails,
+  exportEmailLogs
 };
