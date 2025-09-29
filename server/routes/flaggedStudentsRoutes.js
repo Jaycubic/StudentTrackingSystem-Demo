@@ -5,6 +5,7 @@ const flaggedStudentsController = require('../controllers/flaggedStudentsControl
 const { validateToken } = require('../middleware/auth');
 
 router.get('/', validateToken, flaggedStudentsController.getFlaggedStudents);
+router.get('/all', validateToken, flaggedStudentsController.getAllFlaggedStudents);
 router.put('/:id', validateToken, flaggedStudentsController.updateFlaggedStudent);
 
 module.exports = router;

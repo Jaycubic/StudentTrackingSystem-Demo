@@ -159,6 +159,7 @@ class AuthService {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('expiresAt');
+    localStorage.setItem('newLogin', 'false');
   }
 
   getCurrentUser() {

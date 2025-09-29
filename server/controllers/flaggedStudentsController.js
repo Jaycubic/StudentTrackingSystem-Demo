@@ -45,6 +45,49 @@ const getFlaggedStudents = async (req, res) => {
   }
 };
 
+const getAllFlaggedStudents = async (req, res) => {
+  try {
+    const { page = 1, limit = 20, rcName, batch, search, status } = req.query;
+    const offset = (page - 1) * limit;
+    const where = {};
+
+    if (rcName) {
+      where.rcName = { [Op.like]: `%${rcName}%` };
+    }
+    if (batch) {
+      where.batch = { [Op.like]: `%${batch}%` };
+    }
+    if (status !== undefined) {
+      where.status = parseInt(status);
+    }
+    if (search) {
+      const searchInt = parseInt(search);
+      if (!isNaN(searchInt)) {
+        where[Op.or] = [
+          { studentName: { [Op.like]: `%${search}%` } },
+          { studentCvueNo: searchInt },
+        ];
+      } else {
+        where.studentName = { [Op.like]: `%${search}%` };
+      }
+    }
+
+    const flagged = await FlaggedStudent.findAll({
+      where,
+      limit: parseInt(limit),
+      offset,
+      order: [['updatedAt', 'DESC']],
+    });
+
+    const total = await FlaggedStudent.count({ where });
+
+    res.json({ flagged, total });
+  } catch (error) {
+    console.error('Error fetching all flagged students:', error);
+    res.status(500).json({ message: 'Error fetching all flagged students: ' + error.message });
+  }
+};
+
 const updateFlaggedStudent = async (req, res) => {
   try {
     const { id } = req.params;
@@ -78,5 +121,6 @@ const updateFlaggedStudent = async (req, res) => {
 
 module.exports = {
   getFlaggedStudents,
+  getAllFlaggedStudents,
   updateFlaggedStudent,
 };
