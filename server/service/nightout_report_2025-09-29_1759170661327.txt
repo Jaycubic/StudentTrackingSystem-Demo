@@ -1,0 +1,756 @@
+{
+  "targetDate": "2025-09-29",
+  "generatedAt": "2025-09-30T00:01:01+05:30",
+  "scanResults": [
+    {
+      "totalOut": 37,
+      "checked": 37,
+      "inserted": 10,
+      "skipped": 27,
+      "duplicates": 0,
+      "errors": [],
+      "skippedDetails": [
+        {
+          "cvue": 240504,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 240086,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230189,
+          "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "6/10/2025"
+        },
+        {
+          "cvue": 240751,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 230566,
+          "reason": "valid_nightout_request_from_28/9/2025_to_2/10/2025",
+          "departureDate": "28/9/2025",
+          "returnDate": "2/10/2025"
+        },
+        {
+          "cvue": 240271,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 230161,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 230724,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240281,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240327,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 220154,
+          "reason": "valid_nightout_request_from_29/9/2025_to_3/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "3/10/2025"
+        },
+        {
+          "cvue": 240163,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240411,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230314,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 220374,
+          "reason": "valid_nightout_request_from_28/9/2025_to_30/9/2025",
+          "departureDate": "28/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 230626,
+          "reason": "valid_nightout_request_from_24/9/2025_to_29/9/2025",
+          "departureDate": "24/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240461,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240942,
+          "reason": "valid_nightout_request_from_29/9/2025_to_2/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "2/10/2025"
+        },
+        {
+          "cvue": 230426,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230364,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230279,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 230541,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 250157,
+          "reason": "valid_nightout_request_from_28/9/2025_to_29/9/2025",
+          "departureDate": "28/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 250531,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 250480,
+          "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "6/10/2025"
+        },
+        {
+          "cvue": 250895,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 250795,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        }
+      ]
+    },
+    {
+      "totalOut": 37,
+      "checked": 37,
+      "inserted": 0,
+      "skipped": 27,
+      "duplicates": 10,
+      "errors": [],
+      "skippedDetails": [
+        {
+          "cvue": 240504,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 240771,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 240086,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230189,
+          "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "6/10/2025"
+        },
+        {
+          "cvue": 240751,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 240704,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230566,
+          "reason": "valid_nightout_request_from_28/9/2025_to_2/10/2025",
+          "departureDate": "28/9/2025",
+          "returnDate": "2/10/2025"
+        },
+        {
+          "cvue": 240271,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 230161,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 230724,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240281,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240327,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 240809,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230274,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 220154,
+          "reason": "valid_nightout_request_from_29/9/2025_to_3/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "3/10/2025"
+        },
+        {
+          "cvue": 240163,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240411,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230314,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 220374,
+          "reason": "valid_nightout_request_from_28/9/2025_to_30/9/2025",
+          "departureDate": "28/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 230626,
+          "reason": "valid_nightout_request_from_24/9/2025_to_29/9/2025",
+          "departureDate": "24/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230262,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 240461,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 240942,
+          "reason": "valid_nightout_request_from_29/9/2025_to_2/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "2/10/2025"
+        },
+        {
+          "cvue": 230284,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 230426,
+          "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+          "departureDate": "26/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230364,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 230279,
+          "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "5/10/2025"
+        },
+        {
+          "cvue": 230541,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 250157,
+          "reason": "valid_nightout_request_from_28/9/2025_to_29/9/2025",
+          "departureDate": "28/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 250090,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 250531,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 250293,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 250480,
+          "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "6/10/2025"
+        },
+        {
+          "cvue": 250895,
+          "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+          "departureDate": "29/9/2025",
+          "returnDate": "30/9/2025"
+        },
+        {
+          "cvue": 250610,
+          "reason": "redis_dedup"
+        },
+        {
+          "cvue": 250795,
+          "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+          "departureDate": "27/9/2025",
+          "returnDate": "29/9/2025"
+        },
+        {
+          "cvue": 250956,
+          "reason": "redis_dedup"
+        }
+      ]
+    }
+  ],
+  "skippedDetailsAll": [
+    {
+      "cvue": 240504,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 240086,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230189,
+      "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "6/10/2025"
+    },
+    {
+      "cvue": 240751,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 230566,
+      "reason": "valid_nightout_request_from_28/9/2025_to_2/10/2025",
+      "departureDate": "28/9/2025",
+      "returnDate": "2/10/2025"
+    },
+    {
+      "cvue": 240271,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 230161,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 230724,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240281,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240327,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 220154,
+      "reason": "valid_nightout_request_from_29/9/2025_to_3/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "3/10/2025"
+    },
+    {
+      "cvue": 240163,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240411,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230314,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 220374,
+      "reason": "valid_nightout_request_from_28/9/2025_to_30/9/2025",
+      "departureDate": "28/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 230626,
+      "reason": "valid_nightout_request_from_24/9/2025_to_29/9/2025",
+      "departureDate": "24/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240461,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240942,
+      "reason": "valid_nightout_request_from_29/9/2025_to_2/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "2/10/2025"
+    },
+    {
+      "cvue": 230426,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230364,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230279,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 230541,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 250157,
+      "reason": "valid_nightout_request_from_28/9/2025_to_29/9/2025",
+      "departureDate": "28/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 250531,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 250480,
+      "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "6/10/2025"
+    },
+    {
+      "cvue": 250895,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 250795,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240504,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 240771,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 240086,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230189,
+      "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "6/10/2025"
+    },
+    {
+      "cvue": 240751,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 240704,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230566,
+      "reason": "valid_nightout_request_from_28/9/2025_to_2/10/2025",
+      "departureDate": "28/9/2025",
+      "returnDate": "2/10/2025"
+    },
+    {
+      "cvue": 240271,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 230161,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 230724,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240281,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240327,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 240809,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230274,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 220154,
+      "reason": "valid_nightout_request_from_29/9/2025_to_3/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "3/10/2025"
+    },
+    {
+      "cvue": 240163,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240411,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230314,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 220374,
+      "reason": "valid_nightout_request_from_28/9/2025_to_30/9/2025",
+      "departureDate": "28/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 230626,
+      "reason": "valid_nightout_request_from_24/9/2025_to_29/9/2025",
+      "departureDate": "24/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230262,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 240461,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 240942,
+      "reason": "valid_nightout_request_from_29/9/2025_to_2/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "2/10/2025"
+    },
+    {
+      "cvue": 230284,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 230426,
+      "reason": "valid_nightout_request_from_26/9/2025_to_29/9/2025",
+      "departureDate": "26/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230364,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 230279,
+      "reason": "valid_nightout_request_from_29/9/2025_to_5/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "5/10/2025"
+    },
+    {
+      "cvue": 230541,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 250157,
+      "reason": "valid_nightout_request_from_28/9/2025_to_29/9/2025",
+      "departureDate": "28/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 250090,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 250531,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 250293,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 250480,
+      "reason": "valid_nightout_request_from_29/9/2025_to_6/10/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "6/10/2025"
+    },
+    {
+      "cvue": 250895,
+      "reason": "valid_nightout_request_from_29/9/2025_to_30/9/2025",
+      "departureDate": "29/9/2025",
+      "returnDate": "30/9/2025"
+    },
+    {
+      "cvue": 250610,
+      "reason": "redis_dedup"
+    },
+    {
+      "cvue": 250795,
+      "reason": "valid_nightout_request_from_27/9/2025_to_29/9/2025",
+      "departureDate": "27/9/2025",
+      "returnDate": "29/9/2025"
+    },
+    {
+      "cvue": 250956,
+      "reason": "redis_dedup"
+    }
+  ]
+}
