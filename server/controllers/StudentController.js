@@ -536,6 +536,7 @@ const createStudent = async (req, res) => {
 };
 
 // Update a student by ID
+// Update a student by ID
 // ... (other imports and code remain unchanged)
 const updateStudent = async (req, res) => {
   try {
@@ -565,6 +566,7 @@ const updateStudent = async (req, res) => {
       'MotherMobileNo',
       'RCName',
       'HousingBlock',
+      'HouseCategory',
       'Status'
     ];
     const updateData = {};
@@ -598,6 +600,7 @@ const updateStudent = async (req, res) => {
       MotherMobileNo: studentExists.MotherMobileNo,
       RCName: studentExists.RCName,
       HousingBlock: studentExists.HousingBlock,
+      HouseCategory: studentExists.HouseCategory,
       Status: studentExists.Status
     })}`);
     console.log(`Update data: ${JSON.stringify(updateData)}`);
@@ -683,6 +686,7 @@ const updateStudent = async (req, res) => {
     res.status(500).json({ message: "Failed to update student", error: error.message });
   }
 };
+
 // ... (rest of StudentController.js remains unchanged)
 
 
