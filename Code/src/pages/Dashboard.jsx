@@ -42,11 +42,19 @@ import PageHeader from '../components/layout/PageHeader';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
+const MotionCard = motion(Card);
+
 function StatCard({ title, stat, icon, color }) {
   const bgColor = useColorModeValue('white', 'gray.800');
   const textColor = useColorModeValue(color, color);
   return (
-    <Card bg={bgColor} border="1px solid" borderColor="#304945">
+    <MotionCard
+      bg={bgColor}
+      border="1px solid"
+      borderColor="#304945"
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.2 }}
+    >
       <CardBody>
         <HStack spacing={4}>
           <Box p={3} bg="gray.100" borderRadius="lg">
@@ -58,7 +66,7 @@ function StatCard({ title, stat, icon, color }) {
           </Box>
         </HStack>
       </CardBody>
-    </Card>
+    </MotionCard>
   );
 }
 
@@ -374,7 +382,13 @@ function Dashboard() {
       </SimpleGrid>
 
       <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={6}>
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader position="relative" pb={0}>
             <HStack>
               <Icon as={UserGroupIcon} boxSize={8} color={COLORS.primary} />
@@ -400,9 +414,15 @@ function Dashboard() {
               COLORS.primary
             )}
           </CardBody>
-        </Card>
+        </MotionCard>
 
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader position="relative" pb={0}>
             <HStack>
               <Icon as={BuildingOfficeIcon} boxSize={8} color={COLORS.accent} />
@@ -428,9 +448,15 @@ function Dashboard() {
               COLORS.accent
             )}
           </CardBody>
-        </Card>
+        </MotionCard>
 
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader position="relative" pb={0}>
             <HStack>
               <Icon as={MapPinIcon} boxSize={8} color={COLORS.secondary} />
@@ -456,9 +482,15 @@ function Dashboard() {
               COLORS.secondary
             )}
           </CardBody>
-        </Card>
+        </MotionCard>
 
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader position="relative" pb={0}>
             <HStack>
               <Icon as={CheckCircleIcon} boxSize={8} color={COLORS.warning} />
@@ -486,11 +518,17 @@ function Dashboard() {
               COLORS.warning
             )}
           </CardBody>
-        </Card>
+        </MotionCard>
       </SimpleGrid>
 
       <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6} mt={6}>
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader position="relative">
             <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Gender Distribution by Batch (Top 5)</Text>
             <IconButton
@@ -507,9 +545,15 @@ function Dashboard() {
               <Bar data={top5GenderChartData} options={chartOptions} />
             </Box>
           </CardBody>
-        </Card>
+        </MotionCard>
 
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader position="relative">
             <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Students by HomeTown (Top 5)</Text>
             <IconButton
@@ -526,11 +570,17 @@ function Dashboard() {
               <Bar data={top5CityChartData} options={cityChartOptions} />
             </Box>
           </CardBody>
-        </Card>
+        </MotionCard>
       </SimpleGrid>
 
       <SimpleGrid columns={1} spacing={6} mt={6}>
-        <Card bg={COLORS.white} border="1px solid" borderColor={COLORS.border}>
+        <MotionCard
+          bg={COLORS.white}
+          border="1px solid"
+          borderColor={COLORS.border}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.2 }}
+        >
           <CardHeader>
             <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>IN/OUT Distribution by Batch (Stacked)</Text>
           </CardHeader>
@@ -539,7 +589,7 @@ function Dashboard() {
               <Bar data={inOutChartData} options={stackedChartOptions} />
             </Box>
           </CardBody>
-        </Card>
+        </MotionCard>
       </SimpleGrid>
 
       <Modal isOpen={genderModal.isOpen} onClose={genderModal.onClose} size="xl">
