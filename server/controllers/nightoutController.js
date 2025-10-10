@@ -81,8 +81,8 @@ async function getNightoutLogs(req, res) {
     const offset = (page - 1) * limit;
     const q = (req.query.q || '').trim();
     const batchFilter = (req.query.batch || '').trim();
-    const genderFilter = (req.query.gender || '').trim();
     const rcFilter = (req.query.rc || '').trim();
+    const emailStatus = (req.query.emailStatus || '').trim().toLowerCase();
 
     // Build WHERE and replacements safely
     const whereParts = ['1=1'];
@@ -104,19 +104,35 @@ async function getNightoutLogs(req, res) {
       whereParts.push('`Batch` = :batch');
       replacements.batch = batchFilter;
     }
-    if (genderFilter) {
-      whereParts.push('`Gender` = :gender');
-      replacements.gender = genderFilter;
-    }
     if (rcFilter) {
       whereParts.push('`RC Name` LIKE :rc');
       replacements.rc = `%${rcFilter}%`;
     }
 
+    const targetDate = dayjs().tz('Asia/Kolkata').subtract(1, 'day').format('YYYY-MM-DD');
+    replacements.targetDate = targetDate;
+
+    const joinSQL = `
+      LEFT JOIN \`email_logs\` AS el ON el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\`
+      AND el.\`sent_for_date\` = :targetDate
+      AND el.\`sent_at\` = (
+        SELECT MAX(\`sent_at\`) FROM \`email_logs\` AS sub_el
+        WHERE sub_el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\` AND sub_el.\`sent_for_date\` = :targetDate
+      )
+    `;
+
+    if (emailStatus === 'success') {
+      whereParts.push('el.`success` = 1');
+    } else if (emailStatus === 'failed') {
+      whereParts.push('el.`success` = 0');
+    } else if (emailStatus === 'notsent') {
+      whereParts.push('el.`success` IS NULL');
+    }
+
     const whereSQL = whereParts.join(' AND ');
 
     // Count
-    const countSQL = `SELECT COUNT(*) AS cnt FROM \`NightoutLogs\` WHERE ${whereSQL}`;
+    const countSQL = `SELECT COUNT(DISTINCT \`NightoutLogs\`.\`id\`) AS cnt FROM \`NightoutLogs\` ${joinSQL} WHERE ${whereSQL}`;
     const countRes = await sequelize.query(countSQL, { replacements, type: QueryTypes.SELECT });
     const total = parseInt(countRes[0] && countRes[0].cnt ? countRes[0].cnt : 0, 10);
 
@@ -124,7 +140,7 @@ async function getNightoutLogs(req, res) {
     // NOTE: alias identifiers are backticked to avoid SQL parser issues.
     const selectSQL = `
       SELECT
-        \`id\` AS \`id\`,
+        \`NightoutLogs\`.\`id\` AS \`id\`,
         \`CVUE Student Number\` AS \`cvue\`,
         \`Student Name\` AS \`studentName\`,
         \`Batch\` AS \`batch\`,
@@ -137,10 +153,13 @@ async function getNightoutLogs(req, res) {
         \`Last Punch Date\` AS \`lastPunchDate\`,
         \`Father Email ID\` AS \`fatherEmailId\`,
         \`Mother Email ID\` AS \`motherEmailId\`,
-        \`createdAt\` AS \`createdAt\`
+        \`NightoutLogs\`.\`createdAt\` AS \`createdAt\`,
+        el.\`success\` AS \`emailSuccess\`,
+        el.\`sent_at\` AS \`emailSentAt\`
       FROM \`NightoutLogs\`
+      ${joinSQL}
       WHERE ${whereSQL}
-      ORDER BY \`createdAt\` DESC
+      ORDER BY \`NightoutLogs\`.\`createdAt\` DESC
       LIMIT :limit OFFSET :offset
     `;
     const rows = await sequelize.query(selectSQL, {
@@ -148,37 +167,8 @@ async function getNightoutLogs(req, res) {
       type: QueryTypes.SELECT
     });
 
-    // Fetch corresponding email logs (latest per nightoutLogId) scoped to previous day IST
-    const ids = rows.map(r => r.id);
-    let emailLogs = [];
-    if (ids.length > 0) {
-      const targetDate = dayjs().tz('Asia/Kolkata').subtract(1, 'day').format('YYYY-MM-DD');
-      emailLogs = await EmailLog.findAll({
-        where: {
-          nightoutLogId: { [Op.in]: ids },
-          sentForDate: targetDate
-        },
-        attributes: ['nightoutLogId', 'success', 'sentAt'],
-        order: [['sentAt', 'DESC']],
-        raw: true
-      });
-    }
-
-    // Map latest email log per id
-    const emailMap = new Map();
-    emailLogs.forEach(el => {
-      const key = el.nightoutLogId;
-      if (!emailMap.has(key)) {
-        emailMap.set(key, {
-          success: el.success,
-          sentAt: el.sentAt ? (new Date(el.sentAt)).toISOString() : null
-        });
-      }
-    });
-
     // Normalize date fields (so front-end can display nicely) — keep ISO strings
     const normalized = rows.map(r => {
-      const emailInfo = emailMap.get(r.id) || { success: null, sentAt: null };
       return {
         id: r.id,
         cvue: r.cvue,
@@ -194,8 +184,8 @@ async function getNightoutLogs(req, res) {
         fatherEmailId: r.fatherEmailId,
         motherEmailId: r.motherEmailId,
         createdAt: r.createdAt ? (new Date(r.createdAt)).toISOString() : null,
-        emailSuccess: emailInfo.success,
-        emailSentAt: emailInfo.sentAt
+        emailSuccess: r.emailSuccess,
+        emailSentAt: r.emailSentAt ? (new Date(r.emailSentAt)).toISOString() : null
       };
     });
 

@@ -54,8 +54,8 @@ export default function NightoutTable() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [batchFilter, setBatchFilter] = useState('');
-  const [genderFilter, setGenderFilter] = useState('');
   const [rcFilter, setRcFilter] = useState('');
+  const [emailStatus, setEmailStatus] = useState('');
   const [batches, setBatches] = useState([]);
   const [rcs, setRcs] = useState([]);
   const [sending, setSending] = useState(false);
@@ -77,7 +77,7 @@ export default function NightoutTable() {
   useEffect(() => {
     fetchPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, batchFilter, genderFilter, rcFilter]);
+  }, [page, debouncedSearch, batchFilter, rcFilter, emailStatus]);
 
   useEffect(() => {
     // socket setup for progress events
@@ -118,7 +118,7 @@ export default function NightoutTable() {
   async function fetchPage() {
     setLoading(true);
     try {
-      const resp = await nightoutService.getLogs(page, PAGE_LIMIT, debouncedSearch, batchFilter, genderFilter, rcFilter);
+      const resp = await nightoutService.getLogs(page, PAGE_LIMIT, debouncedSearch, batchFilter, rcFilter, emailStatus);
       setRows(resp.data || []);
       setTotalPages(resp.totalPages || 1);
 
@@ -211,10 +211,11 @@ export default function NightoutTable() {
               <option value=''>All</option>
               {batches.map(b => <option key={b} value={b}>{b}</option>)}
             </Select>
-            <Select placeholder="Filter by Gender" value={genderFilter} onChange={e => { setGenderFilter(e.target.value); setPage(1); }} maxW="180px">
+            <Select placeholder="Filter by Email Status" value={emailStatus} onChange={e => { setEmailStatus(e.target.value); setPage(1); }} maxW="180px">
               <option value=''>All</option>
-              <option value='Male'>Male</option>
-              <option value='Female'>Female</option>
+              <option value='success'>Successful</option>
+              <option value='failed'>Failed</option>
+              <option value='notsent'>Not Sent</option>
             </Select>
             <Select placeholder="Filter by RC" value={rcFilter} onChange={e => { setRcFilter(e.target.value); setPage(1); }} maxW="240px">
               <option value=''>All</option>

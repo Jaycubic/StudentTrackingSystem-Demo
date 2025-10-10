@@ -10,13 +10,13 @@ class NightoutService {
     return { Authorization: `Bearer ${token}` };
   }
 
-  async getLogs(page = 1, limit = 20, q = '', batch = '', gender = '', rc = '') {
+  async getLogs(page = 1, limit = 20, q = '', batch = '', rc = '', emailStatus = '') {
     try {
       const params = { page, limit };
       if (q) params.q = q;
       if (batch) params.batch = batch;
-      if (gender) params.gender = gender;
       if (rc) params.rc = rc;
+      if (emailStatus) params.emailStatus = emailStatus;
       const resp = await axios.get(`${API_BASE}/nightout/logs`, {
         params,
         headers: this.getAuthHeaders()
