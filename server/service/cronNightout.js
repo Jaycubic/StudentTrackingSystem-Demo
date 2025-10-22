@@ -145,7 +145,7 @@ async function sendReportEmail(report, targetDateStr) {
 
     const mailOptions = {
       from: process.env.EMAIL_USER,
-      to: 'jofrey.joseph@flame.edu.in',
+      to: 'sysadmin@flame.edu.in',
       subject: `Nightout Flagging Report - ${targetDateStr}`,
       text: report
     };
