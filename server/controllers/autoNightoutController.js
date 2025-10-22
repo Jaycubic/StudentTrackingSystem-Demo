@@ -89,7 +89,7 @@ const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 
 let transporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  transporter = nodemailer.createTransport({
+  transporter = nodemailer.createTransporter({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
@@ -142,8 +142,8 @@ async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs
 function classifyEmailError(err) {
   const msg = (err.response?.message || err.message || '').toLowerCase();
   const code = err.response?.code || err.code || '';
-  // Permanent errors: 550 (user unknown), 553 (invalid addr), auth failures
-  return /550|553|invalid recipient|user unknown|authentication failed/i.test(msg) || code.startsWith('EAUTH');
+  // Permanent errors: 550 (user unknown), 553 (invalid addr), auth failures, no recipients
+  return /550|553|invalid recipient|user unknown|authentication failed|no recipients/i.test(msg) || code.startsWith('EAUTH') || code === 'EENVELOPE';
 }
 
 // Notify user on permanent failure (e.g., via socket or admin email)
@@ -172,9 +172,9 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     if (!row) throw new Error(`NightoutLog id ${nightoutId} not found`);
 
     const cvue = row.cvueStudentNumber || '';
-    const fatherEmail = row.fatherEmailId?.trim() || null;
-    const motherEmail = row.motherEmailId?.trim() || null;
-    const studentEmail = row.emailId?.trim() || null;
+    const fatherEmail = row.fatherEmailId ? String(row.fatherEmailId).trim() : null;
+    const motherEmail = row.motherEmailId ? String(row.motherEmailId).trim() : null;
+    const studentEmail = row.emailId ? String(row.emailId).trim() : null;
     const studentName = row.studentName || null;
 
     // Parent priority: father > mother > student
@@ -186,7 +186,23 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
       toEmail = fatherEmail || motherEmail;
     }
     if (!toEmail) {
-      throw new Error(`No email found for CVUE ${cvue} (NightoutLog id ${nightoutId})`);
+      const errMsg = `No email found for CVUE ${cvue} (NightoutLog id ${nightoutId})`;
+      // Log failure for no email case
+      await EmailLog.create({
+        nightoutLogId: nightoutId,
+        cvue,
+        studentName,
+        toEmail: null,
+        ccEmail: null,
+        subject: null,
+        body: null,
+        success: 0,
+        errorMessage: errMsg,
+        sentAt: sentAtFormatted,
+        sentForDate,
+      });
+      await notifyUserOnPermanentFailure(nightoutId, errMsg);
+      throw new Error(errMsg);
     }
 
     // Build email (as in reference)
