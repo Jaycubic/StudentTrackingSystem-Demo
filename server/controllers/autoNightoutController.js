@@ -157,15 +157,14 @@ async function notifyUserOnPermanentFailure(nightoutId, error) {
 // Email Job Processor (single job - Bull handles concurrency)
 // This is the "email worker" logic. Bull will run up to 3 concurrent (for 3 "workers")
 emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates 3 workers)
-  const { id: nightoutId } = job.data;
+  const { id: nightoutId, date } = job.data;
   const io = getIo();
 
-  // Compute IST times (previous day)
-  const now = dayjs().tz('Asia/Kolkata');
-  const formattedDate = now.format('YYYY-MM-DD');
-  const prevDate = now.subtract(1, 'day').format('YYYY-MM-DD');
+  // Use passed date for consistency
+  const formattedDate = date;
+  const sentForDate = date;
   const formattedTime = '12:00 AM';
-  const sentAtFormatted = now.format('YYYY-MM-DD HH:mm:ss');
+  const sentAtFormatted = dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss');
 
   try {
     // Fetch NightoutLog
@@ -193,7 +192,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     // Build email (as in reference)
     const bodyText = `Dear Parent,\n\nYour ward has not returned to the campus by ${formattedTime} hrs on ${formattedDate}\n\nThis is a system generated email, please do not reply to this email.\n\nFLAME University.\n${formattedTime}${formattedDate}\n`;
     const bodyHtml = `<p>Dear Parent,</p><p>Your ward has not returned to the campus by <strong>${formattedTime}</strong> hrs on <strong>${formattedDate}</strong></p><p>This is a system generated email, please do not reply to this email.</p><p>FLAME University.<br/>${formattedTime}${formattedDate}</p>`;
-    const subject = `Student Entry Exit ${prevDate}`;
+    const subject = `Student Entry Exit ${sentForDate}`;
 
     const mailOptions = {
       from: EMAIL_USER,
@@ -221,7 +220,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
         success: 0,
         errorMessage: `${sendResult.error?.message || 'Unknown error'} ${sendResult.isPermanent ? '(permanent)' : ''}`,
         sentAt: sentAtFormatted,
-        sentForDate: prevDate,
+        sentForDate,
       });
 
       // If permanent, notify and don't retry (Bull will fail job)
@@ -246,7 +245,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
       success: 1,
       errorMessage: null,
       sentAt: sentAtFormatted,
-      sentForDate: prevDate,
+      sentForDate,
     });
 
     // Verify: Check if logged successfully (checker-like immediate verify)
@@ -315,6 +314,64 @@ emailQueue.process('sendReport', async (job) => {
   }
 });
 
+// Enqueue pending emails function
+async function enqueuePending(specificDate = null) {
+  try {
+    let queryStr, replacements = {};
+    if (specificDate) {
+      queryStr = `
+        SELECT nl.id, DATE(nl.createdAt) as logDate
+        FROM NightoutLogs nl
+        LEFT JOIN email_logs el ON el.nightout_log_id = nl.id 
+          AND el.sent_for_date = DATE(nl.createdAt) 
+          AND el.success = 1
+        WHERE DATE(nl.createdAt) = :date
+          AND (el.id IS NULL OR el.success = 0)
+      `;
+      replacements.date = specificDate;
+    } else {
+      queryStr = `
+        SELECT nl.id, DATE(nl.createdAt) as logDate
+        FROM NightoutLogs nl
+        LEFT JOIN email_logs el ON el.nightout_log_id = nl.id 
+          AND el.sent_for_date = DATE(nl.createdAt) 
+          AND el.success = 1
+        WHERE (el.id IS NULL OR el.success = 0)
+      `;
+    }
+
+    const pendingRes = await sequelize.query(queryStr, {
+      replacements,
+      type: QueryTypes.SELECT,
+    });
+
+    let count = 0;
+    for (const r of pendingRes) {
+      // Skip if has permanent failure
+      const hasPermanentFail = await EmailLog.count({
+        where: {
+          nightoutLogId: r.id,
+          success: 0,
+          errorMessage: { [Op.like]: '%(permanent)%' }
+        }
+      }) > 0;
+
+      if (!hasPermanentFail) {
+        await emailQueue.add('sendEmail', { id: r.id, date: r.logDate });
+        count++;
+      } else {
+        console.log(`Skipping permanent fail enqueue for NightoutLog ${r.id}`);
+      }
+    }
+
+    console.log(`Enqueued ${count} pending emails for ${specificDate || 'all dates'}`);
+    return count;
+  } catch (err) {
+    console.error('enqueuePending error:', err);
+    return 0;
+  }
+}
+
 // Checker Worker Logic (periodic cron - 1 "checker worker")
 // Runs every 5 minutes to scan for unlogged successes or retryable failures
 cron.schedule('*/5 * * * *', async () => {
@@ -323,30 +380,30 @@ cron.schedule('*/5 * * * *', async () => {
 
   try {
     const now = dayjs().tz('Asia/Kolkata');
-    const checkWindow = now.subtract(30, 'minute').format('YYYY-MM-DD HH:mm:ss'); // Last 30 min
+    const checkWindow = now.subtract(30, 'minute').format('YYYY-MM-DD HH:mm:ss');
 
     // Find potential issues: Recent nightout logs without corresponding email log OR failed logs that are retryable
-    const [unloggedLogs, failedLogs] = await Promise.all([
+    const [unloggedRes, failedRes] = await Promise.all([
       // Unlogged (success not confirmed)
       sequelize.query(`
-        SELECT nl.id
+        SELECT nl.id, DATE(nl.createdAt) as logDate
         FROM NightoutLogs nl
         LEFT JOIN email_logs el ON el.nightout_log_id = nl.id 
-          AND el.sent_for_date = :prevDate 
+          AND el.sent_for_date = DATE(nl.createdAt) 
           AND el.success = 1
         WHERE nl.createdAt > :checkWindow 
           AND el.id IS NULL
       `, {
-        replacements: { prevDate: now.subtract(1, 'day').format('YYYY-MM-DD'), checkWindow },
+        replacements: { checkWindow },
         type: QueryTypes.SELECT,
       }),
       // Retryable failures (not permanent)
       sequelize.query(`
-        SELECT el.nightout_log_id as id, el.errorMessage
+        SELECT el.nightout_log_id as id, el.sent_for_date as date, el.errorMessage
         FROM email_logs el
         WHERE el.sentAt > :checkWindow 
           AND el.success = 0 
-          AND NOT el.errorMessage LIKE '%permanent%' -- Assume we tag permanent in log
+          AND el.errorMessage NOT LIKE '%(permanent)%'
           AND el.nightout_log_id IS NOT NULL
       `, {
         replacements: { checkWindow },
@@ -354,18 +411,33 @@ cron.schedule('*/5 * * * *', async () => {
       }),
     ]);
 
-    const idsToRequeue = [
-      ...unloggedLogs.map(l => l.id),
-      ...failedLogs.map(l => l.id),
-    ].filter(Boolean);
+    const itemsToRequeue = [
+      ...unloggedRes.map(l => ({ id: l.id, date: l.logDate })),
+      ...failedRes.map(l => ({ id: l.id, date: l.date })),
+    ];
 
-    if (idsToRequeue.length > 0) {
-      // Re-enqueue for retry
-      for (const id of idsToRequeue) {
-        await emailQueue.add('sendEmail', { id }, { priority: 1 }); // Higher priority for retries
+    let requeueCount = 0;
+    for (const item of itemsToRequeue) {
+      // Skip if has permanent failure
+      const hasPermanentFail = await EmailLog.count({
+        where: {
+          nightoutLogId: item.id,
+          success: 0,
+          errorMessage: { [Op.like]: '%(permanent)%' }
+        }
+      }) > 0;
+
+      if (!hasPermanentFail) {
+        await emailQueue.add('sendEmail', { id: item.id, date: item.date }, { priority: 1 });
+        requeueCount++;
+      } else {
+        console.log(`Skipping permanent fail requeue for NightoutLog ${item.id}`);
       }
-      io.emit('checkerRequeued', { count: idsToRequeue.length });
-      console.log(`Checker requeued ${idsToRequeue.length} jobs`);
+    }
+
+    if (requeueCount > 0) {
+      io.emit('checkerRequeued', { count: requeueCount });
+      console.log(`Checker requeued ${requeueCount} jobs`);
     } else {
       console.log('Checker: All good');
     }
@@ -376,7 +448,7 @@ cron.schedule('*/5 * * * *', async () => {
       FROM email_logs el
       WHERE el.sentAt > :checkWindow 
         AND el.success = 0 
-        AND el.errorMessage LIKE '%permanent%'
+        AND el.errorMessage LIKE '%(permanent)%'
     `, { replacements: { checkWindow }, type: QueryTypes.SELECT });
 
     permanentFailures.forEach(f => notifyUserOnPermanentFailure(f.nightout_log_id, f.errorMessage));
@@ -399,45 +471,20 @@ cron.schedule('45 18 * * *', async () => {
   const io = getIo();
   try {
     const now = dayjs().tz('Asia/Kolkata');
-    const prevDate = now.subtract(1, 'day').format('YYYY-MM-DD');
+    const today = now.format('YYYY-MM-DD');
 
-    // Find pending: NightoutLogs for prevDate without successful email
-    const pendingRes = await sequelize.query(`
-      SELECT nl.id
-      FROM NightoutLogs nl
-      LEFT JOIN email_logs el ON el.nightout_log_id = nl.id 
-        AND el.sent_for_date = :prevDate 
-        AND el.success = 1
-      WHERE DATE(nl.createdAt) = :prevDate  -- Assuming createdAt is for the log date
-        AND (el.id IS NULL OR el.success = 0)
-    `, {
-      replacements: { prevDate },
-      type: QueryTypes.SELECT,
-    });
+    const count = await enqueuePending(today);
+    const reportDelay = count > 0 ? 3600000 : 0; // 1 hour if any, immediate if none
 
-    const pendingIds = pendingRes.map(r => r.id);
-    if (pendingIds.length === 0) {
-      io.emit('autoNightoutFinished', { count: 0, date: prevDate });
-      // Still send empty report if switch ON
-      if (process.env.ADMIN_EMAIL) {
-        await emailQueue.add('sendReport', { date: prevDate }, { delay: 0 });
-      }
-      return;
+    await emailQueue.add('sendReport', { date: today }, { delay: reportDelay });
+
+    if (count === 0) {
+      io.emit('autoNightoutFinished', { count: 0, date: today });
+    } else {
+      io.emit('autoNightoutStarted', { count, date: today });
     }
 
-    // Distribute: Add to queue (Bull distributes to 3 concurrent workers)
-    const jobsAdded = [];
-    for (const id of pendingIds) {
-      const job = await emailQueue.add('sendEmail', { id }, { delay: 0 }); // Immediate
-      jobsAdded.push(job.id);
-    }
-
-    // Schedule background report 1 hour after start (enough time for processing)
-    const reportDelay = 3600000; // 1 hour in ms
-    await emailQueue.add('sendReport', { date: prevDate }, { delay: reportDelay });
-
-    io.emit('autoNightoutStarted', { count: pendingIds.length, date: prevDate, jobs: jobsAdded });
-    console.log(`Auto-triggered ${pendingIds.length} jobs for ${prevDate}`);
+    console.log(`Auto-triggered ${count} jobs for ${today}`);
   } catch (err) {
     console.error('Daily trigger error:', err);
     io.emit('autoNightoutError', { message: 'Daily trigger failed', error: err.message });
@@ -490,9 +537,13 @@ async function toggleAutoNightoutSwitch(req, res) {
     const io = getIo();
     io.emit('autoNightoutSwitchToggled', { status: status ? 1 : 0 });
 
-    // If turned ON, optionally trigger immediate check (but let cron handle for daily)
+    // If turned ON, catch up on historical pending
     if (status) {
-      console.log('AutoNightoutSwitch turned ON');
+      console.log('AutoNightoutSwitch turned ON, catching up on historical pending...');
+      const historicalCount = await enqueuePending();
+      if (historicalCount > 0) {
+        console.log(`Caught up ${historicalCount} historical pending emails`);
+      }
     } else {
       console.log('AutoNightoutSwitch turned OFF');
       // Optionally, pause queue or drain
@@ -535,7 +586,10 @@ async function enqueueSendEmails(req, res) {
     const io = getIo();
     const jobsAdded = [];
     for (const id of ids) {
-      const job = await emailQueue.add('sendEmail', { id });
+      // For manual, assume current date or fetch
+      const row = await NightoutLog.findOne({ where: { id }, attributes: ['createdAt'], raw: true });
+      const date = row ? dayjs(row.createdAt).tz('Asia/Kolkata').format('YYYY-MM-DD') : dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD');
+      const job = await emailQueue.add('sendEmail', { id, date });
       jobsAdded.push(job.id);
     }
 
@@ -546,6 +600,39 @@ async function enqueueSendEmails(req, res) {
     res.status(500).json({ message: 'Failed to enqueue', error: err.message });
   }
 }
+
+// Initialize on module load: Trigger immediate if switch ON
+(async () => {
+  try {
+    let switchData = await AutoNightoutSwitch.findOne({ where: { id: 1 } });
+    if (!switchData) {
+      switchData = await AutoNightoutSwitch.create({ id: 1, description: 'Automatic Nightout', status: 0 });
+    }
+
+    if (switchData.status === 1) {
+      console.log('AutoNightoutSwitch is ON at startup, triggering immediate batch for today...');
+      const now = dayjs().tz('Asia/Kolkata');
+      const today = now.format('YYYY-MM-DD');
+      const count = await enqueuePending(today);
+      const io = getIo();
+      const reportDelay = count > 0 ? 3600000 : 0;
+
+      await emailQueue.add('sendReport', { date: today }, { delay: reportDelay });
+
+      if (count === 0) {
+        io.emit('autoNightoutFinished', { count: 0, date: today });
+      } else {
+        io.emit('autoNightoutStarted', { count, date: today });
+      }
+
+      console.log(`Startup triggered ${count} jobs for ${today}`);
+    } else {
+      console.log('AutoNightoutSwitch is OFF at startup, no immediate trigger');
+    }
+  } catch (err) {
+    console.error('Startup init error:', err);
+  }
+})();
 
 // Export (only auto-specific functions + updated enqueue if needed)
 module.exports = {
