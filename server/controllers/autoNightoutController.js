@@ -526,8 +526,7 @@ async function getQueueStats(req, res) {
   }
 }
 
-// Existing functions: Keep getNightoutLogs, enqueueSendEmails (manual), exportEmailLogs
-// But update enqueueSendEmails to use Bull instead of manual Redis
+// Updated enqueueSendEmails to use Bull (for manual sending, can be used from nightout routes if integrated)
 async function enqueueSendEmails(req, res) {
   try {
     const ids = Array.isArray(req.body.ids) ? req.body.ids.map(i => parseInt(i, 10)).filter(Boolean) : [];
@@ -548,14 +547,12 @@ async function enqueueSendEmails(req, res) {
   }
 }
 
-// Export (updated)
+// Export (only auto-specific functions + updated enqueue if needed)
 module.exports = {
   getAutoNightoutSwitch,
   toggleAutoNightoutSwitch,
   getQueueStats,
-  getNightoutLogs, // Existing
-  enqueueSendEmails, // Updated
-  exportEmailLogs, // Existing
+  enqueueSendEmails,
 };
 
 // Init: Crons start automatically when module loaded.
