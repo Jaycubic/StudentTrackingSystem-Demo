@@ -111,6 +111,23 @@ if (EMAIL_USER && EMAIL_PASS) {
   console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — email functionality disabled.');
 }
 
+// Raw SQL insert for EmailLog
+async function createEmailLog(data) {
+  const query = `
+    INSERT INTO \`email_logs\` (
+      \`nightoutLogId\`, \`cvue\`, \`studentName\`, \`toEmail\`, \`ccEmail\`,
+      \`subject\`, \`body\`, \`success\`, \`errorMessage\`, \`sentAt\`, \`sentForDate\`
+    ) VALUES (
+      :nightoutLogId, :cvue, :studentName, :toEmail, :ccEmail,
+      :subject, :body, :success, :errorMessage, :sentAt, :sentForDate
+    )
+  `;
+  await sequelize.query(query, {
+    replacements: data,
+    type: QueryTypes.INSERT
+  });
+}
+
 // Enhanced attemptSendWithRetries with intelligent error classification
 // Returns: { success: bool, info?, error?, isPermanent: bool }
 async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs = 1000) {
@@ -186,9 +203,9 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
       toEmail = fatherEmail || motherEmail;
     }
     if (!toEmail) {
-      const errMsg = `No email found for CVUE ${cvue} (NightoutLog id ${nightoutId})`;
+      const errMsg = `No email found for CVUE ${cvue} (NightoutLog id ${nightoutId}) (permanent)`;
       // Log failure for no email case
-      await EmailLog.create({
+      await createEmailLog({
         nightoutLogId: nightoutId,
         cvue,
         studentName,
@@ -202,7 +219,8 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
         sentForDate,
       });
       await notifyUserOnPermanentFailure(nightoutId, errMsg);
-      throw new Error(errMsg);
+      // Fail job permanently without retries
+      return job.moveToFailed(new Error(errMsg), 'no recipients - permanent');
     }
 
     // Build email (as in reference)
@@ -224,8 +242,9 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     const sendResult = await attemptSendWithRetries(mailOptions);
 
     if (!sendResult.success) {
+      const errorMsg = `${sendResult.error?.message || 'Unknown error'} ${sendResult.isPermanent ? '(permanent)' : ''}`;
       // Log failure
-      await EmailLog.create({
+      await createEmailLog({
         nightoutLogId: nightoutId,
         cvue,
         studentName,
@@ -234,23 +253,23 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
         subject,
         body: bodyText,
         success: 0,
-        errorMessage: `${sendResult.error?.message || 'Unknown error'} ${sendResult.isPermanent ? '(permanent)' : ''}`,
+        errorMessage: errorMsg,
         sentAt: sentAtFormatted,
         sentForDate,
       });
 
-      // If permanent, notify and don't retry (Bull will fail job)
+      // If permanent, notify and fail job without retry
       if (sendResult.isPermanent) {
         await notifyUserOnPermanentFailure(nightoutId, sendResult.error.message);
-        throw sendResult.error; // Fail job to trigger 'failed' event
+        return job.moveToFailed(sendResult.error, 'permanent send failure');
       }
 
-      // Transient: Bull will retry automatically
+      // Transient: throw for Bull retry
       throw sendResult.error;
     }
 
-    // Success: Log and verify (immediate DB check)
-    const logEntry = await EmailLog.create({
+    // Success: Log (no verify needed with raw)
+    await createEmailLog({
       nightoutLogId: nightoutId,
       cvue,
       studentName,
@@ -264,16 +283,10 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
       sentForDate,
     });
 
-    // Verify: Check if logged successfully (checker-like immediate verify)
-    const verified = await EmailLog.findOne({ where: { id: logEntry.id } });
-    if (!verified) {
-      throw new Error('Failed to verify email log entry');
-    }
-
     // Emit progress
     io.emit('nightoutEmailProgress', { id: nightoutId, success: true, sentAt: sentAtFormatted });
 
-    return { id: nightoutId, success: true, logId: logEntry.id };
+    return { id: nightoutId, success: true };
   } catch (err) {
     // Emit progress for error
     io.emit('nightoutEmailProgress', { id: nightoutId, success: false, error: err.message });
@@ -487,20 +500,20 @@ cron.schedule('45 18 * * *', async () => {
   const io = getIo();
   try {
     const now = dayjs().tz('Asia/Kolkata');
-    const today = now.format('YYYY-MM-DD');
+    const nightoutDate = now.subtract(1, 'day').format('YYYY-MM-DD');
 
-    const count = await enqueuePending(today);
+    const count = await enqueuePending(nightoutDate);
     const reportDelay = count > 0 ? 3600000 : 0; // 1 hour if any, immediate if none
 
-    await emailQueue.add('sendReport', { date: today }, { delay: reportDelay });
+    await emailQueue.add('sendReport', { date: nightoutDate }, { delay: reportDelay });
 
     if (count === 0) {
-      io.emit('autoNightoutFinished', { count: 0, date: today });
+      io.emit('autoNightoutFinished', { count: 0, date: nightoutDate });
     } else {
-      io.emit('autoNightoutStarted', { count, date: today });
+      io.emit('autoNightoutStarted', { count, date: nightoutDate });
     }
 
-    console.log(`Auto-triggered ${count} jobs for ${today}`);
+    console.log(`Auto-triggered ${count} jobs for ${nightoutDate}`);
   } catch (err) {
     console.error('Daily trigger error:', err);
     io.emit('autoNightoutError', { message: 'Daily trigger failed', error: err.message });
@@ -628,20 +641,20 @@ async function enqueueSendEmails(req, res) {
     if (switchData.status === 1) {
       console.log('AutoNightoutSwitch is ON at startup, triggering immediate batch for today...');
       const now = dayjs().tz('Asia/Kolkata');
-      const today = now.format('YYYY-MM-DD');
-      const count = await enqueuePending(today);
+      const nightoutDate = now.subtract(1, 'day').format('YYYY-MM-DD');
+      const count = await enqueuePending(nightoutDate);
       const io = getIo();
       const reportDelay = count > 0 ? 3600000 : 0;
 
-      await emailQueue.add('sendReport', { date: today }, { delay: reportDelay });
+      await emailQueue.add('sendReport', { date: nightoutDate }, { delay: reportDelay });
 
       if (count === 0) {
-        io.emit('autoNightoutFinished', { count: 0, date: today });
+        io.emit('autoNightoutFinished', { count: 0, date: nightoutDate });
       } else {
-        io.emit('autoNightoutStarted', { count, date: today });
+        io.emit('autoNightoutStarted', { count, date: nightoutDate });
       }
 
-      console.log(`Startup triggered ${count} jobs for ${today}`);
+      console.log(`Startup triggered ${count} jobs for ${nightoutDate}`);
     } else {
       console.log('AutoNightoutSwitch is OFF at startup, no immediate trigger');
     }
@@ -657,8 +670,3 @@ module.exports = {
   getQueueStats,
   enqueueSendEmails,
 };
-
-// Init: Crons start automatically when module loaded.
-// For true distribution: Run 3 Node instances with PM2 (npm i -g pm2), each processing the queue (shared Redis).
-// e.g., pm2 start app.js -i 3 (3 instances for email workers), and 1 for app (with checker cron).
-// The concurrency=3 in process() simulates 3 workers in single instance.
