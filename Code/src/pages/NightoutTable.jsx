@@ -12,7 +12,7 @@ import {
   Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, Spinner, Text, useToast,
   VStack, Badge, Flex, Tooltip, IconButton, Card, useColorModeValue, Switch,
   Popover, PopoverTrigger, PopoverContent, PopoverArrow, PopoverBody, Portal,
-  CheckboxGroup, useBreakpointValue
+  CheckboxGroup, useBreakpointValue, InputGroup, InputLeftElement, InputRightElement
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
