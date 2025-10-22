@@ -89,7 +89,7 @@ const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 
 let transporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  transporter = nodemailer.createTransporter({
+  transporter = nodemailer.createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
