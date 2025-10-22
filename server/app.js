@@ -44,6 +44,8 @@ const reportRoutes = require('./routes/reportRoutes');
 const simpleAuthRoutes = require('./routes/simpleauth');
 const queueCountRoutes = require('./routes/queueCountRoutes');
 const nightoutRoutes = require('./routes/nightoutRoutes');
+const autoNightoutRoutes = require('./routes/autoNightoutRoutes');
+
 
 const app = express();
 
@@ -101,6 +103,7 @@ app.use('/api/flagged-students', require('./routes/flaggedStudentsRoutes'));
 app.use('/api/queues', queueRoutes);
 app.use('/legal-documents', legalRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/auto-nightout', autoNightoutRoutes);
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 

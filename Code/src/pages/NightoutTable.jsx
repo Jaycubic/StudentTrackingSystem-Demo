@@ -7,18 +7,20 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 import {
-  Box, Table, Thead, Tbody, Tr, Th, Td, Checkbox, Button, Input, HStack,
+  Box, Table, Thead, Tbody, Tr, Th, Td, Checkbox, Input, HStack,
   Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, Spinner, Text, useToast,
-  VStack, Badge, Select, Flex, Tooltip, IconButton, Card, useColorModeValue
+  VStack, Badge, Select, Flex, Tooltip, IconButton, Card, useColorModeValue, Switch
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  EnvelopeIcon,
+  ArrowDownTrayIcon,
   UserIcon,
-  CameraIcon,
-  ArrowDownTrayIcon
+  CameraIcon
 } from '@heroicons/react/24/outline';
 import { nightoutService } from '../services/nightoutService';
+import { autoSwitchService } from '../services/autoSwitchService';
 import { io } from 'socket.io-client';
 
 const API_WS = process.env.REACT_APP_WS_BASE || 'https://studenttracking.in:5173';
@@ -60,6 +62,7 @@ export default function NightoutTable() {
   const [rcs, setRcs] = useState([]);
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState({ sent: 0, total: 0, results: [] });
+  const [switchStatus, setSwitchStatus] = useState(false);
   const toast = useToast();
   const socketRef = useRef(null);
 
@@ -78,6 +81,11 @@ export default function NightoutTable() {
     fetchPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, debouncedSearch, batchFilter, rcFilter, emailStatus]);
+
+  // Fetch switch status on mount
+  useEffect(() => {
+    autoSwitchService.getSwitch().then(data => setSwitchStatus(data.status || false)).catch(err => console.error(err));
+  }, []);
 
   useEffect(() => {
     // socket setup for progress events
@@ -103,6 +111,10 @@ export default function NightoutTable() {
       toast({ title: 'Email batch finished', status: 'success', duration: 2000 });
       setSending(false);
       fetchPage();
+    });
+
+    socketRef.current.on('autoNightoutSwitchToggled', (payload) => {
+      setSwitchStatus(payload.status);
     });
 
     socketRef.current.on('disconnect', (reason) => {
@@ -183,6 +195,15 @@ export default function NightoutTable() {
     }
   }
 
+  function handleToggleSwitch() {
+    const newStatus = !switchStatus;
+    autoSwitchService.toggleSwitch(newStatus).then(() => {
+      setSwitchStatus(newStatus);
+    }).catch(err => {
+      toast({ title: 'Failed to toggle', description: err.message, status: 'error' });
+    });
+  }
+
   return (
     <Box p={8}>
       <Card bg={cardBg} boxShadow="sm" borderRadius="lg" overflow="hidden">
@@ -193,10 +214,28 @@ export default function NightoutTable() {
               <Text color="gray.500" fontSize="sm">Flagged students whose return date is past and are currently OUT / NO PUNCH</Text>
             </Box>
             <HStack spacing={3}>
-              <Button colorScheme="green" onClick={handleSendEmails} isDisabled={selected.length === 0 || sending}>
-                {sending ? `Sending (${progress.sent}/${progress.total})` : 'Send Email'}
-              </Button>
-              <Button colorScheme="blue" onClick={handleDownloadEmailLogs}>Email Logs</Button>
+              <Tooltip label="Send selected emails to parents/students" placement="top">
+                <IconButton
+                  colorScheme="green"
+                  aria-label="Send Emails"
+                  icon={<EnvelopeIcon className="h-5 w-5" />}
+                  onClick={handleSendEmails}
+                  isDisabled={selected.length === 0 || sending}
+                  isLoading={sending}
+                />
+              </Tooltip>
+              <Tooltip label="Download email logs as Excel" placement="top">
+                <IconButton
+                  colorScheme="blue"
+                  aria-label="Download Email Logs"
+                  icon={<ArrowDownTrayIcon className="h-5 w-5" />}
+                  onClick={handleDownloadEmailLogs}
+                />
+              </Tooltip>
+              <VStack align="center" spacing={1}>
+                <Text fontSize="xs" color="gray.500">Email Assistant</Text>
+                <Switch isChecked={switchStatus} onChange={handleToggleSwitch} />
+              </VStack>
             </HStack>
           </Flex>
 
