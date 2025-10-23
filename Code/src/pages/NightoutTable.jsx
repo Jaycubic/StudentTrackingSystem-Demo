@@ -96,6 +96,22 @@ export default function NightoutTable() {
     });
 
     socketRef.current.on('nightoutEmailProgress', (payload) => {
+      // Update the specific row in real-time
+      setRows(prevRows =>
+        prevRows.map(row =>
+          row.id === payload.id
+            ? {
+                ...row,
+                emailSuccess: payload.success ? 1 : 0,
+                emailSentAt: payload.success
+                  ? payload.sentAt
+                  : (row.emailSentAt || dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss'))
+              }
+            : row
+        )
+      );
+
+      // also update progress if sending
       setProgress(prev => {
         const newSent = prev.sent + 1;
         const results = [...prev.results, payload];
@@ -130,7 +146,7 @@ export default function NightoutTable() {
       try { socketRef.current.disconnect(); } catch (e) {}
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [sending]);
 
   async function fetchPage() {
     setLoading(true);
