@@ -115,8 +115,8 @@ if (EMAIL_USER && EMAIL_PASS) {
 async function createEmailLog(data) {
   const query = `
     INSERT INTO \`email_logs\` (
-      \`nightoutLogId\`, \`cvue\`, \`studentName\`, \`toEmail\`, \`ccEmail\`,
-      \`subject\`, \`body\`, \`success\`, \`errorMessage\`, \`sentAt\`, \`sentForDate\`
+      \`nightout_log_id\`, \`cvue\`, \`studentName\`, \`to_email\`, \`cc_email\`,
+      \`subject\`, \`body\`, \`success\`, \`error_message\`, \`sent_at\`, \`sent_for_date\`
     ) VALUES (
       :nightoutLogId, :cvue, :studentName, :toEmail, :ccEmail,
       :subject, :body, :success, :errorMessage, :sentAt, :sentForDate
