@@ -121,6 +121,11 @@ export default function NightoutTable() {
       if (process.env.NODE_ENV !== 'production') console.warn('Socket disconnected:', reason);
     });
 
+    socketRef.current.on('autoNightoutFinished', () => {
+      toast({ title: 'Auto nightout emails finished', status: 'success', duration: 2000 });
+      fetchPage();
+    });
+
     return () => {
       try { socketRef.current.disconnect(); } catch (e) {}
     };

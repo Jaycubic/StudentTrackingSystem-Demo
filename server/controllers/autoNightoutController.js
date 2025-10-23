@@ -128,6 +128,38 @@ async function createEmailLog(data) {
   });
 }
 
+// Send failure notification to sysadmin
+async function sendFailureNotificationToAdmin(nightoutId, error, studentName, cvue, toEmail) {
+  const body = `Dear Sysadmin,
+
+The nightout notification email for the following student failed to send permanently:
+
+- Student Name: ${studentName || 'N/A'}
+- CVUE: ${cvue}
+- Nightout Log ID: ${nightoutId}
+- Intended Recipient: ${toEmail || 'N/A'}
+- Reason: ${error}
+
+Please follow up with the student/parent as needed.
+
+This is a system generated alert.
+FLAME University.`;
+
+  const mailOptions = {
+    from: EMAIL_USER,
+    to: 'sysadmin@flame.edu.in',
+    subject: `Nightout Email Permanent Failure - ${studentName || 'Student'} (${cvue})`,
+    text: body,
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    console.log(`Failure notification sent to sysadmin for NightoutLog ${nightoutId}`);
+  } catch (sendErr) {
+    console.error('Failed to send failure notification to sysadmin:', sendErr);
+  }
+}
+
 // Enhanced attemptSendWithRetries with intelligent error classification
 // Returns: { success: bool, info?, error?, isPermanent: bool }
 async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs = 1000) {
@@ -218,6 +250,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
         sentAt: sentAtFormatted,
         sentForDate,
       });
+      await sendFailureNotificationToAdmin(nightoutId, errMsg, studentName, cvue, null);
       await notifyUserOnPermanentFailure(nightoutId, errMsg);
       // Fail job permanently without retries
       return job.moveToFailed(new Error(errMsg), 'no recipients - permanent');
@@ -260,6 +293,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
 
       // If permanent, notify and fail job without retry
       if (sendResult.isPermanent) {
+        await sendFailureNotificationToAdmin(nightoutId, sendResult.error.message, studentName, cvue, toEmail);
         await notifyUserOnPermanentFailure(nightoutId, sendResult.error.message);
         return job.moveToFailed(sendResult.error, 'permanent send failure');
       }
