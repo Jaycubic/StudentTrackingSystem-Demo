@@ -465,33 +465,12 @@ def process_once(engine, force: bool = False):
     except Exception as e:
         return False, f"Failed to parse CSV into DataFrame: {e}"
 
-    if 'Case Number' not in df.columns:
-        return False, "'Case Number' column not found in CSV"
-
     # write to DB
     try:
         if_exists_mode = "append" if table_name in existing_tables else "replace"
         df.to_sql(table_name, engine, if_exists=if_exists_mode, index=False)
     except Exception as e:
         return False, f"Failed to write DataFrame to DB: {e}"
-
-    # Verify all records from CSV are in the table
-    missing_inserted = 0
-    try:
-        with engine.connect() as conn:
-            result = conn.execute(text(f"SELECT `Case Number` FROM `{table_name}`"))
-            existing_cases = {row[0] for row in result.fetchall() if row[0] is not None}
-        missing_df = df[~df['Case Number'].isin(existing_cases)]
-        if not missing_df.empty:
-            if DEBUG:
-                print(f"Verification: Found {len(missing_df)} missing records, inserting them.")
-            missing_df.to_sql(table_name, engine, if_exists='append', index=False)
-            missing_inserted = len(missing_df)
-            body = f"Verification after import found and inserted {missing_inserted} missing records into {table_name}. Total records processed: {len(df)}."
-            send_alert_email("NOUT verification: missing records inserted", body)
-    except Exception as e:
-        send_alert_email("NOUT verification error", f"Post-import verification failed: {e}")
-        return False, f"Verification failed: {e}"
 
     # Check for NULL return dates in the inserted data
     null_cases = []
@@ -511,10 +490,7 @@ def process_once(engine, force: bool = False):
         send_alert_email("NOUT warning: meta update failed", f"Import succeeded but meta update failed: {e}")
         return True, "Import succeeded but meta update failed"
 
-    success_msg = f"Successfully wrote {len(df)} rows to {table_name}"
-    if missing_inserted > 0:
-        success_msg += f" (verified and inserted additional {missing_inserted} missing records)"
-    return True, success_msg
+    return True, f"Successfully wrote {len(df)} rows to {table_name}"
 
 def seconds_until_next_window_start(now_k):
     """Compute seconds until next day's/ today's window start in Kolkata tz."""
@@ -610,9 +586,6 @@ def worker_loop():
         in_window = start <= now_k <= end
 
         if in_window:
-            if not prev_in_window:
-                # Entering window: reset daily processed flag
-                daily_processed = False
             if DEBUG:
                 print("In active window — polling for new email...")
             with status_lock:
