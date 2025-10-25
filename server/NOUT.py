@@ -561,15 +561,34 @@ def worker_loop():
         with status_lock:
             status.update(last_status="error", last_error=msg)
 
+    # Initialize window state based on current meta
+    now_k_startup = datetime.now(KOLKATA_TZ)
+    startup_start = now_k_startup.replace(hour=WINDOW_START[0], minute=WINDOW_START[1], second=0, microsecond=0)
+    startup_end = now_k_startup.replace(hour=WINDOW_END[0], minute=WINDOW_END[1], second=59, microsecond=0)
+    prev_in_window = startup_start <= now_k_startup <= startup_end
+    daily_processed = False
+    mid, internal = read_meta(engine)
+    if internal:
+        try:
+            last_dt_utc = datetime.fromtimestamp(internal / 1000.0, timezone.utc)
+            last_dt_k = last_dt_utc.astimezone(KOLKATA_TZ)
+            today_startup = now_k_startup.date()
+            if last_dt_k.date() == today_startup:
+                daily_processed = True
+        except Exception:
+            pass  # Invalid date, treat as not processed today
+
     # main continuous loop
     while True:
         now_k = datetime.now(KOLKATA_TZ)
         start = now_k.replace(hour=WINDOW_START[0], minute=WINDOW_START[1], second=0, microsecond=0)
         end = now_k.replace(hour=WINDOW_END[0], minute=WINDOW_END[1], second=59, microsecond=0)
+        in_window = start <= now_k <= end
 
-        processed_new_in_window = False
-
-        if start <= now_k <= end:
+        if in_window:
+            if not prev_in_window:
+                # Entering window: reset daily processed flag
+                daily_processed = False
             if DEBUG:
                 print("In active window — polling for new email...")
             with status_lock:
@@ -597,7 +616,16 @@ def worker_loop():
 
                 ok, message = process_once(engine, force=force_now)
                 if ok:
-                    processed_new_in_window = True
+                    # Check if processed today's email
+                    mid, internal = read_meta(engine)
+                    if internal:
+                        try:
+                            last_dt_utc = datetime.fromtimestamp(internal / 1000.0, timezone.utc)
+                            last_dt_k = last_dt_utc.astimezone(KOLKATA_TZ)
+                            if last_dt_k.date() == now_k.date():
+                                daily_processed = True
+                        except Exception:
+                            pass
                 with status_lock:
                     status["last_run"] = datetime.now().astimezone(KOLKATA_TZ).isoformat()
                     status["last_status"] = "success" if ok else "no-op"
@@ -615,25 +643,26 @@ def worker_loop():
                 send_alert_email("NOUT processing error", msg)
                 with status_lock:
                     status.update(last_status="error", last_error=str(e))
+            prev_in_window = True
             time.sleep(POLL_INTERVAL)
         else:
-            # Check if we exited the window without processing a new email
-            if not processed_new_in_window:
-                # Verify if last processed is from today
+            # Check if we just exited the window without processing today's email
+            if prev_in_window and not daily_processed:
                 last_internal_date = read_meta(engine)[1]
+                today_str = now_k.strftime("%Y-%m-%d")
                 if last_internal_date:
                     last_dt_k = datetime.fromtimestamp(last_internal_date / 1000.0, timezone.utc).astimezone(KOLKATA_TZ)
-                    today_str = now_k.strftime("%Y-%m-%d")
                     last_str = last_dt_k.strftime("%Y-%m-%d")
                     if last_str != today_str:
                         msg = f"No new email arrived in the Gmail inbox by the end of the window ({WINDOW_END[0]:02d}:{WINDOW_END[1]:02d}). Last processed email is from {last_str}, expected for {today_str}."
-                        print(msg)
-                        send_alert_email("NOUT alert: Latest email missing", msg)
+                    else:
+                        msg = f"No new email arrived in the Gmail inbox by the end of the window ({WINDOW_END[0]:02d}:{WINDOW_END[1]:02d}). Last processed email is from {last_str}."
                 else:
                     msg = f"No new email arrived in the Gmail inbox by the end of the window ({WINDOW_END[0]:02d}:{WINDOW_END[1]:02d}). No previous emails processed."
-                    print(msg)
-                    send_alert_email("NOUT alert: Latest email missing", msg)
+                print(msg)
+                send_alert_email("NOUT alert: Latest email missing", msg)
 
+            prev_in_window = False
             with status_lock:
                 status["running"] = False
                 status["last_status"] = "sleeping"
@@ -646,6 +675,8 @@ def worker_loop():
                 secs -= sleep_chunk
                 now_k = datetime.now(KOLKATA_TZ)
                 # re-evaluate (manual run-now can still trigger process_once directly)
+                start = now_k.replace(hour=WINDOW_START[0], minute=WINDOW_START[1], second=0, microsecond=0)
+                end = now_k.replace(hour=WINDOW_END[0], minute=WINDOW_END[1], second=59, microsecond=0)
                 if start <= now_k <= end:
                     break
 
