@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Table,
@@ -18,6 +18,7 @@ import {
   Input,
   InputGroup,
   InputLeftElement,
+  InputRightElement,
   Stack,
   Select,
   Spinner,
@@ -37,6 +38,14 @@ import {
   Button,
   Image,
   Icon,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverArrow,
+  PopoverBody,
+  Portal,
+  Checkbox,
+  Skeleton,
 } from '@chakra-ui/react';
 import {
   ChevronLeftIcon,
@@ -45,25 +54,75 @@ import {
   MagnifyingGlassIcon,
   UserIcon,
   CameraIcon,
+  FunnelIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
+import { TableVirtuoso } from 'react-virtuoso';
 import studentInfoService from '../services/studentInfoService';
 import { format } from 'date-fns';
+
+// Shimmer Animation
+const Shimmer = () => (
+  <Box
+    position="absolute"
+    top={0}
+    left="-150%"
+    height="100%"
+    width="150%"
+    background="linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)"
+    animation="shimmer 2s infinite"
+  />
+);
+
+const SkeletonRow = () => (
+  <Tr>
+    {[...Array(8)].map((_, i) => (
+      <Td key={i} borderColor="gray.200">
+        <Box position="relative" overflow="hidden" borderRadius="md">
+          <Skeleton height="20px" />
+          <Shimmer />
+        </Box>
+      </Td>
+    ))}
+  </Tr>
+);
+
+const SkeletonMobileCard = () => (
+  <Card p={4} mb={4}>
+    <VStack align="start" spacing={3}>
+      <Skeleton height="16px" width="70%" />
+      <Skeleton height="14px" width="60%" />
+      <Skeleton height="14px" width="80%" />
+      <Skeleton height="14px" width="50%" />
+      <Skeleton height="14px" width="40%" />
+      <Skeleton height="14px" width="60%" />
+      <Skeleton height="14px" width="50%" />
+      <Skeleton height="32px" width="40px" borderRadius="full" />
+    </VStack>
+  </Card>
+);
 
 function StudentInfoTable() {
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [batches, setBatches] = useState([]);
-  const [rcNames, setRcNames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [editForm, setEditForm] = useState({ id: '', HomeTown: '', ContactNo: '' });
-  const [filters, setFilters] = useState({ search: '', batch: '', gender: '', rcName: '' });
+  const [globalFilters, setGlobalFilters] = useState({ search: '' });
+  const initialColumnFilters = {
+    gender: [], batch: [], rcName: [],
+  };
+  const [columnFilters, setColumnFilters] = useState(initialColumnFilters);
+  const [sortField, setSortField] = useState('');
+  const [sortDir, setSortDir] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalStudent, setModalStudent] = useState(null);
   const [photoError, setPhotoError] = useState(false);
   const [photoUrl, setPhotoUrl] = useState(null);
+  const [loadingFilters, setLoadingFilters] = useState({});
+  const [searchInput, setSearchInput] = useState('');
 
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -74,37 +133,44 @@ function StudentInfoTable() {
   const textColor = useColorModeValue('gray.600', 'gray.300');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
+  const titleColor = useColorModeValue('gray.700', 'white');
+  const hoverBg = useColorModeValue('gray.50', 'gray.700');
+
+  const filterableColumns = ['gender', 'batch', 'rcName'];
+  const hasFilters = Object.values(columnFilters).some(arr => arr.length > 0);
+
+  // Debounced search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setGlobalFilters(prev => ({ ...prev, search: searchInput }));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Reset page to 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [filters.search, filters.batch, filters.gender, filters.rcName]);
+  }, [globalFilters, columnFilters, sortField, sortDir]);
 
   // Fetch data with all filters
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
+        const backendFilters = { ...globalFilters };
+        for (const col in columnFilters) {
+          if (columnFilters[col].length > 0) {
+            backendFilters[col] = columnFilters[col].join(',');
+          }
+        }
         const [studentsData, total] = await Promise.all([
-          studentInfoService.getStudents(currentPage, filters),
-          studentInfoService.getTotalCount(filters),
+          studentInfoService.getStudents(currentPage, backendFilters, sortField, sortDir),
+          studentInfoService.getTotalCount(backendFilters),
         ]);
         console.log('Fetched students data:', studentsData); // Debug log
         setStudents(studentsData);
         setTotalCount(total);
         setTotalPages(Math.ceil(total / 100));
-
-        // Fetch batches only once
-        if (batches.length === 0) {
-          const batchesData = await studentInfoService.getBatches();
-          setBatches(batchesData);
-        }
-
-        // Fetch RC names only once
-        if (rcNames.length === 0) {
-          const rcNamesData = await studentInfoService.getRCNames();
-          setRcNames(rcNamesData);
-        }
       } catch (error) {
         toast({
           title: 'Error loading data',
@@ -114,11 +180,12 @@ function StudentInfoTable() {
         });
       } finally {
         setIsLoading(false);
+        setLoadingFilters({});
       }
     };
 
     fetchData();
-  }, [currentPage, filters.search, filters.batch, filters.gender, filters.rcName]);
+  }, [currentPage, globalFilters, columnFilters, sortField, sortDir]);
 
   // Handle edit click
   const handleEditClick = (student) => {
@@ -260,13 +327,176 @@ function StudentInfoTable() {
     if (currentPage < totalPages) setCurrentPage(currentPage + 1);
   };
 
+  const handleCheckboxChange = (column, val, isChecked) => {
+    setLoadingFilters(prev => ({
+      ...prev,
+      [column]: { ...prev[column], [val || 'blank']: true }
+    }));
+
+    setColumnFilters(prev => {
+      const current = [...(prev[column] || [])];
+      if (isChecked) {
+        if (!current.includes(val || '')) current.push(val || '');
+      } else {
+        const index = current.indexOf(val || '');
+        if (index > -1) current.splice(index, 1);
+      }
+      return { ...prev, [column]: current };
+    });
+  };
+
+  const handleSort = (column, dir) => {
+    setSortField(column);
+    setSortDir(dir);
+  };
+
+  const FilterPopoverContent = ({ column }) => {
+    const [filterText, setFilterText] = useState('');
+    const [filteredValues, setFilteredValues] = useState([]);
+    const [blanksMatch, setBlanksMatch] = useState(true);
+
+    useEffect(() => {
+      const lcFilter = filterText.toLowerCase();
+      setBlanksMatch(filterText === '' || '(blank)'.toLowerCase().includes(lcFilter));
+
+      const timer = setTimeout(async () => {
+        try {
+          const vals = await studentInfoService.getUnique(column, filterText);
+          const sorted = vals.sort((a, b) => ('' + a).localeCompare('' + b));
+          setFilteredValues(sorted);
+        } catch (error) {
+          console.error(`Error fetching filtered unique for ${column}:`, error);
+        }
+      }, 300);
+
+      return () => clearTimeout(timer);
+    }, [filterText, column]);
+
+    const handleSelectAll = () => {
+      const loadObj = filteredValues.reduce((acc, val) => ({ ...acc, [val]: true }), {});
+      if (blanksMatch) loadObj['blank'] = true;
+      setLoadingFilters(prev => ({ ...prev, [column]: loadObj }));
+      const fullFiltered = filteredValues.map(val => '' + val);
+      if (blanksMatch) fullFiltered.push('');
+      setColumnFilters(prev => ({ ...prev, [column]: fullFiltered }));
+    };
+
+    const handleClear = () => {
+      const current = columnFilters[column] || [];
+      const loadObj = current.reduce((acc, val) => ({ ...acc, [val || 'blank']: true }), {});
+      setLoadingFilters(prev => ({ ...prev, [column]: loadObj }));
+      setColumnFilters(prev => ({ ...prev, [column]: [] }));
+    };
+
+    return (
+      <VStack align="stretch" spacing={2}>
+        <Button size="sm" onClick={() => handleSort(column, 'asc')}>Sort A to Z</Button>
+        <Button size="sm" onClick={() => handleSort(column, 'desc')}>Sort Z to A</Button>
+        <Text fontSize="sm" fontWeight="bold">Filter by values</Text>
+        <Input placeholder="Search" size="sm" value={filterText} onChange={e => setFilterText(e.target.value)} />
+        <Flex justify="space-between" align="center">
+          <Button variant="link" size="sm" onClick={handleSelectAll}>Select all</Button>
+          <Button variant="link" size="sm" onClick={handleClear}>Clear</Button>
+          <Text fontSize="sm">{filteredValues.length + (blanksMatch ? 1 : 0)}</Text>
+        </Flex>
+        <Box height="150px" overflowY="auto" border="1px solid" borderColor="gray.200" borderRadius="md" p={1}>
+          {blanksMatch && (
+            <Flex align="center" p={1}>
+              <Checkbox isChecked={columnFilters[column]?.includes('')} onChange={e => handleCheckboxChange(column, '', e.target.checked)}>
+                (Blanks)
+              </Checkbox>
+              {loadingFilters[column]?.['blank'] && <Spinner size="xs" ml="auto" />}
+            </Flex>
+          )}
+          {filteredValues.map(val => (
+            <Flex key={val} align="center" p={1}>
+              <Checkbox isChecked={columnFilters[column]?.includes(val)} onChange={e => handleCheckboxChange(column, val, e.target.checked)}>
+                {val}
+              </Checkbox>
+              {loadingFilters[column]?.[val] && <Spinner size="xs" ml="auto" />}
+            </Flex>
+          ))}
+        </Box>
+      </VStack>
+    );
+  };
+
+  const renderFilterPopover = (column) => (
+    <Popover placement="bottom-end">
+      <PopoverTrigger>
+        <IconButton icon={<FunnelIcon className="h-4 w-4" />} variant="ghost" size="sm" aria-label={`Filter ${column}`} />
+      </PopoverTrigger>
+      <Portal>
+        <PopoverContent>
+          <PopoverArrow />
+          <PopoverBody>
+            <FilterPopoverContent column={column} />
+          </PopoverBody>
+        </PopoverContent>
+      </Portal>
+    </Popover>
+  );
+
+  if (isLoading) {
+    return (
+      <Box p={8}>
+        <Card variant="outline" bg={bgColor} overflow="hidden">
+          <Box px={6} py={4}>
+            <Flex justify="space-between" align="center" mb={4}>
+              <Box>
+                <Skeleton height="32px" width="280px" mb={2} />
+                <Skeleton height="20px" width="200px" />
+              </Box>
+              <Skeleton height="40px" width="200px" borderRadius="md" />
+            </Flex>
+            <HStack spacing={2} mb={4}>
+              <InputGroup maxW="300px">
+                <InputLeftElement pointerEvents="none">
+                  <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
+                </InputLeftElement>
+                <Skeleton height="40px" flex="1" />
+              </InputGroup>
+            </HStack>
+            <Skeleton height="20px" width="180px" />
+          </Box>
+          <Box overflowX="auto">
+            <Table>
+              <Thead>
+                <Tr bg={gradientBg}>
+                  {[...Array(8)].map((_, i) => (
+                    <Th key={i} color="white">
+                      <Skeleton height="20px" width="80%" />
+                    </Th>
+                  ))}
+                </Tr>
+              </Thead>
+              <Tbody>
+                {[...Array(8)].map((_, i) => (
+                  <SkeletonRow key={i} />
+                ))}
+              </Tbody>
+            </Table>
+          </Box>
+        </Card>
+      </Box>
+    );
+  }
+
   return (
     <Box p={8}>
+      <style jsx>{`
+        @keyframes shimmer {
+          0% { transform: translateX(-150%); }
+          100% { transform: translateX(150%); }
+        }
+      `}</style>
+
       <Card variant="outline" bg={bgColor} overflow="hidden">
         <Box px={6} py={4}>
+          {/* Header */}
           <Flex justify="space-between" align="center" mb={4}>
             <Box>
-              <Text fontSize="2xl" fontWeight="bold" color="gray.700">
+              <Text fontSize="2xl" fontWeight="bold" color={titleColor}>
                 Student Information
               </Text>
               <Text color={textColor} fontSize="sm">
@@ -293,51 +523,32 @@ function StudentInfoTable() {
             </ButtonGroup>
           </Flex>
 
-          {/* Filters */}
-          <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
-            <InputGroup maxW={{ md: '300px' }}>
-              <InputLeftElement pointerEvents="none">
-                <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
-              </InputLeftElement>
-              <Input
-                placeholder="Search students..."
-                value={filters.search}
-                onChange={e => setFilters({ ...filters, search: e.target.value })}
-              />
-            </InputGroup>
-
-            <Select
-              placeholder="Filter by Batch"
-              value={filters.batch}
-              onChange={e => setFilters({ ...filters, batch: e.target.value })}
-              maxW={{ md: '200px' }}
-            >
-              {batches.map(batch => (
-                <option key={batch} value={batch}>{batch}</option>
-              ))}
-            </Select>
-
-            <Select
-              placeholder="Filter by Gender"
-              value={filters.gender}
-              onChange={e => setFilters({ ...filters, gender: e.target.value })}
-              maxW={{ md: '200px' }}
-            >
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </Select>
-
-            <Select
-              placeholder="Filter by RC Name"
-              value={filters.rcName}
-              onChange={e => setFilters({ ...filters, rcName: e.target.value })}
-              maxW={{ md: '200px' }}
-            >
-              {rcNames.map(rcName => (
-                <option key={rcName} value={rcName}>{rcName}</option>
-              ))}
-            </Select>
-          </Stack>
+          {/* Controls */}
+          <Flex justify="space-between" align="center" mb={4}>
+            <HStack spacing={2}>
+              <InputGroup maxW="300px">
+                <InputLeftElement pointerEvents="none">
+                  <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
+                </InputLeftElement>
+                <Input
+                  placeholder="Search students..."
+                  value={searchInput}
+                  onChange={e => setSearchInput(e.target.value)}
+                />
+                {(!isLoading && searchInput !== globalFilters.search) && <InputRightElement><Spinner size="sm" /></InputRightElement>}
+              </InputGroup>
+              {hasFilters && !isLoading && (
+                <Tooltip label="Clear all filters" hasArrow>
+                  <IconButton
+                    icon={<XMarkIcon className="h-5 w-5" />}
+                    variant="ghost"
+                    onClick={() => setColumnFilters(initialColumnFilters)}
+                    aria-label="Clear all filters"
+                  />
+                </Tooltip>
+              )}
+            </HStack>
+          </Flex>
 
           <Text color={textColor} fontSize="sm" mb={4}>
             Showing {students.length} of {totalCount} students
@@ -347,138 +558,154 @@ function StudentInfoTable() {
         {/* Students Table */}
         <Box>
           {displayMode === 'desktop' ? (
-            <Box overflowX="auto" maxHeight="calc(100vh - 300px)" position="relative">
-              <Table>
-                <Thead position="sticky" top={0} zIndex={1}>
-                  <Tr bg={gradientBg}>
-                    <Th color="white" borderColor="white">Student ID</Th>
-                    <Th color="white" borderColor="white">Student Info</Th>
-                    <Th color="white" borderColor="white">Batch</Th>
-                    <Th color="white" borderColor="white">RC Name</Th>
-                    <Th color="white" borderColor="white">House</Th>
-                    <Th color="white" borderColor="white">Home Town</Th>
-                    <Th color="white" borderColor="white">Contact No</Th>
-                    <Th color="white" borderColor="white">Actions</Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                  {isLoading ? (
-                    <Tr>
-                      <Td colSpan={8} textAlign="center" py={8} borderColor={borderColor}>
-                        <Spinner size="sm" mr={2} /> Loading...
-                      </Td>
-                    </Tr>
-                  ) : students.length === 0 ? (
+            <Box overflowX="auto">
+              <TableVirtuoso
+                data={students}
+                style={{ height: 'calc(100vh - 300px)' }}
+                components={{
+                  Table: ({ style, ...props }) => <Table {...props} style={{ ...style }} />,
+                  TableHead: Thead,
+                  TableRow: ({ item: record, ...props }) => <Tr {...props} _hover={{ bg: hoverBg }} />,
+                  TableBody: React.forwardRef(({ ...props }, ref) => <Tbody {...props} ref={ref} />),
+                  EmptyPlaceholder: () => (
                     <Tr>
                       <Td colSpan={8} textAlign="center" py={8} borderColor={borderColor}>
                         No students found
                       </Td>
                     </Tr>
-                  ) : (
-                    students.map(student => (
-                      <Tr key={student.id} _hover={{ bg: 'gray.50' }}>
-                        <Td borderColor={borderColor}>
-                          <Text fontFamily="mono" fontSize="sm" color={textColor}>
-                            {student.StudentCvueNo || 'N/A'}
-                          </Text>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <VStack align="start" spacing={1}>
-                            <Text fontWeight="medium">{student.StudentName}</Text>
-                            <HStack spacing={2}>
-                              <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
-                              <Text>-</Text>
-                              <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
-                            </HStack>
-                            <Text fontSize="sm" color={textColor}>
-                              {formatDate(student.DOB)}
-                            </Text>
-                          </VStack>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>
-                            {student.Batch || 'N/A'}
-                          </Text>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>
-                            {student.RCName || 'N/A'}
-                          </Text>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>
-                            {student.House || 'N/A'}
-                          </Text>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>
-                            {student.HomeTown || 'N/A'}
-                          </Text>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <Text fontSize="sm" color={textColor}>
-                            {student.ContactNo || 'N/A'}
-                          </Text>
-                        </Td>
-                        <Td borderColor={borderColor}>
-                          <HStack spacing={2}>
-                            <Tooltip label="Edit student" hasArrow>
-                              <IconButton
-                                icon={<PencilSquareIcon className="h-4 w-4" />}
-                                variant="ghost"
-                                colorScheme="blue"
-                                size="sm"
-                                onClick={() => handleEditClick(student)}
-                              />
-                            </Tooltip>
-                            <Tooltip label="View details" hasArrow>
-                              <IconButton
-                                icon={<UserIcon className="h-4 w-4" />}
-                                variant="ghost"
-                                colorScheme="green"
-                                size="sm"
-                                onClick={() => handleModalOpen(student)}
-                              />
-                            </Tooltip>
-                          </HStack>
-                        </Td>
-                      </Tr>
-                    ))
-                  )}
-                </Tbody>
-              </Table>
-            </Box>
-          ) : (
-            <VStack spacing={4} px={4} py={2}>
-              {isLoading ? (
-                <Flex direction="center" align="center" py={8}>
-                  <Spinner size="sm" mr={2} /><Text>Loading...</Text>
-                </Flex>
-              ) : students.length === 0 ? (
-                <Text color={textColor}>No students found</Text>
-              ) : (
-                students.map(student => (
-                  <Card key={student.id} bg={bgColor} w="100%" p={4}>
-                    <VStack align="start" spacing={2}>
-                      <Text fontWeight="bold">ID: {student.StudentCvueNo}</Text>
+                  ),
+                }}
+                fixedHeaderContent={() => (
+                  <Tr bg={gradientBg}>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Text color="white">Student ID</Text>
+                    </Th>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Flex justify="space-between" align="center">
+                        <Text color="white">Student Info</Text>
+                        {renderFilterPopover('gender')}
+                      </Flex>
+                    </Th>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Flex justify="space-between" align="center">
+                        <Text color="white">Batch</Text>
+                        {renderFilterPopover('batch')}
+                      </Flex>
+                    </Th>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Flex justify="space-between" align="center">
+                        <Text color="white">RC Name</Text>
+                        {renderFilterPopover('rcName')}
+                      </Flex>
+                    </Th>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Text color="white">House</Text>
+                    </Th>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Text color="white">Home Town</Text>
+                    </Th>
+                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                      <Text color="white">Contact No</Text>
+                    </Th>
+                    <Th color="white" borderBottom="1px solid white">Actions</Th>
+                  </Tr>
+                )}
+                itemContent={(index, student) => (
+                  <>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                      <Text fontSize="sm" color={textColor} fontFamily="mono">
+                        {student.StudentCvueNo || 'N/A'}
+                      </Text>
+                    </Td>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
                       <VStack align="start" spacing={1}>
-                        <Text fontWeight="medium">{student.StudentName}</Text>
+                        <Text fontWeight="medium" fontSize="sm" color={textColor}>{student.StudentName}</Text>
                         <HStack spacing={2}>
                           <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
-                          <Text>-</Text>
+                          <Text fontSize="sm" color={textColor}>-</Text>
                           <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
                         </HStack>
                         <Text fontSize="sm" color={textColor}>
                           {formatDate(student.DOB)}
                         </Text>
                       </VStack>
-                      <HStack spacing={4}>
-                        <Text fontSize="sm">Batch: {student.Batch}</Text>
+                    </Td>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                      <Text fontSize="sm" color={textColor}>
+                        {student.Batch || 'N/A'}
+                      </Text>
+                    </Td>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                      <Text fontSize="sm" color={textColor}>
+                        {student.RCName || 'N/A'}
+                      </Text>
+                    </Td>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                      <Text fontSize="sm" color={textColor}>
+                        {student.House || 'N/A'}
+                      </Text>
+                    </Td>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                      <Text fontSize="sm" color={textColor}>
+                        {student.HomeTown || 'N/A'}
+                      </Text>
+                    </Td>
+                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                      <Text fontSize="sm" color={textColor}>
+                        {student.ContactNo || 'N/A'}
+                      </Text>
+                    </Td>
+                    <Td borderColor={borderColor}>
+                      <HStack spacing={2}>
+                        <Tooltip label="Edit student" hasArrow>
+                          <IconButton
+                            icon={<PencilSquareIcon className="h-4 w-4" />}
+                            variant="ghost"
+                            colorScheme="blue"
+                            size="sm"
+                            onClick={() => handleEditClick(student)}
+                          />
+                        </Tooltip>
+                        <Tooltip label="View details" hasArrow>
+                          <IconButton
+                            icon={<UserIcon className="h-4 w-4" />}
+                            variant="ghost"
+                            colorScheme="green"
+                            size="sm"
+                            onClick={() => handleModalOpen(student)}
+                          />
+                        </Tooltip>
                       </HStack>
-                      <Text fontSize="sm">RC Name: {student.RCName || 'N/A'}</Text>
-                      <Text fontSize="sm">House: {student.House || 'N/A'}</Text>
-                      <Text fontSize="sm">Home Town: {student.HomeTown || 'N/A'}</Text>
-                      <Text fontSize="sm">Contact: {student.ContactNo || 'N/A'}</Text>
+                    </Td>
+                  </>
+                )}
+              />
+            </Box>
+          ) : (
+            <Stack spacing={4} px={4} py={2}>
+              {students.length === 0 ? (
+                <Text color={textColor}>No students found</Text>
+              ) : (
+                students.map(student => (
+                  <Card key={student.id} bg={bgColor} w="100%" p={4}>
+                    <Stack direction="column" align="start" spacing={2}>
+                      <Text fontSize="sm" color={textColor}>ID: {student.StudentCvueNo || 'N/A'}</Text>
+                      <VStack align="start" spacing={1}>
+                        <Text fontSize="sm" fontWeight="medium" color={textColor}>{student.StudentName}</Text>
+                        <HStack spacing={2}>
+                          <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
+                          <Text fontSize="sm" color={textColor}>-</Text>
+                          <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
+                        </HStack>
+                        <Text fontSize="sm" color={textColor}>
+                          {formatDate(student.DOB)}
+                        </Text>
+                      </VStack>
+                      <Text fontSize="sm" color={textColor}>Batch: {student.Batch || 'N/A'}</Text>
+                      <Text fontSize="sm" color={textColor}>RC Name: {student.RCName || 'N/A'}</Text>
+                      <Text fontSize="sm" color={textColor}>House: {student.House || 'N/A'}</Text>
+                      <Text fontSize="sm" color={textColor}>Home Town: {student.HomeTown || 'N/A'}</Text>
+                      <Text fontSize="sm" color={textColor}>Contact: {student.ContactNo || 'N/A'}</Text>
                       <HStack spacing={2}>
                         <IconButton
                           icon={<PencilSquareIcon className="h-4 w-4" />}
@@ -495,11 +722,11 @@ function StudentInfoTable() {
                           onClick={() => handleModalOpen(student)}
                         />
                       </HStack>
-                    </VStack>
+                    </Stack>
                   </Card>
                 ))
               )}
-            </VStack>
+            </Stack>
           )}
         </Box>
       </Card>
