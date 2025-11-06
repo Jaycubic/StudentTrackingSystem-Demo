@@ -1,5 +1,5 @@
 // src/pages/WellbeingDeclarations.jsx
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box, Table, Thead, Tbody, Tr, Th, Td,
   IconButton, VStack, useToast, Spinner,
