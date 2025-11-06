@@ -1,3 +1,4 @@
+// Updated controller (full file with modifications to getStudentInfo and getTotalStudentCount)
 const { getIo } = require('../socket');
 const StudentData = require("../models/StudentData");
 const { Sequelize, QueryTypes, Op } = require("sequelize");
@@ -61,12 +62,62 @@ const getTotalStudentCount = async (req, res) => {
         });
       }
 
+      // Handle batch filter (comma-separated)
       if (batch) {
-        whereClause[Sequelize.Op.and].push({ Batch: batch });
+        const batches = batch.split(',').map(b => b.trim()).filter(b => b);
+        let batchCond;
+        const hasBlank = batches.includes('');
+        if (hasBlank) {
+          const nonBlanks = batches.filter(b => b !== '');
+          if (nonBlanks.length > 0) {
+            batchCond = {
+              [Op.or]: [
+                { Batch: { [Op.in]: nonBlanks } },
+                { Batch: null },
+                { Batch: '' }
+              ]
+            };
+          } else {
+            batchCond = {
+              [Op.or]: [
+                { Batch: null },
+                { Batch: '' }
+              ]
+            };
+          }
+        } else {
+          batchCond = { Batch: { [Op.in]: batches } };
+        }
+        whereClause[Sequelize.Op.and].push(batchCond);
       }
 
+      // Handle gender filter (comma-separated)
       if (gender) {
-        whereClause[Sequelize.Op.and].push({ Gender: gender });
+        const genders = gender.split(',').map(g => g.trim()).filter(g => g);
+        let genderCond;
+        const hasBlank = genders.includes('');
+        if (hasBlank) {
+          const nonBlanks = genders.filter(g => g !== '');
+          if (nonBlanks.length > 0) {
+            genderCond = {
+              [Op.or]: [
+                { Gender: { [Op.in]: nonBlanks } },
+                { Gender: null },
+                { Gender: '' }
+              ]
+            };
+          } else {
+            genderCond = {
+              [Op.or]: [
+                { Gender: null },
+                { Gender: '' }
+              ]
+            };
+          }
+        } else {
+          genderCond = { Gender: { [Op.in]: genders } };
+        }
+        whereClause[Sequelize.Op.and].push(genderCond);
       }
 
       if (inout) {
@@ -80,8 +131,33 @@ const getTotalStudentCount = async (req, res) => {
         whereClause[Sequelize.Op.and].push({ LastPunchDate: dateCondition });
       }
 
+      // Handle rcName filter (comma-separated)
       if (rcName) {
-        whereClause[Sequelize.Op.and].push({ RCName: rcName });
+        const rcNames = rcName.split(',').map(r => r.trim()).filter(r => r);
+        let rcCond;
+        const hasBlank = rcNames.includes('');
+        if (hasBlank) {
+          const nonBlanks = rcNames.filter(r => r !== '');
+          if (nonBlanks.length > 0) {
+            rcCond = {
+              [Op.or]: [
+                { RCName: { [Op.in]: nonBlanks } },
+                { RCName: null },
+                { RCName: '' }
+              ]
+            };
+          } else {
+            rcCond = {
+              [Op.or]: [
+                { RCName: null },
+                { RCName: '' }
+              ]
+            };
+          }
+        } else {
+          rcCond = { RCName: { [Op.in]: rcNames } };
+        }
+        whereClause[Sequelize.Op.and].push(rcCond);
       }
 
       if (noOfDays) {
@@ -801,15 +877,41 @@ const getParentsInfo = async (req, res) => {
 
 const getStudentInfo = async (req, res) => {
   try {
+    // Handle unique values fetch
+    if (req.query.unique) {
+      const column = req.query.column;
+      const filter = req.query.filter || '';
+      let modelColumn = column;
+      if (column === 'rcName') modelColumn = 'RCName';
+      let where = {};
+      if (filter) {
+        where[modelColumn] = { [Op.like]: `%${filter}%` };
+      }
+      const uniques = await StudentData.findAll({
+        attributes: [[sequelize.fn('DISTINCT', sequelize.col(modelColumn)), modelColumn]],
+        where,
+        order: [[modelColumn, 'ASC']],
+        raw: true
+      });
+      let vals = uniques.map(u => u[modelColumn]).filter(v => v && v !== '');
+      vals.sort((a, b) => a.localeCompare(b));
+      const cachedKey = `unique:${modelColumn}:filter:${filter}`;
+      await redisClient.setEx(cachedKey, 600, JSON.stringify(vals));
+      res.json(vals);
+      return;
+    }
+
     const page = parseInt(req.query.page) || 1;
     const search = req.query.search || '';
     const batch = req.query.batch || '';
     const gender = req.query.gender || '';
     const rcName = req.query.rcName || '';
+    const sortField = req.query.sortField || 'id';
+    const sortDir = req.query.sortDir || 'ASC';
     const limit = 100;
     const offset = (page - 1) * limit;
 
-    const cachedKey = `studentInfo:page:${page}:search:${search}:batch:${batch}:gender:${gender}:rcName:${rcName}`;
+    const cachedKey = `studentInfo:page:${page}:search:${search}:batch:${batch}:gender:${gender}:rcName:${rcName}:sort:${sortField}:${sortDir}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
       console.log(`Serving studentInfo page ${page} with search "${search}", batch "${batch}", gender "${gender}" from Redis cache`);
@@ -837,16 +939,91 @@ const getStudentInfo = async (req, res) => {
         });
       }
 
+      // Handle batch filter (comma-separated)
       if (batch) {
-        whereClause[Sequelize.Op.and].push({ Batch: batch });
+        const batches = batch.split(',').map(b => b.trim()).filter(b => b);
+        let batchCond;
+        const hasBlank = batches.includes('');
+        if (hasBlank) {
+          const nonBlanks = batches.filter(b => b !== '');
+          if (nonBlanks.length > 0) {
+            batchCond = {
+              [Op.or]: [
+                { Batch: { [Op.in]: nonBlanks } },
+                { Batch: null },
+                { Batch: '' }
+              ]
+            };
+          } else {
+            batchCond = {
+              [Op.or]: [
+                { Batch: null },
+                { Batch: '' }
+              ]
+            };
+          }
+        } else {
+          batchCond = { Batch: { [Op.in]: batches } };
+        }
+        whereClause[Sequelize.Op.and].push(batchCond);
       }
 
+      // Handle gender filter (comma-separated)
       if (gender) {
-        whereClause[Sequelize.Op.and].push({ Gender: gender });
+        const genders = gender.split(',').map(g => g.trim()).filter(g => g);
+        let genderCond;
+        const hasBlank = genders.includes('');
+        if (hasBlank) {
+          const nonBlanks = genders.filter(g => g !== '');
+          if (nonBlanks.length > 0) {
+            genderCond = {
+              [Op.or]: [
+                { Gender: { [Op.in]: nonBlanks } },
+                { Gender: null },
+                { Gender: '' }
+              ]
+            };
+          } else {
+            genderCond = {
+              [Op.or]: [
+                { Gender: null },
+                { Gender: '' }
+              ]
+            };
+          }
+        } else {
+          genderCond = { Gender: { [Op.in]: genders } };
+        }
+        whereClause[Sequelize.Op.and].push(genderCond);
       }
 
+      // Handle rcName filter (comma-separated)
       if (rcName) {
-        whereClause[Sequelize.Op.and].push({ RCName: rcName });
+        const rcNames = rcName.split(',').map(r => r.trim()).filter(r => r);
+        let rcCond;
+        const hasBlank = rcNames.includes('');
+        if (hasBlank) {
+          const nonBlanks = rcNames.filter(r => r !== '');
+          if (nonBlanks.length > 0) {
+            rcCond = {
+              [Op.or]: [
+                { RCName: { [Op.in]: nonBlanks } },
+                { RCName: null },
+                { RCName: '' }
+              ]
+            };
+          } else {
+            rcCond = {
+              [Op.or]: [
+                { RCName: null },
+                { RCName: '' }
+              ]
+            };
+          }
+        } else {
+          rcCond = { RCName: { [Op.in]: rcNames } };
+        }
+        whereClause[Sequelize.Op.and].push(rcCond);
       }
     }
 
@@ -873,6 +1050,7 @@ const getStudentInfo = async (req, res) => {
         "RCName"
       ],
       where: whereClause,
+      order: [[sortField, sortDir]],
       raw: true,
       limit,
       offset,

@@ -1,13 +1,16 @@
-// src/services/studentInfoService.js
+// Updated studentInfoService.js
 import axios from 'axios';
 
 const API_URL = 'https://studenttracking.in:5173/students';
 
 const studentInfoService = {
-  getStudents: async (page = 1, filters = {}) => {
+  getStudents: async (page = 1, filters = {}, sortField = '', sortDir = '') => {
     try {
+      const params = { page, ...filters };
+      if (sortField) params.sortField = sortField;
+      if (sortDir) params.sortDir = sortDir;
       const response = await axios.get(`${API_URL}/student-info`, {
-        params: { page, ...filters }
+        params
       });
       return response.data;
     } catch (error) {
@@ -23,6 +26,16 @@ const studentInfoService = {
       return response.data.total;
     } catch (error) {
       throw new Error('Failed to fetch total student count');
+    }
+  },
+
+  getUnique: async (column, filterText = '') => {
+    try {
+      const params = { unique: true, column, filter: filterText };
+      const response = await axios.get(`${API_URL}/student-info`, { params });
+      return response.data;
+    } catch (error) {
+      throw new Error(error.response?.data?.message || 'Failed to fetch unique values');
     }
   },
 
