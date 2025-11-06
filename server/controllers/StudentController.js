@@ -881,21 +881,21 @@ const getStudentInfo = async (req, res) => {
     if (req.query.unique) {
       const column = req.query.column;
       const filter = req.query.filter || '';
-      let modelColumn = column;
-      if (column === 'rcName') modelColumn = 'RCName';
-      let where = {};
-      if (filter) {
-        where[modelColumn] = { [Op.like]: `%${filter}%` };
+      const columnToDbField = {
+        'gender': 'Gender',
+        'batch': 'Batch',
+        'rcName': 'RC Name'
+      };
+      const dbField = columnToDbField[column];
+      if (!dbField) {
+        return res.status(400).json({ message: 'Invalid column' });
       }
-      const uniques = await StudentData.findAll({
-        attributes: [[sequelize.fn('DISTINCT', sequelize.col(modelColumn)), modelColumn]],
-        where,
-        order: [[modelColumn, 'ASC']],
-        raw: true
-      });
-      let vals = uniques.map(u => u[modelColumn]).filter(v => v && v !== '');
+      const whereClause = filter ? `WHERE \`${dbField}\` LIKE '%${filter}%'` : '';
+      const sql = `SELECT DISTINCT \`${dbField}\` as value FROM studentdata ${whereClause} ORDER BY \`${dbField}\` ASC`;
+      const uniques = await sequelize.query(sql, { type: QueryTypes.SELECT });
+      let vals = uniques.map(u => u.value).filter(v => v && v !== '');
       vals.sort((a, b) => a.localeCompare(b));
-      const cachedKey = `unique:${modelColumn}:filter:${filter}`;
+      const cachedKey = `unique:${dbField}:filter:${filter}`;
       await redisClient.setEx(cachedKey, 600, JSON.stringify(vals));
       res.json(vals);
       return;
