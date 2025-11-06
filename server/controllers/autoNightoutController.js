@@ -462,11 +462,11 @@ cron.schedule('*/5 * * * *', async () => {
       }),
       // Retryable failures (not permanent)
       sequelize.query(`
-        SELECT el.nightout_log_id as id, el.sent_for_date as date, el.errorMessage
+        SELECT el.nightout_log_id as id, el.sent_for_date as date, el.error_message as errorMessage
         FROM email_logs el
         WHERE el.sentAt > :checkWindow 
           AND el.success = 0 
-          AND el.errorMessage NOT LIKE '%(permanent)%'
+          AND el.error_message NOT LIKE '%(permanent)%'
           AND el.nightout_log_id IS NOT NULL
       `, {
         replacements: { checkWindow },
@@ -507,11 +507,11 @@ cron.schedule('*/5 * * * *', async () => {
 
     // Permanent failures: Notify if any new
     const permanentFailures = await sequelize.query(`
-      SELECT el.nightout_log_id, el.errorMessage
+      SELECT el.nightout_log_id, el.error_message as errorMessage
       FROM email_logs el
       WHERE el.sentAt > :checkWindow 
         AND el.success = 0 
-        AND el.errorMessage LIKE '%(permanent)%'
+        AND el.error_message LIKE '%(permanent)%'
     `, { replacements: { checkWindow }, type: QueryTypes.SELECT });
 
     permanentFailures.forEach(f => notifyUserOnPermanentFailure(f.nightout_log_id, f.errorMessage));
