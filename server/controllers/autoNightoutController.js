@@ -11,6 +11,7 @@ const cron = require('node-cron');
 const AutoNightoutSwitch = require('../models/AutoNightoutSwitch');
 const NightoutLog = require('../models/NightoutLog');
 const EmailLog = require('../models/EmailLog');
+const User = require('../models/User'); // Import User model for refresh token
 const { getIo } = require('../socket');
 const { Sequelize, Op, QueryTypes } = require('sequelize');
 const sequelize = require('../config/database');
@@ -20,6 +21,7 @@ const timezone = require('dayjs/plugin/timezone');
 dayjs.extend(utc);
 dayjs.extend(timezone);
 const nodemailer = require('nodemailer');
+const google = require('googleapis'); // For OAuth2 token management
 require('dotenv').config();
 // Existing Redis setup (keep as is)
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
@@ -77,9 +79,9 @@ const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 const EMAIL_USER = process.env.EMAIL_NIGHT;
 const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
-let transporter = null;
+let fallbackTransporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  transporter = nodemailer.createTransport({
+  fallbackTransporter = nodemailer.createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
@@ -91,13 +93,91 @@ if (EMAIL_USER && EMAIL_PASS) {
       rejectUnauthorized: false,
     },
   });
-  transporter.verify().then(() => {
-    if (process.env.DEBUG === '1') console.log('SMTP transporter verified');
+  fallbackTransporter.verify().then(() => {
+    if (process.env.DEBUG === '1') console.log('SMTP fallback transporter verified');
   }).catch((err) => {
-    console.warn('SMTP transporter verify failed:', err.message);
+    console.warn('SMTP fallback transporter verify failed:', err.message);
   });
 } else {
   console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — email functionality disabled.');
+}
+/**
+ * Creates a nodemailer transporter using OAuth2 with refresh token for the specified user.
+ * Refreshes access token if needed using googleapis.
+ * @param {Object} options - { refreshToken, userEmail }
+ * @returns {Promise<nodemailer.Transporter>} - OAuth2 transporter or throws if fails
+ */
+async function createTransporterForUser({ refreshToken, userEmail }) {
+  if (!refreshToken || !userEmail) {
+    throw new Error('Missing refreshToken or userEmail for OAuth2 setup');
+  }
+
+  const oauth2Client = new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    'https://developers.google.com/oauthplayground' // Redirect URI (not used for refresh)
+  );
+
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
+
+  try {
+    // Get fresh access token (auto-refreshes if expired)
+    const { token } = await oauth2Client.getAccessToken();
+    if (!token || !token.access_token) {
+      throw new Error('Failed to obtain access token');
+    }
+
+    // Create OAuth2 transporter
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        type: 'OAuth2',
+        user: userEmail,
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        refreshToken: refreshToken,
+        accessToken: token.access_token,
+      },
+      tls: {
+        rejectUnauthorized: false,
+      },
+    });
+
+    // Quick verify
+    await transporter.verify();
+    if (process.env.DEBUG === '1') console.log('OAuth2 transporter verified for', userEmail);
+
+    return transporter;
+  } catch (err) {
+    console.warn('OAuth2 setup failed for', userEmail, ':', err.message);
+    throw err; // Will trigger fallback
+  }
+}
+
+/**
+ * Fetches the user with email 'report@flame.edu.in' and creates OAuth2 transporter.
+ * Falls back to app password if OAuth fails.
+ * @returns {Promise<nodemailer.Transporter>} - Transporter (OAuth or fallback)
+ */
+async function getTransporterForAutoNightoutEmails() {
+  try {
+    // Fetch specific user for OAuth
+    const user = await User.findOne({ where: { email: 'report@flame.edu.in' } });
+    if (user && user.refresh_token) {
+      return await createTransporterForUser({
+        refreshToken: user.refresh_token,
+        userEmail: user.email,
+      });
+    } else {
+      throw new Error('No refresh token found for report@flame.edu.in');
+    }
+  } catch (oauthErr) {
+    console.warn('OAuth fallback triggered:', oauthErr.message);
+    if (!fallbackTransporter) {
+      throw new Error('Fallback transporter not available');
+    }
+    return fallbackTransporter;
+  }
 }
 // Raw SQL insert for EmailLog
 async function createEmailLog(data) {
@@ -134,6 +214,7 @@ FLAME University.`;
     text: body,
   };
   try {
+    const transporter = await getTransporterForAutoNightoutEmails();
     await transporter.sendMail(mailOptions);
     console.log(`Failure notification sent to sysadmin for NightoutLog ${nightoutId}`);
   } catch (sendErr) {
@@ -144,6 +225,16 @@ FLAME University.`;
 // Returns: { success: bool, info?, error?, isPermanent: bool }
 async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs = 1000) {
   let lastErr = null;
+  let transporter;
+  try {
+    transporter = await getTransporterForAutoNightoutEmails();
+  } catch (transErr) {
+    console.warn('Failed to create OAuth transporter, using fallback:', transErr.message);
+    if (!fallbackTransporter) {
+      throw new Error('No transporter available');
+    }
+    transporter = fallbackTransporter;
+  }
   while (attemptsLeft > 0) {
     try {
       const info = await transporter.sendMail(mailOptions);
@@ -238,7 +329,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
       html: bodyHtml,
     };
     if (ccEmail) mailOptions.cc = ccEmail;
-    if (!transporter) throw new Error('SMTP not configured');
+    if (!fallbackTransporter) throw new Error('SMTP not configured');
     const sendResult = await attemptSendWithRetries(mailOptions);
     if (!sendResult.success) {
       const errorMsg = `${sendResult.error?.message || 'Unknown error'} ${sendResult.isPermanent ? '(permanent)' : ''}`;
@@ -323,6 +414,7 @@ emailQueue.process('sendReport', async (job) => {
       subject: `Auto Nightout Report - ${date}`,
       text: body,
     };
+    const transporter = await getTransporterForAutoNightoutEmails();
     await transporter.sendMail(adminMailOptions);
     console.log(`Background report sent to ${process.env.ADMIN_EMAIL} for ${date}`);
   } catch (err) {
