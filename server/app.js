@@ -6,6 +6,7 @@ const cron = require("node-cron");
 require('dotenv').config();
 const https = require('https');
 const fs = require('fs');
+const path = require('path'); // <-- Added: Missing import for path.join in PDF cleanup
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 
@@ -21,6 +22,7 @@ const { startNightoutCron } = require('./service/cronNightout');
 const { startNightoutBackupCron } = require('./service/cronNightoutBackup');
 const { startNightoutReportCleanup } = require('./service/cronNightoutReportCleanup');
 const startFlagCron = require('./service/cronFlag'); 
+const { startNightoutVerifierCron } = require('./service/cronNightoutVerifier');
 // Import syncAttendance service
 //const syncAttendance = require("./service/syncAttendance");
 
@@ -118,65 +120,73 @@ app.get("/", (req, res) => {
   res.send("Hello World");
 });
 
-// Start unified cron job for cacheInOutData and cacheGenderBatchData
-console.log('Starting unified cron job: Caching IN-OUT and gender/batch data every 10 seconds.');
-cron.schedule('*/10 * * * * *', async () => {
-  cacheInOutData();
-  const updatedData = await cacheGenderBatchData();
-  if (updatedData) {
-    io.emit("updateData", updatedData);
-  }
-});
-cacheInOutData(); // Run immediately on start
-cacheGenderBatchData().then((updatedData) => {
-  if (updatedData) {
-    io.emit("updateData", updatedData);
-  }
-});
-
-// Start other cron jobs
-startCityRCCron(io);
-startStudentDetailsCron(io);
-// start with default schedule (every 30s)
-startNightoutCron();
-startNightoutBackupCron();
-startNightoutReportCleanup();
-startFlagCron(); 
-// Cleanup old PDFs at midnight every day
-const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
-cron.schedule('0 0 * * *', async () => {
-  try {
-    const files = await fs.promises.readdir(PDF_DIR);
-    const now = new Date();
-    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const cutoffTime = todayMidnight.getTime();
-    for (const file of files) {
-      const filePath = path.join(PDF_DIR, file);
-
-      const stats = await fs.promises.stat(filePath);
-      if (stats.mtime.getTime() < cutoffTime) {
-        await fs.promises.unlink(filePath);
-        console.log(`Deleted old PDF: ${file}`);
-      }
-    }
-  } catch (error) {
-    console.error('Error cleaning up PDFs:', error);
-  }
-});
-
 let _server; // will hold our running server
 
 // Function to start server
 const startServer = async () => {
-  await sequelize.sync();
-  const PORT = process.env.PORT || 5173;
-  _server = server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on port ${PORT}`);
-    // Start syncAttendance with Socket.IO
-   // syncAttendance.setIo(io);
-   // syncAttendance.startSyncAttendance();
-  });
-  return _server;
+  try {
+    await sequelize.sync();
+    console.log('Database synced successfully.');
+
+    // Now start all DB-dependent crons and initial calls (after sync)
+    console.log('Starting unified cron job: Caching IN-OUT and gender/batch data every 10 seconds.');
+    cron.schedule('*/10 * * * * *', async () => {
+      cacheInOutData();
+      const updatedData = await cacheGenderBatchData();
+      if (updatedData) {
+        io.emit("updateData", updatedData);
+      }
+    });
+    cacheInOutData(); // Run immediately on start
+    const initialData = await cacheGenderBatchData();
+    if (initialData) {
+      io.emit("updateData", initialData);
+    }
+
+    // Start other cron jobs
+    startCityRCCron(io);
+    startStudentDetailsCron(io);
+    startNightoutCron();
+    startNightoutBackupCron();
+    startNightoutReportCleanup();
+    startFlagCron(); 
+    startNightoutVerifierCron();
+
+    // Cleanup old PDFs at midnight every day
+    const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
+    cron.schedule('0 0 * * *', async () => {
+      try {
+        const files = await fs.promises.readdir(PDF_DIR);
+        const now = new Date();
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const cutoffTime = todayMidnight.getTime();
+        for (const file of files) {
+          const filePath = path.join(PDF_DIR, file);
+
+          const stats = await fs.promises.stat(filePath);
+          if (stats.mtime.getTime() < cutoffTime) {
+            await fs.promises.unlink(filePath);
+            console.log(`Deleted old PDF: ${file}`);
+          }
+        }
+      } catch (error) {
+        console.error('Error cleaning up PDFs:', error);
+      }
+    });
+
+    const PORT = process.env.PORT || 5173;
+    _server = server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Server running on port ${PORT}`);
+      // Start syncAttendance with Socket.IO
+     // syncAttendance.setIo(io);
+     // syncAttendance.startSyncAttendance();
+    });
+
+    console.log('All crons and initializations started successfully.');
+  } catch (err) {
+    console.error('Error during server startup (DB sync or crons):', err);
+    process.exit(1); // Exit if critical failure
+  }
 };
 
 // Start server if not in test environment
