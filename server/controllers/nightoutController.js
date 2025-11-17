@@ -1,6 +1,7 @@
 const { getIo } = require('../socket');
 const NightoutLog = require('../models/NightoutLog');
 const EmailLog = require('../models/EmailLog'); // NEW model to log email attempts
+const User = require('../models/User'); // Import User model for refresh token
 const { Sequelize, Op, QueryTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const redis = require('redis');
@@ -10,6 +11,7 @@ const timezone = require('dayjs/plugin/timezone');
 dayjs.extend(utc);
 dayjs.extend(timezone);
 const nodemailer = require('nodemailer');
+const google = require('googleapis'); // For OAuth2 token management
 require('dotenv').config();
 const XLSX = require('xlsx');
 
@@ -35,7 +37,7 @@ redisClient.connect().catch((e) => {
   console.error('Failed to connect Redis at startup:', e);
 });
 
-// nodemailer transporter
+// Fallback app password transporter (global)
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 
@@ -43,9 +45,9 @@ const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
 const EMAIL_USER = process.env.EMAIL_NIGHT;
 const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 
-let transporter = null;
+let fallbackTransporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  transporter = nodemailer.createTransport({
+  fallbackTransporter = nodemailer.createTransporter({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465, // true for 465, false for other ports like 587
@@ -58,13 +60,92 @@ if (EMAIL_USER && EMAIL_PASS) {
     },
   });
 
-  transporter.verify().then(() => {
-    if (process.env.DEBUG === '1') console.log('SMTP transporter verified');
+  fallbackTransporter.verify().then(() => {
+    if (process.env.DEBUG === '1') console.log('SMTP fallback transporter verified');
   }).catch((err) => {
-    console.warn('SMTP transporter verify failed:', err && err.message);
+    console.warn('SMTP fallback transporter verify failed:', err && err.message);
   });
 } else {
   console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — send-email functionality disabled.');
+}
+
+/**
+ * Creates a nodemailer transporter using OAuth2 with refresh token for the specified user.
+ * Refreshes access token if needed using googleapis.
+ * @param {Object} options - { refreshToken, userEmail }
+ * @returns {Promise<nodemailer.Transporter>} - OAuth2 transporter or throws if fails
+ */
+async function createTransporterForUser({ refreshToken, userEmail }) {
+  if (!refreshToken || !userEmail) {
+    throw new Error('Missing refreshToken or userEmail for OAuth2 setup');
+  }
+
+  const oauth2Client = new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    'https://developers.google.com/oauthplayground' // Redirect URI (not used for refresh)
+  );
+
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
+
+  try {
+    // Get fresh access token (auto-refreshes if expired)
+    const { token } = await oauth2Client.getAccessToken();
+    if (!token || !token.access_token) {
+      throw new Error('Failed to obtain access token');
+    }
+
+    // Create OAuth2 transporter
+    const transporter = nodemailer.createTransporter({
+      service: 'gmail',
+      auth: {
+        type: 'OAuth2',
+        user: userEmail,
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        refreshToken: refreshToken,
+        accessToken: token.access_token,
+      },
+      tls: {
+        rejectUnauthorized: false,
+      },
+    });
+
+    // Quick verify
+    await transporter.verify();
+    if (process.env.DEBUG === '1') console.log('OAuth2 transporter verified for', userEmail);
+
+    return transporter;
+  } catch (err) {
+    console.warn('OAuth2 setup failed for', userEmail, ':', err.message);
+    throw err; // Will trigger fallback
+  }
+}
+
+/**
+ * Fetches the user with email 'report@flame.edu.in' and creates OAuth2 transporter.
+ * Falls back to app password if OAuth fails.
+ * @returns {Promise<nodemailer.Transporter>} - Transporter (OAuth or fallback)
+ */
+async function getTransporterForNightoutEmails() {
+  try {
+    // Fetch specific user for OAuth
+    const user = await User.findOne({ where: { email: 'report@flame.edu.in' } });
+    if (user && user.refresh_token) {
+      return await createTransporterForUser({
+        refreshToken: user.refresh_token,
+        userEmail: user.email,
+      });
+    } else {
+      throw new Error('No refresh token found for report@flame.edu.in');
+    }
+  } catch (oauthErr) {
+    console.warn('OAuth fallback triggered:', oauthErr.message);
+    if (!fallbackTransporter) {
+      throw new Error('Fallback transporter not available');
+    }
+    return fallbackTransporter;
+  }
 }
 
 // -------------------- LIST + ENQUEUE + SEND-WORKER --------------------
@@ -204,12 +285,13 @@ async function getNightoutLogs(req, res) {
 /**
  * Helper: attempt send with retries (in-process).
  * - mailOptions: nodemailer mail options
+ * - transporter: the transporter to use (OAuth or fallback)
  * - maxRetries: number (default MAX_EMAIL_RETRIES)
  * - baseDelayMs: base delay for exponential backoff
  *
  * Returns: { success: true, info } or { success: false, error }
  */
-async function attemptSendWithRetries(mailOptions, maxRetries = MAX_EMAIL_RETRIES, baseDelayMs = RETRY_BASE_DELAY_MS) {
+async function attemptSendWithRetries(mailOptions, transporter, maxRetries = MAX_EMAIL_RETRIES, baseDelayMs = RETRY_BASE_DELAY_MS) {
   let attempt = 0;
   let lastErr = null;
   while (attempt <= maxRetries) {
@@ -307,7 +389,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
 <p>This is a system generated email, please do not reply to this email.</p>
 <p>FLAME University.<br/>${formattedTime}${formattedDate}</p>`;
 
-      if (!transporter) throw new Error('SMTP transporter not configured (EMAIL_NIGHT/EMAIL_NIGHT_PASS missing)');
+      if (!fallbackTransporter) throw new Error('SMTP transporter not configured (EMAIL_NIGHT/EMAIL_NIGHT_PASS missing)');
 
       const subject = `Student Entry Exit ${prevDate}`;
 
@@ -323,8 +405,17 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
         mailOptions.cc = ccEmail;
       }
 
+      // Get dynamic transporter (OAuth preferred, fallback to app password)
+      let transporter;
+      try {
+        transporter = await getTransporterForNightoutEmails();
+      } catch (transErr) {
+        console.warn('Failed to create OAuth transporter, using fallback:', transErr.message);
+        transporter = fallbackTransporter;
+      }
+
       // attempt send with retries (in-process)
-      const sendResult = await attemptSendWithRetries(mailOptions, MAX_EMAIL_RETRIES, RETRY_BASE_DELAY_MS);
+      const sendResult = await attemptSendWithRetries(mailOptions, transporter, MAX_EMAIL_RETRIES, RETRY_BASE_DELAY_MS);
 
       if (!sendResult.success) {
         // log failed EmailLog (IST)
