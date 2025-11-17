@@ -50,8 +50,12 @@ const BATCH_SIZE = parseInt(process.env.NIGHTOUT_BATCH_SIZE || '1000', 10);
 // NOTE: default cron timezone (used for computing "yesterday" correctly)
 const DEFAULT_CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
 
-// New env-driven offset: how many minutes from IST midnight to start the window (default 330 == 05:30 IST)
-const WINDOW_START_OFFSET_MINUTES = parseInt(process.env.NIGHTOUT_WINDOW_START_OFFSET_MINUTES || '330', 10);
+// New env-driven offset: how many minutes from IST midnight to start the window (default 0)
+const WINDOW_START_OFFSET_MINUTES = parseInt(process.env.NIGHTOUT_WINDOW_START_OFFSET_MINUTES || '0', 10);
+
+const NIGHTOUT_FLAG_BUFFER_MINUTES = parseInt(process.env.NIGHTOUT_FLAG_BUFFER_MINUTES || '3', 10);
+
+const FORCED_SCHEDULE_EXPR = process.env.FORCED_SCHEDULE_EXPR || '5 0 * * *';
 
 function processedKeyForStudent(cvue, lastPunchDate) {
   // Normalize lastPunchDate to DEFAULT_CRON_TZ (IST) for dedupe key
@@ -212,6 +216,8 @@ async function processFlaggedStudentsForDay(targetDate) {
   // From here on we use targetLabel as the calendar-day label in IST (ignores incoming targetDate)
   // Use configurable start offset (default set above)
   const { startStr, nextStartStr, targetDateStr } = istWindowForIstDate(targetLabel, WINDOW_START_OFFSET_MINUTES);
+  const startDate = new Date(startStr);
+  const nextStartDate = new Date(nextStartStr);
   const scanResults = [];
   let totalOut = 0;
 
@@ -371,6 +377,55 @@ async function processFlaggedStudentsForDay(targetDate) {
             if (hasValidNightoutRequest) {
               continue;
             }
+
+            // Re-check current status to handle races with late writes
+            const now = new Date();
+            const bufferTime = new Date(now.getTime() - NIGHTOUT_FLAG_BUFFER_MINUTES * 60 * 1000);
+            let currentStudent;
+            try {
+              currentStudent = await StudentData.findOne({
+                where: { StudentCvueNo: cvue },
+                raw: true
+              });
+            } catch (fetchErr) {
+              result.errors.push(`Re-fetch failed for CVUE ${cvue}: ${fetchErr.message || fetchErr}`);
+              console.error('cronNightout: Re-fetch error for cvue=', cvue, fetchErr);
+              continue;
+            }
+
+            if (!currentStudent) {
+              const reason = 'row_missing_on_recheck';
+              result.skipped++;
+              result.skippedDetails.push({ cvue, reason });
+              console.log(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
+              continue;
+            }
+
+            const currentInoutVal = currentStudent.INOUT || currentStudent['IN-OUT'] || null;
+            const normalizedCurrent = (typeof currentInoutVal === 'string') ? currentInoutVal.trim().toUpperCase() : (currentInoutVal || '');
+            const currentLastPunch = currentStudent.LastPunchDate || currentStudent['Last Punch Date'] || null;
+            const currentLastPunchDate = new Date(currentLastPunch);
+
+            if (normalizedCurrent !== 'OUT' || currentLastPunchDate < startDate || currentLastPunchDate >= nextStartDate) {
+              const reason = normalizedCurrent !== 'OUT' ? `now_IN` : 'lastPunch_outside_window';
+              result.skipped++;
+              result.skippedDetails.push({ cvue, reason });
+              console.log(`cronNightout: skipped cvue=${cvue} on re-check: ${reason} (inout='${normalizedCurrent}', lastPunch=${currentLastPunch})`);
+              continue;
+            }
+
+            // Check if updated recently (not stale)
+            const updatedAt = currentStudent.updatedAt;
+            if (updatedAt && new Date(updatedAt) > bufferTime) {
+              const reason = `recent_update`;
+              result.skipped++;
+              result.skippedDetails.push({ cvue, reason, updatedAt: updatedAt.toISOString() });
+              console.log(`cronNightout: skipped cvue=${cvue} recent update at ${updatedAt.toISOString()} (within ${NIGHTOUT_FLAG_BUFFER_MINUTES} min buffer)`);
+              continue;
+            }
+
+            // Re-check passed: update student with current data and proceed
+            student = currentStudent;
 
             // If we reach here, student has no valid permission for target date
             // Proceed with flagging logic......
@@ -589,14 +644,13 @@ async function startNightoutUpdateMonitor() {
 }
 
 // start cron schedule & monitor
-// NOTE: We force the schedule expression to run at 12:01 AM daily ('1 0 * * *')
+// NOTE: We force the schedule expression to run at 00:05 AM daily ('5 0 * * *')
 // and use an explicit timezone default so it runs at that local midnight regardless of system TZ.
-const FORCED_SCHEDULE_EXPR = '1 0 * * *';
 
 function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
   console.log(`cronNightout: scheduling flagged students check with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
-  // Schedule repeating job at 12:01 AM (forced schedule expression)
+  // Schedule repeating job at 00:05 AM (forced schedule expression)
   cron.schedule(scheduleExpr, async () => {
     try {
       const runDate = new Date();
@@ -675,9 +729,9 @@ if (require.main === module) {
     console.error('cronNightout: unhandledRejection', reason);
   });
 
-  // We pass the forced schedule expression here as well so running directly also uses 12:01 AM.
+  // We pass the forced schedule expression here as well so running directly also uses 00:05 AM.
   const scheduleExpr = FORCED_SCHEDULE_EXPR;
-  console.log(`cronNightout: running as script â€” starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
+  console.log(`cronNightout: running as script — starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
   // Start the cron and monitor (this will also already run the "initial run for yesterday" inside startNightoutCron)
   startNightoutCron(scheduleExpr);
