@@ -55,6 +55,8 @@ const WINDOW_START_OFFSET_MINUTES = parseInt(process.env.NIGHTOUT_WINDOW_START_O
 
 const NIGHTOUT_FLAG_BUFFER_MINUTES = parseInt(process.env.NIGHTOUT_FLAG_BUFFER_MINUTES || '3', 10);
 
+const NIGHTOUT_LATE_PUNCH_WINDOW_MINUTES = parseInt(process.env.NIGHTOUT_LATE_PUNCH_WINDOW_MINUTES || '60', 10);
+
 const FORCED_SCHEDULE_EXPR = process.env.FORCED_SCHEDULE_EXPR || '5 0 * * *';
 
 function processedKeyForStudent(cvue, lastPunchDate) {
@@ -137,7 +139,7 @@ function istWindowForIstDate(targetDateOrStr, startOffsetMinutes = 0) {
 
 async function sendReportEmail(report, targetDateStr) {
   try {
-    const transporter = nodemailer.createTransport({
+    const transporter = nodemailer.createTransporter({
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port: parseInt(process.env.SMTP_PORT || '587', 10),
       secure: process.env.SMTP_SECURE === 'true',
@@ -411,6 +413,17 @@ async function processFlaggedStudentsForDay(targetDate) {
               result.skipped++;
               result.skippedDetails.push({ cvue, reason });
               console.log(`cronNightout: skipped cvue=${cvue} on re-check: ${reason} (inout='${normalizedCurrent}', lastPunch=${currentLastPunch})`);
+              continue;
+            }
+
+            // Special check for late punches: if LastPunchDate is in the late window before midnight,
+            // assume it's a delayed IN punch and skip flagging regardless of current IN-OUT state
+            const lateWindowStart = new Date(nextStartDate.getTime() - NIGHTOUT_LATE_PUNCH_WINDOW_MINUTES * 60 * 1000);
+            if (currentLastPunchDate >= lateWindowStart && currentLastPunchDate < nextStartDate) {
+              const reason = 'late_punch_assumed_in';
+              result.skipped++;
+              result.skippedDetails.push({ cvue, reason, lastPunch: currentLastPunch });
+              console.log(`cronNightout: skipped cvue=${cvue} late punch at ${currentLastPunch} assumed IN`);
               continue;
             }
 
