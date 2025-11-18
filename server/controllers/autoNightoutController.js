@@ -86,7 +86,7 @@ const EMAIL_USER = process.env.EMAIL_NIGHT;
 const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 let fallbackTransporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  fallbackTransporter = nodemailer.createTransporter({
+  fallbackTransporter = nodemailer.createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
@@ -129,7 +129,7 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
       throw new Error('Failed to obtain access token');
     }
     // Create OAuth2 transporter
-    const transporter = nodemailer.createTransporter({
+    const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
         type: 'OAuth2',
