@@ -6,7 +6,6 @@
 // node-cron for scheduling the daily auto-trigger and periodic checker.
 // googleapis for OAuth2 refresh token handling.
 // This extends your existing nightout controller.
-
 const Queue = require('bull');
 const AutoNightoutSwitch = require('../models/AutoNightoutSwitch');
 const NightoutLog = require('../models/NightoutLog');
@@ -23,11 +22,9 @@ dayjs.extend(timezone);
 const nodemailer = require('nodemailer');
 const google = require('googleapis'); // For OAuth2 token management
 require('dotenv').config();
-
 // Existing Redis setup (keep as is)
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
 const REDIS_PASSWORD = process.env.REDIS_PASSWORD || undefined;
-
 // Bull Queue setup for nightout emails (replaces manual Redis list for better control)
 const emailQueue = new Queue('nightout:email_queue', REDIS_URL, {
   redis: {
@@ -52,7 +49,6 @@ const emailQueue = new Queue('nightout:email_queue', REDIS_URL, {
     maxStalledCount: 1, // Fail after 1 stall
   },
 });
-
 // Verify queue connection
 emailQueue.on('error', (err) => {
   console.error('Email Queue Error:', err);
@@ -60,7 +56,6 @@ emailQueue.on('error', (err) => {
   const io = getIo();
   io.emit('autoNightoutError', { message: 'Queue connection failed', error: err.message });
 });
-
 // Progress and completion events (for boss notifications)
 emailQueue.on('progress', (job, progress) => {
   const io = getIo();
@@ -78,7 +73,6 @@ emailQueue.on('failed', (job, err) => {
   // Additional user notification for permanent failures
   notifyUserOnPermanentFailure(job.data.id, err.message);
 });
-
 // Existing SMTP setup (keep as is)
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
@@ -86,7 +80,7 @@ const EMAIL_USER = process.env.EMAIL_NIGHT;
 const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 let fallbackTransporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  fallbackTransporter = nodemailer.createTransporter({
+  fallbackTransporter = nodemailer.createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
@@ -106,7 +100,6 @@ if (EMAIL_USER && EMAIL_PASS) {
 } else {
   console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — email functionality disabled.');
 }
-
 /**
  * Creates a nodemailer transporter using OAuth2 with refresh token for the specified user.
  * Refreshes access token if needed using googleapis.
@@ -117,24 +110,20 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
   if (!refreshToken || !userEmail) {
     throw new Error('Missing refreshToken or userEmail for OAuth2 setup');
   }
-
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
     'https://developers.google.com/oauthplayground' // Redirect URI (not used for refresh)
   );
-
   oauth2Client.setCredentials({ refresh_token: refreshToken });
-
   try {
     // Get fresh access token (auto-refreshes if expired)
     const { token } = await oauth2Client.getAccessToken();
     if (!token || !token.access_token) {
       throw new Error('Failed to obtain access token');
     }
-
     // Create OAuth2 transporter
-    const transporter = nodemailer.createTransporter({
+    const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
         type: 'OAuth2',
@@ -148,18 +137,15 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
         rejectUnauthorized: false,
       },
     });
-
     // Quick verify
     await transporter.verify();
     if (process.env.DEBUG === '1') console.log('OAuth2 transporter verified for', userEmail);
-
     return transporter;
   } catch (err) {
     console.warn('OAuth2 setup failed for', userEmail, ':', err.message);
     throw err; // Will trigger fallback
   }
 }
-
 /**
  * Fetches the user with email 'report@flame.edu.in' and creates OAuth2 transporter.
  * Falls back to app password if OAuth fails.
@@ -185,7 +171,6 @@ async function getTransporterForAutoNightoutEmails() {
     return fallbackTransporter;
   }
 }
-
 // Raw SQL insert for EmailLog
 async function createEmailLog(data) {
   const query = `
@@ -202,7 +187,6 @@ async function createEmailLog(data) {
     type: QueryTypes.INSERT
   });
 }
-
 // Send failure notification to sysadmin
 async function sendFailureNotificationToAdmin(nightoutId, error, studentName, cvue, toEmail) {
   const body = `Dear Sysadmin,
@@ -229,7 +213,6 @@ FLAME University.`;
     console.error('Failed to send failure notification to sysadmin:', sendErr);
   }
 }
-
 // Enhanced attemptSendWithRetries with intelligent error classification
 // Returns: { success: bool, info?, error?, isPermanent: bool }
 async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs = 1000) {
@@ -264,7 +247,6 @@ async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs
   }
   return { success: false, error: lastErr, isPermanent: classifyEmailError(lastErr) };
 }
-
 // Classify errors: permanent if invalid recipient, auth fail, etc.
 function classifyEmailError(err) {
   const msg = (err.response?.message || err.message || '').toLowerCase();
@@ -272,7 +254,6 @@ function classifyEmailError(err) {
   // Permanent errors: 550 (user unknown), 553 (invalid addr), auth failures, no recipients
   return /550|553|invalid recipient|user unknown|authentication failed|no recipients/i.test(msg) || code.startsWith('EAUTH') || code === 'EENVELOPE';
 }
-
 // Notify user on permanent failure (e.g., via socket or admin email)
 async function notifyUserOnPermanentFailure(nightoutId, error) {
   const io = getIo();
@@ -280,7 +261,6 @@ async function notifyUserOnPermanentFailure(nightoutId, error) {
   // Optionally, send admin email here using another transporter
   console.warn(`Permanent failure for NightoutLog ${nightoutId}: ${error}. User notified.`);
 }
-
 // Email Job Processor (single job - Bull handles concurrency)
 // This is the "email worker" logic. Bull will run up to 3 concurrent (for 3 "workers")
 emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates 3 workers)
@@ -391,7 +371,6 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     throw err; // Let Bull handle retry/fail
   }
 });
-
 // Report Job Processor
 emailQueue.process('sendReport', async (job) => {
   const { date } = job.data;
@@ -434,7 +413,6 @@ emailQueue.process('sendReport', async (job) => {
     console.error('Failed to send report:', err);
   }
 });
-
 // Enqueue pending emails function
 async function enqueuePending(specificDate = null) {
   try {
@@ -488,7 +466,6 @@ async function enqueuePending(specificDate = null) {
     return 0;
   }
 }
-
 // -------------------- Controller Endpoints (Boss: Read/Write Switch) --------------------
 /**
  * GET /api/auto-nightout/switch
@@ -508,7 +485,6 @@ async function getAutoNightoutSwitch(req, res) {
     res.status(500).json({ message: 'Failed to fetch switch', error: err.message });
   }
 }
-
 /**
  * POST /api/auto-nightout/switch/toggle
  * Body: { status: 0|1 }
@@ -548,7 +524,6 @@ async function toggleAutoNightoutSwitch(req, res) {
     res.status(500).json({ message: 'Failed to toggle switch', error: err.message });
   }
 }
-
 /**
  * GET /api/auto-nightout/queue/stats
  * Returns queue stats (for monitoring)
@@ -568,7 +543,6 @@ async function getQueueStats(req, res) {
     res.status(500).json({ message: 'Failed to get stats', error: err.message });
   }
 }
-
 // Updated enqueueSendEmails to use Bull (for manual sending, can be used from nightout routes if integrated)
 async function enqueueSendEmails(req, res) {
   try {
@@ -590,7 +564,6 @@ async function enqueueSendEmails(req, res) {
     res.status(500).json({ message: 'Failed to enqueue', error: err.message });
   }
 }
-
 // Export (only auto-specific functions + updated enqueue if needed)
 module.exports = {
   getAutoNightoutSwitch,
