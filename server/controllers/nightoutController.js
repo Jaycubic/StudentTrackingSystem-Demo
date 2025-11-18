@@ -190,15 +190,11 @@ async function getNightoutLogs(req, res) {
       replacements.rc = `%${rcFilter}%`;
     }
 
-    const targetDate = dayjs().tz('Asia/Kolkata').subtract(1, 'day').format('YYYY-MM-DD');
-    replacements.targetDate = targetDate;
-
     const joinSQL = `
       LEFT JOIN \`email_logs\` AS el ON el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\`
-      AND el.\`sent_for_date\` = :targetDate
       AND el.\`sent_at\` = (
         SELECT MAX(\`sent_at\`) FROM \`email_logs\` AS sub_el
-        WHERE sub_el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\` AND sub_el.\`sent_for_date\` = :targetDate
+        WHERE sub_el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\`
       )
     `;
 
