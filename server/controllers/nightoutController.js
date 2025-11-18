@@ -270,6 +270,18 @@ async function getNightoutLogs(req, res) {
       };
     });
 
+    const io = getIo();
+    try {
+      io.emit('nightoutLogsUpdated', {
+        data: normalized,
+        total,
+        page,
+        totalPages: Math.max(1, Math.ceil(total / limit))
+      });
+    } catch (e) {
+      // ignore socket errors
+    }
+
     return res.json({
       data: normalized,
       total,
@@ -316,6 +328,20 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
 
   io.emit('nightoutEmailBatchStart', { total });
 
+  // Get transporter once per batch for efficiency
+  let transporter;
+  try {
+    transporter = await getTransporterForNightoutEmails();
+  } catch (transErr) {
+    console.warn('Failed to create OAuth transporter for batch, using fallback:', transErr.message);
+    if (!fallbackTransporter) {
+      const errMsg = 'No transporter available (OAuth failed and no fallback configured)';
+      io.emit('nightoutEmailBatchFinished', { results: parsed.map(p => ({ id: p.id, success: false, error: errMsg })) });
+      return parsed.map(p => ({ id: p.id, success: false, error: errMsg }));
+    }
+    transporter = fallbackTransporter;
+  }
+
   const promises = parsed.map(async (jobObj, index) => {
     const jobIndex = index + 1;
     let nightoutIdForProgress = jobObj && jobObj.id;
@@ -360,7 +386,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
       } else {
         const errMsg = `No parent or student email found for CVUE ${cvue} (NightoutLog id ${id})`;
         // emit frontend progress/error immediately
-        try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: errMsg }); } catch (e) {}
+        try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: errMsg, emailSuccess: 0, emailSentAt: null }); } catch (e) {}
         // persist failed EmailLog (IST)
         try {
           await EmailLog.create({
@@ -389,8 +415,6 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
 <p>This is a system generated email, please do not reply to this email.</p>
 <p>FLAME University.<br/>${formattedTime}${formattedDate}</p>`;
 
-      if (!fallbackTransporter) throw new Error('SMTP transporter not configured (EMAIL_NIGHT/EMAIL_NIGHT_PASS missing)');
-
       const subject = `Student Entry Exit ${prevDate}`;
 
       const mailOptions = {
@@ -403,15 +427,6 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
 
       if (ccEmail) {
         mailOptions.cc = ccEmail;
-      }
-
-      // Get dynamic transporter (OAuth preferred, fallback to app password)
-      let transporter;
-      try {
-        transporter = await getTransporterForNightoutEmails();
-      } catch (transErr) {
-        console.warn('Failed to create OAuth transporter, using fallback:', transErr.message);
-        transporter = fallbackTransporter;
       }
 
       // attempt send with retries (in-process)
@@ -437,7 +452,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
           console.warn('Failed to write EmailLog after send failure:', e);
         }
         // emit progress immediately for failures
-        try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: String(sendResult.error) }); } catch (e) {}
+        try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: String(sendResult.error), emailSuccess: 0, emailSentAt: sentAtFormatted }); } catch (e) {}
         return { id, success: false, error: String(sendResult.error) };
       }
 
@@ -463,7 +478,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
       // emit progress (throttled): immediate for final item or every N items
       try {
         if (jobIndex === total || (jobIndex % PROGRESS_EMIT_INTERVAL) === 0) {
-          io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: true });
+          io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: true, emailSuccess: 1, emailSentAt: sentAtFormatted });
         } else {
           // Optionally still emit very sparse success updates (no-op if you prefer)
           // do nothing (throttled)
@@ -474,7 +489,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
 
       return { id, success: true, error: null, info: sendResult.info };
     } catch (err) {
-      try { io.emit('nightoutEmailProgress', { id: nightoutIdForProgress, index: jobIndex, total, success: false, error: String(err) }); } catch (e) {}
+      try { io.emit('nightoutEmailProgress', { id: nightoutIdForProgress, index: jobIndex, total, success: false, error: String(err), emailSuccess: 0, emailSentAt: null }); } catch (e) {}
       // log generic failure (IST)
       try {
         await EmailLog.create({
