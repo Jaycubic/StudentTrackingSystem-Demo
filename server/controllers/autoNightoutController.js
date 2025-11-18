@@ -1,13 +1,13 @@
+// controllers/autoNightoutController.js
 // First, install required libraries for enhanced efficiency:
-// npm install bull node-cron
+// npm install bull node-cron googleapis
 // Bull provides Redis-based job queues with built-in retries, concurrency control, rate limiting,
 // delayed jobs, and failure handling. It's perfect for distributed workers and intelligent retry logic.
 // node-cron for scheduling the daily auto-trigger and periodic checker.
-// This extends your existing nightout controller. Save as controllers/autoNightoutController.js
-// Assume you have the existing imports and setup. We'll integrate/enhance.
-// Enhanced imports (add these)
+// googleapis for OAuth2 refresh token handling.
+// This extends your existing nightout controller.
+
 const Queue = require('bull');
-const cron = require('node-cron');
 const AutoNightoutSwitch = require('../models/AutoNightoutSwitch');
 const NightoutLog = require('../models/NightoutLog');
 const EmailLog = require('../models/EmailLog');
@@ -23,9 +23,11 @@ dayjs.extend(timezone);
 const nodemailer = require('nodemailer');
 const google = require('googleapis'); // For OAuth2 token management
 require('dotenv').config();
+
 // Existing Redis setup (keep as is)
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
 const REDIS_PASSWORD = process.env.REDIS_PASSWORD || undefined;
+
 // Bull Queue setup for nightout emails (replaces manual Redis list for better control)
 const emailQueue = new Queue('nightout:email_queue', REDIS_URL, {
   redis: {
@@ -50,6 +52,7 @@ const emailQueue = new Queue('nightout:email_queue', REDIS_URL, {
     maxStalledCount: 1, // Fail after 1 stall
   },
 });
+
 // Verify queue connection
 emailQueue.on('error', (err) => {
   console.error('Email Queue Error:', err);
@@ -57,6 +60,7 @@ emailQueue.on('error', (err) => {
   const io = getIo();
   io.emit('autoNightoutError', { message: 'Queue connection failed', error: err.message });
 });
+
 // Progress and completion events (for boss notifications)
 emailQueue.on('progress', (job, progress) => {
   const io = getIo();
@@ -74,6 +78,7 @@ emailQueue.on('failed', (job, err) => {
   // Additional user notification for permanent failures
   notifyUserOnPermanentFailure(job.data.id, err.message);
 });
+
 // Existing SMTP setup (keep as is)
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
@@ -81,7 +86,7 @@ const EMAIL_USER = process.env.EMAIL_NIGHT;
 const EMAIL_PASS = process.env.EMAIL_NIGHT_PASS;
 let fallbackTransporter = null;
 if (EMAIL_USER && EMAIL_PASS) {
-  fallbackTransporter = nodemailer.createTransport({
+  fallbackTransporter = nodemailer.createTransporter({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
@@ -101,6 +106,7 @@ if (EMAIL_USER && EMAIL_PASS) {
 } else {
   console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — email functionality disabled.');
 }
+
 /**
  * Creates a nodemailer transporter using OAuth2 with refresh token for the specified user.
  * Refreshes access token if needed using googleapis.
@@ -128,7 +134,7 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
     }
 
     // Create OAuth2 transporter
-    const transporter = nodemailer.createTransport({
+    const transporter = nodemailer.createTransporter({
       service: 'gmail',
       auth: {
         type: 'OAuth2',
@@ -179,6 +185,7 @@ async function getTransporterForAutoNightoutEmails() {
     return fallbackTransporter;
   }
 }
+
 // Raw SQL insert for EmailLog
 async function createEmailLog(data) {
   const query = `
@@ -195,6 +202,7 @@ async function createEmailLog(data) {
     type: QueryTypes.INSERT
   });
 }
+
 // Send failure notification to sysadmin
 async function sendFailureNotificationToAdmin(nightoutId, error, studentName, cvue, toEmail) {
   const body = `Dear Sysadmin,
@@ -221,6 +229,7 @@ FLAME University.`;
     console.error('Failed to send failure notification to sysadmin:', sendErr);
   }
 }
+
 // Enhanced attemptSendWithRetries with intelligent error classification
 // Returns: { success: bool, info?, error?, isPermanent: bool }
 async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs = 1000) {
@@ -255,6 +264,7 @@ async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs
   }
   return { success: false, error: lastErr, isPermanent: classifyEmailError(lastErr) };
 }
+
 // Classify errors: permanent if invalid recipient, auth fail, etc.
 function classifyEmailError(err) {
   const msg = (err.response?.message || err.message || '').toLowerCase();
@@ -262,6 +272,7 @@ function classifyEmailError(err) {
   // Permanent errors: 550 (user unknown), 553 (invalid addr), auth failures, no recipients
   return /550|553|invalid recipient|user unknown|authentication failed|no recipients/i.test(msg) || code.startsWith('EAUTH') || code === 'EENVELOPE';
 }
+
 // Notify user on permanent failure (e.g., via socket or admin email)
 async function notifyUserOnPermanentFailure(nightoutId, error) {
   const io = getIo();
@@ -269,6 +280,7 @@ async function notifyUserOnPermanentFailure(nightoutId, error) {
   // Optionally, send admin email here using another transporter
   console.warn(`Permanent failure for NightoutLog ${nightoutId}: ${error}. User notified.`);
 }
+
 // Email Job Processor (single job - Bull handles concurrency)
 // This is the "email worker" logic. Bull will run up to 3 concurrent (for 3 "workers")
 emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates 3 workers)
@@ -379,6 +391,7 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     throw err; // Let Bull handle retry/fail
   }
 });
+
 // Report Job Processor
 emailQueue.process('sendReport', async (job) => {
   const { date } = job.data;
@@ -421,6 +434,7 @@ emailQueue.process('sendReport', async (job) => {
     console.error('Failed to send report:', err);
   }
 });
+
 // Enqueue pending emails function
 async function enqueuePending(specificDate = null) {
   try {
@@ -428,8 +442,8 @@ async function enqueuePending(specificDate = null) {
     if (specificDate) {
       queryStr = `
         SELECT nl.id, DATE(nl.createdAt) as logDate
-        FROM NightoutLogs nl
-        LEFT JOIN email_logs el ON el.nightout_log_id = nl.id
+        FROM \`nightout_logs\` nl
+        LEFT JOIN \`email_logs\` el ON el.nightout_log_id = nl.id
           AND el.sent_for_date = DATE(nl.createdAt)
           AND el.success = 1
         WHERE DATE(nl.createdAt) = :date
@@ -439,8 +453,8 @@ async function enqueuePending(specificDate = null) {
     } else {
       queryStr = `
         SELECT nl.id, DATE(nl.createdAt) as logDate
-        FROM NightoutLogs nl
-        LEFT JOIN email_logs el ON el.nightout_log_id = nl.id
+        FROM \`nightout_logs\` nl
+        LEFT JOIN \`email_logs\` el ON el.nightout_log_id = nl.id
           AND el.sent_for_date = DATE(nl.createdAt)
           AND el.success = 1
         WHERE (el.id IS NULL OR el.success = 0)
@@ -474,110 +488,7 @@ async function enqueuePending(specificDate = null) {
     return 0;
   }
 }
-// Checker Worker Logic (periodic cron - 1 "checker worker")
-// Runs every 5 minutes to scan for unlogged successes or retryable failures
-cron.schedule('*/5 * * * *', async () => {
-  console.log('Running email checker...');
-  const io = getIo();
-  try {
-    const now = dayjs().tz('Asia/Kolkata');
-    const checkWindow = now.subtract(30, 'minute').format('YYYY-MM-DD HH:mm:ss');
-    // Find potential issues: Recent nightout logs without corresponding email log OR failed logs that are retryable
-    const [unloggedRes, failedRes] = await Promise.all([
-      // Unlogged (success not confirmed)
-      sequelize.query(`
-        SELECT nl.id, DATE(nl.createdAt) as logDate
-        FROM NightoutLogs nl
-        LEFT JOIN email_logs el ON el.nightout_log_id = nl.id
-          AND el.sent_for_date = DATE(nl.createdAt)
-          AND el.success = 1
-        WHERE nl.createdAt > :checkWindow
-          AND el.id IS NULL
-      `, {
-        replacements: { checkWindow },
-        type: QueryTypes.SELECT,
-      }),
-      // Retryable failures (not permanent)
-      sequelize.query(`
-        SELECT el.nightout_log_id as id, el.sent_for_date as date, el.error_message as errorMessage
-        FROM email_logs el
-        WHERE el.sent_at > :checkWindow
-          AND el.success = 0
-          AND el.error_message NOT LIKE '%(permanent)%'
-          AND el.nightout_log_id IS NOT NULL
-      `, {
-        replacements: { checkWindow },
-        type: QueryTypes.SELECT,
-      }),
-    ]);
-    const itemsToRequeue = [
-      ...unloggedRes.map(l => ({ id: l.id, date: l.logDate })),
-      ...failedRes.map(l => ({ id: l.id, date: l.date })),
-    ];
-    let requeueCount = 0;
-    for (const item of itemsToRequeue) {
-      // Skip if has permanent failure
-      const hasPermanentFail = await EmailLog.count({
-        where: {
-          nightoutLogId: item.id,
-          success: 0,
-          errorMessage: { [Op.like]: '%(permanent)%' }
-        }
-      }) > 0;
-      if (!hasPermanentFail) {
-        await emailQueue.add('sendEmail', { id: item.id, date: item.date }, { priority: 1 });
-        requeueCount++;
-      } else {
-        console.log(`Skipping permanent fail requeue for NightoutLog ${item.id}`);
-      }
-    }
-    if (requeueCount > 0) {
-      io.emit('checkerRequeued', { count: requeueCount });
-      console.log(`Checker requeued ${requeueCount} jobs`);
-    } else {
-      console.log('Checker: All good');
-    }
-    // Permanent failures: Notify if any new
-    const permanentFailures = await sequelize.query(`
-      SELECT el.nightout_log_id, el.error_message as errorMessage
-      FROM email_logs el
-      WHERE el.sent_at > :checkWindow
-        AND el.success = 0
-        AND el.error_message LIKE '%(permanent)%'
-    `, { replacements: { checkWindow }, type: QueryTypes.SELECT });
-    permanentFailures.forEach(f => notifyUserOnPermanentFailure(f.nightout_log_id, f.errorMessage));
-  } catch (err) {
-    console.error('Checker error:', err);
-    io.emit('autoNightoutError', { message: 'Checker failed', error: err.message });
-  }
-});
-// Daily Auto-Trigger Cron (the "boss" scheduler - runs at 00:15 IST = 18:45 UTC)
-// Cron: '45 18 * * *' (18:45 UTC = 00:15 IST next day)
-cron.schedule('45 18 * * *', async () => {
-  console.log('Running daily auto nightout trigger at 00:15 IST...');
-  const switchData = await AutoNightoutSwitch.findOne({ where: { id: 1 } });
-  if (!switchData || !switchData.status) {
-    console.log('AutoNightoutSwitch is OFF, skipping');
-    return;
-  }
-  const io = getIo();
-  try {
-    const now = dayjs().tz('Asia/Kolkata');
-    const nightoutDate = now.subtract(1, 'day').format('YYYY-MM-DD');
-    const count = await enqueuePending(nightoutDate);
-    const reportDelay = count > 0 ? 3600000 : 0; // 1 hour if any, immediate if none
-    await emailQueue.add('sendReport', { date: nightoutDate }, { delay: reportDelay });
-    if (count === 0) {
-      io.emit('autoNightoutFinished', { count: 0, date: nightoutDate });
-    } else {
-      io.emit('autoNightoutStarted', { count, date: nightoutDate });
-    }
-    console.log(`Auto-triggered ${count} jobs for ${nightoutDate}`);
-  } catch (err) {
-    console.error('Daily trigger error:', err);
-    io.emit('autoNightoutError', { message: 'Daily trigger failed', error: err.message });
-  }
-});
+
 // -------------------- Controller Endpoints (Boss: Read/Write Switch) --------------------
 /**
  * GET /api/auto-nightout/switch
@@ -597,6 +508,7 @@ async function getAutoNightoutSwitch(req, res) {
     res.status(500).json({ message: 'Failed to fetch switch', error: err.message });
   }
 }
+
 /**
  * POST /api/auto-nightout/switch/toggle
  * Body: { status: 0|1 }
@@ -636,6 +548,7 @@ async function toggleAutoNightoutSwitch(req, res) {
     res.status(500).json({ message: 'Failed to toggle switch', error: err.message });
   }
 }
+
 /**
  * GET /api/auto-nightout/queue/stats
  * Returns queue stats (for monitoring)
@@ -655,6 +568,7 @@ async function getQueueStats(req, res) {
     res.status(500).json({ message: 'Failed to get stats', error: err.message });
   }
 }
+
 // Updated enqueueSendEmails to use Bull (for manual sending, can be used from nightout routes if integrated)
 async function enqueueSendEmails(req, res) {
   try {
@@ -676,38 +590,12 @@ async function enqueueSendEmails(req, res) {
     res.status(500).json({ message: 'Failed to enqueue', error: err.message });
   }
 }
-// Initialize on module load: Trigger immediate if switch ON
-(async () => {
-  try {
-    let switchData = await AutoNightoutSwitch.findOne({ where: { id: 1 } });
-    if (!switchData) {
-      switchData = await AutoNightoutSwitch.create({ id: 1, description: 'Automatic Nightout', status: 0 });
-    }
-    if (switchData.status === 1) {
-      console.log('AutoNightoutSwitch is ON at startup, triggering immediate batch for today...');
-      const now = dayjs().tz('Asia/Kolkata');
-      const nightoutDate = now.subtract(1, 'day').format('YYYY-MM-DD');
-      const count = await enqueuePending(nightoutDate);
-      const io = getIo();
-      const reportDelay = count > 0 ? 3600000 : 0;
-      await emailQueue.add('sendReport', { date: nightoutDate }, { delay: reportDelay });
-      if (count === 0) {
-        io.emit('autoNightoutFinished', { count: 0, date: nightoutDate });
-      } else {
-        io.emit('autoNightoutStarted', { count, date: nightoutDate });
-      }
-      console.log(`Startup triggered ${count} jobs for ${nightoutDate}`);
-    } else {
-      console.log('AutoNightoutSwitch is OFF at startup, no immediate trigger');
-    }
-  } catch (err) {
-    console.error('Startup init error:', err);
-  }
-})();
+
 // Export (only auto-specific functions + updated enqueue if needed)
 module.exports = {
   getAutoNightoutSwitch,
   toggleAutoNightoutSwitch,
   getQueueStats,
   enqueueSendEmails,
+  enqueuePending, // Export for cron file
 };
