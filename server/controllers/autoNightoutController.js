@@ -110,7 +110,7 @@ if (EMAIL_USER && EMAIL_PASS) {
  * Creates a nodemailer transporter using OAuth2 with refresh token for the specified user.
  * Refreshes access token if needed using googleapis.
  * @param {Object} options - { refreshToken, userEmail }
- * @returns {Promise<nodemailer.Transporter>} - OAuth2 transporter or throws if fails
+ * @returns {Promise<{transporter: nodemailer.Transporter, fromEmail: string}>} - OAuth2 transporter and from email or throws if fails
  */
 async function createTransporterForUser({ refreshToken, userEmail }) {
   if (!refreshToken || !userEmail) {
@@ -146,7 +146,7 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
     // Quick verify
     await transporter.verify();
     if (process.env.DEBUG === '1') console.log('OAuth2 transporter verified for', userEmail);
-    return transporter;
+    return { transporter, fromEmail: userEmail };
   } catch (err) {
     console.warn('OAuth2 setup failed for', userEmail, ':', err.message);
     throw err; // Will trigger fallback
@@ -155,7 +155,7 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
 /**
  * Fetches the user with email 'report@flame.edu.in' and creates OAuth2 transporter.
  * Falls back to app password if OAuth fails or if env vars not set.
- * @returns {Promise<nodemailer.Transporter>} - Transporter (OAuth or fallback)
+ * @returns {Promise<{transporter: nodemailer.Transporter, fromEmail: string}>} - Transporter and from email (OAuth or fallback)
  */
 async function getTransporterForAutoNightoutEmails() {
   // Check if OAuth env vars are set; if not, use fallback directly
@@ -164,7 +164,7 @@ async function getTransporterForAutoNightoutEmails() {
     if (!fallbackTransporter) {
       throw new Error('Fallback transporter not available');
     }
-    return fallbackTransporter;
+    return { transporter: fallbackTransporter, fromEmail: EMAIL_USER };
   }
   try {
     // Fetch specific user for OAuth
@@ -182,7 +182,7 @@ async function getTransporterForAutoNightoutEmails() {
     if (!fallbackTransporter) {
       throw new Error('Fallback transporter not available');
     }
-    return fallbackTransporter;
+    return { transporter: fallbackTransporter, fromEmail: EMAIL_USER };
   }
 }
 // Raw SQL insert for EmailLog
@@ -214,13 +214,13 @@ Please follow up with the student/parent as needed.
 This is a system generated alert.
 FLAME University.`;
   const mailOptions = {
-    from: EMAIL_USER,
     to: 'sysadmin@flame.edu.in',
     subject: `Nightout Email Permanent Failure - ${studentName || 'Student'} (${cvue})`,
     text: body,
   };
   try {
-    const transporter = await getTransporterForAutoNightoutEmails();
+    const { transporter, fromEmail } = await getTransporterForAutoNightoutEmails();
+    mailOptions.from = fromEmail;
     await transporter.sendMail(mailOptions);
     console.log(`Failure notification sent to sysadmin for NightoutLog ${nightoutId}`);
   } catch (sendErr) {
@@ -231,16 +231,19 @@ FLAME University.`;
 // Returns: { success: bool, info?, error?, isPermanent: bool }
 async function attemptSendWithRetries(mailOptions, attemptsLeft = 3, baseDelayMs = 1000) {
   let lastErr = null;
-  let transporter;
+  let transporterConfig;
   try {
-    transporter = await getTransporterForAutoNightoutEmails();
+    transporterConfig = await getTransporterForAutoNightoutEmails();
+    mailOptions.from = transporterConfig.fromEmail;
   } catch (transErr) {
     console.warn('Failed to create OAuth transporter, using fallback:', transErr.message);
     if (!fallbackTransporter) {
       throw new Error('No transporter available');
     }
-    transporter = fallbackTransporter;
+    transporterConfig = { transporter: fallbackTransporter, fromEmail: EMAIL_USER };
+    mailOptions.from = EMAIL_USER;
   }
+  const transporter = transporterConfig.transporter;
   while (attemptsLeft > 0) {
     try {
       const info = await transporter.sendMail(mailOptions);
@@ -294,13 +297,13 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     const motherEmail = row.motherEmailId ? String(row.motherEmailId).trim() : null;
     const studentEmail = row.emailId ? String(row.emailId).trim() : null;
     const studentName = row.studentName || null;
-    // Parent priority: father > mother > student
+    // Priority: father > mother > student (skip nulls)
     let toEmail = fatherEmail || motherEmail || studentEmail;
     let ccEmail = null;
-    if (toEmail === studentEmail && (fatherEmail || motherEmail)) {
-      // If only student, no CC; else CC student if parent is TO
+    // If toEmail is a parent, CC student if available
+    const primaryIsParent = !!(fatherEmail || motherEmail);
+    if (primaryIsParent && studentEmail) {
       ccEmail = studentEmail;
-      toEmail = fatherEmail || motherEmail;
     }
     if (!toEmail) {
       const errMsg = `No email found for CVUE ${cvue} (NightoutLog id ${nightoutId}) (permanent)`;
@@ -328,14 +331,12 @@ emailQueue.process('sendEmail', 3, async (job) => { // Concurrency: 3 (simulates
     const bodyHtml = `<p>Dear Parent,</p><p>Your ward has not returned to the campus by <strong>${formattedTime}</strong> hrs on <strong>${formattedDate}</strong></p><p>This is a system generated email, please do not reply to this email.</p><p>FLAME University.<br/>${formattedTime}${formattedDate}</p>`;
     const subject = `Student Entry Exit ${sentForDate}`;
     const mailOptions = {
-      from: EMAIL_USER,
       to: toEmail,
       subject,
       text: bodyText,
       html: bodyHtml,
     };
     if (ccEmail) mailOptions.cc = ccEmail;
-    if (!fallbackTransporter) throw new Error('SMTP not configured');
     const sendResult = await attemptSendWithRetries(mailOptions);
     if (!sendResult.success) {
       const errorMsg = `${sendResult.error?.message || 'Unknown error'} ${sendResult.isPermanent ? '(permanent)' : ''}`;
@@ -415,12 +416,12 @@ emailQueue.process('sendReport', async (job) => {
     }
     body += `\nThis is a system generated report.\nFLAME University.`;
     const adminMailOptions = {
-      from: EMAIL_USER,
       to: process.env.ADMIN_EMAIL,
       subject: `Auto Nightout Report - ${date}`,
       text: body,
     };
-    const transporter = await getTransporterForAutoNightoutEmails();
+    const { transporter, fromEmail } = await getTransporterForAutoNightoutEmails();
+    adminMailOptions.from = fromEmail;
     await transporter.sendMail(adminMailOptions);
     console.log(`Background report sent to ${process.env.ADMIN_EMAIL} for ${date}`);
   } catch (err) {
