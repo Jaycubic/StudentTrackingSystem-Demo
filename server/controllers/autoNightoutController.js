@@ -154,10 +154,18 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
 }
 /**
  * Fetches the user with email 'report@flame.edu.in' and creates OAuth2 transporter.
- * Falls back to app password if OAuth fails.
+ * Falls back to app password if OAuth fails or if env vars not set.
  * @returns {Promise<nodemailer.Transporter>} - Transporter (OAuth or fallback)
  */
 async function getTransporterForAutoNightoutEmails() {
+  // Check if OAuth env vars are set; if not, use fallback directly
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    console.warn('GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET not set, using fallback transporter');
+    if (!fallbackTransporter) {
+      throw new Error('Fallback transporter not available');
+    }
+    return fallbackTransporter;
+  }
   try {
     // Fetch specific user for OAuth
     const user = await User.findOne({ where: { email: 'report@flame.edu.in' } });
