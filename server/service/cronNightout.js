@@ -362,21 +362,21 @@ async function processFlaggedStudentsForDay(targetDate) {
             const normalizedCurrent = (typeof currentInoutVal === 'string') ? currentInoutVal.trim().toUpperCase() : (currentInoutVal || '');
             const currentLastPunch = currentStudent.LastPunchDate || currentStudent['Last Punch Date'] || null;
             const currentLastPunchDate = new Date(currentLastPunch);
+            // Special check for late punches: if LastPunchDate is in the late window before midnight and status is IN,
+            // assume it's a delayed IN punch and skip flagging
+            const lateWindowStart = new Date(nextStartDate.getTime() - NIGHTOUT_LATE_PUNCH_WINDOW_MINUTES * 60 * 1000);
+            if (currentLastPunchDate >= lateWindowStart && currentLastPunchDate < nextStartDate && normalizedCurrent === 'IN') {
+              const reason = 'late_punch_in';
+              result.skipped++;
+              result.skippedDetails.push({ cvue, reason, lastPunch: currentLastPunch });
+              console.log(`cronNightout: skipped cvue=${cvue} late IN punch at ${currentLastPunch}`);
+              continue;
+            }
             if (normalizedCurrent !== 'OUT' || currentLastPunchDate < startDate || currentLastPunchDate >= nextStartDate) {
               const reason = normalizedCurrent !== 'OUT' ? `now_IN` : 'lastPunch_outside_window';
               result.skipped++;
               result.skippedDetails.push({ cvue, reason });
               console.log(`cronNightout: skipped cvue=${cvue} on re-check: ${reason} (inout='${normalizedCurrent}', lastPunch=${currentLastPunch})`);
-              continue;
-            }
-            // Special check for late punches: if LastPunchDate is in the late window before midnight,
-            // assume it's a delayed IN punch and skip flagging regardless of current IN-OUT state
-            const lateWindowStart = new Date(nextStartDate.getTime() - NIGHTOUT_LATE_PUNCH_WINDOW_MINUTES * 60 * 1000);
-            if (currentLastPunchDate >= lateWindowStart && currentLastPunchDate < nextStartDate) {
-              const reason = 'late_punch_assumed_in';
-              result.skipped++;
-              result.skippedDetails.push({ cvue, reason, lastPunch: currentLastPunch });
-              console.log(`cronNightout: skipped cvue=${cvue} late punch at ${currentLastPunch} assumed IN`);
               continue;
             }
             // Check if updated recently (not stale)
