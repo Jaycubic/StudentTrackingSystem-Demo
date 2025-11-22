@@ -195,6 +195,9 @@ async function verifyNightoutLogsForDay() {
           continue;
         }
 
+        const currentInoutVal = student.INOUT || student['IN-OUT'] || null;
+        const normalizedCurrent = (typeof currentInoutVal === 'string') ? currentInoutVal.trim().toUpperCase() : (currentInoutVal || '');
+
         const currentLastPunch = student.LastPunchDate || student['Last Punch Date'] || null;
         if (!currentLastPunch) {
           console.warn(`cronNightoutVerifier: No LastPunchDate for CVUE ${cvue}, skipping log ${nlog.id}`);
@@ -203,8 +206,8 @@ async function verifyNightoutLogsForDay() {
 
         const punchDate = new Date(currentLastPunch);
 
-        // Condition: If punch is in late night window (student was present before midnight), delete
-        if (punchDate >= lateWindowStart && punchDate < nextStartDate) {
+        // Condition: If punch is in late night window and status is IN (student was present before midnight), delete
+        if (punchDate >= lateWindowStart && punchDate < nextStartDate && normalizedCurrent === 'IN') {
           // Condition 1: DELETE the NightoutLog (false positive due to late punch)
           await sequelize.transaction(async (tx) => {
             await nlog.destroy({ transaction: tx });
@@ -224,10 +227,10 @@ async function verifyNightoutLogsForDay() {
           }
 
           removedCount++;
-          console.log(`cronNightoutVerifier: Removed false positive log ${nlog.id} for CVUE ${cvue} (late punch at ${currentLastPunch} in window ${lateWindowStart.toISOString()} to ${nextStartDate.toISOString()})`);
+          console.log(`cronNightoutVerifier: Removed false positive log ${nlog.id} for CVUE ${cvue} (late IN punch at ${currentLastPunch} in window ${lateWindowStart.toISOString()} to ${nextStartDate.toISOString()})`);
         } else {
-          // Conditions 2 & 3: KEEP the log (punch after midnight or earlier in day)
-          console.log(`cronNightoutVerifier: Kept log ${nlog.id} for CVUE ${cvue} (punch at ${currentLastPunch} outside late window)`);
+          // Conditions 2 & 3: KEEP the log (punch after midnight or earlier in day or not IN)
+          console.log(`cronNightoutVerifier: Kept log ${nlog.id} for CVUE ${cvue} (punch at ${currentLastPunch} outside late window or status not IN: ${normalizedCurrent})`);
         }
       } catch (inner) {
         console.error(`cronNightoutVerifier: Error processing log ${nlog.id}`, inner);
