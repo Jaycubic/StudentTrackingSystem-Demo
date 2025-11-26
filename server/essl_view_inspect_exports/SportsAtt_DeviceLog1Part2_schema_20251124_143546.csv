@@ -1,0 +1,11 @@
+ordinal,column_name,data_type,max_length,is_nullable
+1,CoachName,nvarchar,50,YES
+2,SportsCourse,nvarchar,50,YES
+3,StuNum,nchar,10,YES
+4,StudentName,nvarchar,50,YES
+5,Day,nvarchar,50,YES
+6,Date,nvarchar,50,YES
+7,PunchTime,char,5,YES
+8,PresentAbsent,varchar,1,NO
+9,Today,varchar,10,YES
+10,TimeSlot,nvarchar,50,YES

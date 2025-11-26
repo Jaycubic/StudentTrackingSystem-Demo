@@ -46,23 +46,25 @@ const MotionCard = motion(Card);
 
 function StatCard({ title, stat, icon, color }) {
   const bgColor = useColorModeValue('white', 'gray.800');
-  const textColor = useColorModeValue(color, color);
+  const titleTextColor = useColorModeValue('gray.600', 'gray.400');
+  const statTextColor = useColorModeValue(color, color);
+  const iconBg = useColorModeValue('gray.100', 'gray.700');
   return (
     <MotionCard
       bg={bgColor}
       border="1px solid"
-      borderColor="#304945"
+      borderColor={useColorModeValue('#e5e7eb', 'gray.600')}
       whileHover={{ y: -5 }}
       transition={{ duration: 0.2 }}
     >
       <CardBody>
         <HStack spacing={4}>
-          <Box p={3} bg="gray.100" borderRadius="lg">
-            <Icon as={icon} boxSize={6} color={color} />
+          <Box p={3} bg={iconBg} borderRadius="lg">
+            <Icon as={icon} boxSize={6} color={statTextColor} />
           </Box>
           <Box flex={1}>
-            <Text fontSize="sm" color={textColor}>{title}</Text>
-            <Text fontSize="2xl" fontWeight="bold" color={textColor}>{stat}</Text>
+            <Text fontSize="sm" color={titleTextColor}>{title}</Text>
+            <Text fontSize="2xl" fontWeight="bold" color={statTextColor}>{stat}</Text>
           </Box>
         </HStack>
       </CardBody>
@@ -123,9 +125,14 @@ function Dashboard() {
     border: '#e5e7eb',
   };
 
+  const textColor = useColorModeValue(COLORS.textPrimary, 'white');
+  const cardBg = useColorModeValue('white', 'gray.800');
+  const cardBorder = useColorModeValue(COLORS.border, 'gray.600');
+  const lightBg = useColorModeValue(COLORS.lightBg, 'gray.700');
+
   const MotionTr = motion(Tr);
 
-  const renderSmallTable = (data, columns, maxRows = 4, headerColor) => (
+  const renderSmallTable = (data, columns, maxRows = 4, headerColor, tableTextColor) => (
     <Box overflowX="auto">
       <ChakraTable size="sm" width="100%">
         <Thead>
@@ -154,7 +161,7 @@ function Dashboard() {
               transition={{ duration: 0.3 }}
             >
               {Object.values(row).map((cell, cellIndex) => (
-                <Td key={cellIndex} textAlign="center" whiteSpace="nowrap">{cell}</Td>
+                <Td key={cellIndex} textAlign="center" whiteSpace="nowrap" color={tableTextColor}>{cell}</Td>
               ))}
             </MotionTr>
           ))}
@@ -163,9 +170,9 @@ function Dashboard() {
     </Box>
   );
 
-  const renderFullTable = (data, columns, grandTotal = null, headerColor) => (
+  const renderFullTable = (data, columns, grandTotal = null, headerColor, tableTextColor) => (
     <ChakraTable>
-      <Thead position="sticky" top={0} bg={COLORS.white} zIndex={1}>
+      <Thead position="sticky" top={0} bg={cardBg} zIndex={1}>
         <Tr>
           {columns.map((col, index) => (
             <Th
@@ -191,21 +198,90 @@ function Dashboard() {
             transition={{ duration: 0.3 }}
           >
             {Object.values(row).map((cell, cellIndex) => (
-              <Td key={cellIndex} textAlign="center" whiteSpace="nowrap">{cell}</Td>
+              <Td key={cellIndex} textAlign="center" whiteSpace="nowrap" color={tableTextColor}>{cell}</Td>
             ))}
           </MotionTr>
         ))}
         {grandTotal && (
-          <Tr bg={COLORS.lightBg}>
-            <Td textAlign="center"><strong>Grand Total</strong></Td>
+          <Tr bg={lightBg}>
+            <Td textAlign="center" color={tableTextColor}><strong>Grand Total</strong></Td>
             {Object.values(grandTotal).map((total, index) => (
-              <Td key={index} textAlign="center"><strong>{total}</strong></Td>
+              <Td key={index} textAlign="center" color={tableTextColor}><strong>{total}</strong></Td>
             ))}
           </Tr>
         )}
       </Tbody>
     </ChakraTable>
   );
+
+  const chartOptions = {
+    maintainAspectRatio: false,
+    responsive: true,
+    plugins: {
+      legend: { position: 'top', labels: { color: textColor } },
+      title: { display: false },
+    },
+    scales: {
+      x: {
+        ticks: {
+          color: textColor,
+          maxRotation: 45,
+          minRotation: 45,
+          font: { size: 12 },
+          autoSkip: false
+        },
+        title: {
+          display: true,
+          text: 'Batch',
+          color: textColor,
+        },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { color: textColor, stepSize: 1 },
+        title: {
+          display: true,
+          text: 'Student Count',
+          color: textColor,
+        },
+      },
+    },
+  };
+
+  const cityChartOptions = {
+    ...chartOptions,
+    scales: {
+      ...chartOptions.scales,
+      x: {
+        ...chartOptions.scales.x,
+        title: {
+          display: true,
+          text: 'HomeTown',
+          color: textColor,
+        },
+      },
+    },
+  };
+
+  const stackedChartOptions = {
+    ...chartOptions,
+    scales: {
+      ...chartOptions.scales,
+      x: {
+        ...chartOptions.scales.x,
+        stacked: true,
+        title: {
+          display: true,
+          text: 'Batch',
+          color: textColor,
+        },
+      },
+      y: {
+        ...chartOptions.scales.y,
+        stacked: true
+      },
+    },
+  };
 
   const genderChartData = {
     labels: genderBatchCount.data.map((item) => item.batch),
@@ -279,75 +355,6 @@ function Dashboard() {
     ],
   };
 
-  const chartOptions = {
-    maintainAspectRatio: false,
-    responsive: true,
-    plugins: {
-      legend: { position: 'top', labels: { color: COLORS.textPrimary } },
-      title: { display: false },
-    },
-    scales: {
-      x: {
-        ticks: {
-          color: COLORS.textPrimary,
-          maxRotation: 45,
-          minRotation: 45,
-          font: { size: 12 },
-          autoSkip: false
-        },
-        title: {
-          display: true,
-          text: 'Batch',
-          color: COLORS.textPrimary,
-        },
-      },
-      y: {
-        beginAtZero: true,
-        ticks: { color: COLORS.textPrimary, stepSize: 1 },
-        title: {
-          display: true,
-          text: 'Student Count',
-          color: COLORS.textPrimary,
-        },
-      },
-    },
-  };
-
-  const cityChartOptions = {
-    ...chartOptions,
-    scales: {
-      ...chartOptions.scales,
-      x: {
-        ...chartOptions.scales.x,
-        title: {
-          display: true,
-          text: 'HomeTown',
-          color: COLORS.textPrimary,
-        },
-      },
-    },
-  };
-
-  const stackedChartOptions = {
-    ...chartOptions,
-    scales: {
-      ...chartOptions.scales,
-      x: {
-        ...chartOptions.scales.x,
-        stacked: true,
-        title: {
-          display: true,
-          text: 'Batch',
-          color: COLORS.textPrimary,
-        },
-      },
-      y: {
-        ...chartOptions.scales.y,
-        stacked: true
-      },
-    },
-  };
-
   return (
     <Box p={8}>
       <PageHeader
@@ -383,9 +390,9 @@ function Dashboard() {
 
       <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={6}>
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
@@ -393,7 +400,7 @@ function Dashboard() {
             <HStack>
               <Icon as={UserGroupIcon} boxSize={8} color={COLORS.primary} />
               <VStack align="start">
-                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Gender-wise Count</Text>
+                <Text fontSize="lg" fontWeight="bold" color={textColor}>Gender-wise Count</Text>
                 <Text fontSize="2xl" fontWeight="bold" color={COLORS.primary}>{totalStudents}</Text>
               </VStack>
             </HStack>
@@ -411,15 +418,16 @@ function Dashboard() {
               genderBatchCount.data.map(({ batch, female, male, total }) => ({ batch, female, male, total })),
               ['Batch', 'Female', 'Male', 'Total'],
               4,
-              COLORS.primary
+              COLORS.primary,
+              textColor
             )}
           </CardBody>
         </MotionCard>
 
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
@@ -427,7 +435,7 @@ function Dashboard() {
             <HStack>
               <Icon as={BuildingOfficeIcon} boxSize={8} color={COLORS.accent} />
               <VStack align="start">
-                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>RC-wise Count</Text>
+                <Text fontSize="lg" fontWeight="bold" color={textColor}>RC-wise Count</Text>
                 <Text fontSize="2xl" fontWeight="bold" color={COLORS.accent}>{rcFilledCount}</Text>
               </VStack>
             </HStack>
@@ -445,15 +453,16 @@ function Dashboard() {
               rcCount.map(({ rcName, count }) => ({ rcName, count })),
               ['RC Name', 'Student Count'],
               4,
-              COLORS.accent
+              COLORS.accent,
+              textColor
             )}
           </CardBody>
         </MotionCard>
 
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
@@ -461,7 +470,7 @@ function Dashboard() {
             <HStack>
               <Icon as={MapPinIcon} boxSize={8} color={COLORS.secondary} />
               <VStack align="start">
-                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>HomeTown-wise Count</Text>
+                <Text fontSize="lg" fontWeight="bold" color={textColor}>HomeTown-wise Count</Text>
                 <Text fontSize="2xl" fontWeight="bold" color={COLORS.secondary}>{cityWithHighest.count}</Text>
               </VStack>
             </HStack>
@@ -479,15 +488,16 @@ function Dashboard() {
               cityCount.map(({ homeTown, count }) => ({ homeTown, count })),
               ['HomeTown', 'Student Count'],
               4,
-              COLORS.secondary
+              COLORS.secondary,
+              textColor
             )}
           </CardBody>
         </MotionCard>
 
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
@@ -495,7 +505,7 @@ function Dashboard() {
             <HStack>
               <Icon as={CheckCircleIcon} boxSize={8} color={COLORS.warning} />
               <VStack align="start">
-                <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>IN/OUT Count</Text>
+                <Text fontSize="lg" fontWeight="bold" color={textColor}>IN/OUT Count</Text>
                 <Text fontSize="2xl" fontWeight="bold" color={COLORS.warning}>
                   {inOutCount.find((item) => item.inOut === 'IN')?.count || 0}
                 </Text>
@@ -515,7 +525,8 @@ function Dashboard() {
               inOutBatchCount.data.map(({ batch, in: inCount, out, total }) => ({ batch, in: inCount, out, total })),
               ['Batch', 'IN', 'OUT', 'Total'],
               4,
-              COLORS.warning
+              COLORS.warning,
+              textColor
             )}
           </CardBody>
         </MotionCard>
@@ -523,14 +534,14 @@ function Dashboard() {
 
       <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6} mt={6}>
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
           <CardHeader position="relative">
-            <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Gender Distribution by Batch (Top 5)</Text>
+            <Text fontSize="lg" fontWeight="bold" color={textColor}>Gender Distribution by Batch (Top 5)</Text>
             <IconButton
               aria-label="View full graph"
               icon={<Icon as={ArrowsPointingOutIcon} />}
@@ -548,14 +559,14 @@ function Dashboard() {
         </MotionCard>
 
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
           <CardHeader position="relative">
-            <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>Students by HomeTown (Top 5)</Text>
+            <Text fontSize="lg" fontWeight="bold" color={textColor}>Students by HomeTown (Top 5)</Text>
             <IconButton
               aria-label="View full graph"
               icon={<Icon as={ArrowsPointingOutIcon} />}
@@ -575,14 +586,14 @@ function Dashboard() {
 
       <SimpleGrid columns={1} spacing={6} mt={6}>
         <MotionCard
-          bg={COLORS.white}
+          bg={cardBg}
           border="1px solid"
-          borderColor={COLORS.border}
+          borderColor={cardBorder}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.2 }}
         >
           <CardHeader>
-            <Text fontSize="lg" fontWeight="bold" color={COLORS.textPrimary}>IN/OUT Distribution by Batch (Stacked)</Text>
+            <Text fontSize="lg" fontWeight="bold" color={textColor}>IN/OUT Distribution by Batch (Stacked)</Text>
           </CardHeader>
           <CardBody>
             <Box height="300px">
@@ -594,7 +605,7 @@ function Dashboard() {
 
       <Modal isOpen={genderModal.isOpen} onClose={genderModal.onClose} size="xl">
         <ModalOverlay />
-        <ModalContent maxHeight="80vh" overflowY="auto">
+        <ModalContent maxHeight="80vh" overflowY="auto" bg={cardBg}>
           <ModalHeader color={COLORS.primary}>Gender-wise Student Count</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -602,7 +613,8 @@ function Dashboard() {
               genderBatchCount.data.map(({ batch, female, male, total }) => ({ batch, female, male, total })),
               ['Batch', 'Female', 'Male', 'Total'],
               genderBatchCount.grandTotal,
-              COLORS.primary
+              COLORS.primary,
+              textColor
             )}
           </ModalBody>
           <ModalFooter>
@@ -613,7 +625,7 @@ function Dashboard() {
 
       <Modal isOpen={rcModal.isOpen} onClose={rcModal.onClose} size="xl">
         <ModalOverlay />
-        <ModalContent maxHeight="80vh" overflowY="auto">
+        <ModalContent maxHeight="80vh" overflowY="auto" bg={cardBg}>
           <ModalHeader color={COLORS.accent}>RC-wise Student Count</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -621,7 +633,8 @@ function Dashboard() {
               rcCount.map(({ rcName, count }) => ({ rcName, count })),
               ['RC Name', 'Student Count'],
               null,
-              COLORS.accent
+              COLORS.accent,
+              textColor
             )}
           </ModalBody>
           <ModalFooter>
@@ -632,7 +645,7 @@ function Dashboard() {
 
       <Modal isOpen={cityModal.isOpen} onClose={cityModal.onClose} size="xl">
         <ModalOverlay />
-        <ModalContent maxHeight="80vh" overflowY="auto">
+        <ModalContent maxHeight="80vh" overflowY="auto" bg={cardBg}>
           <ModalHeader color={COLORS.secondary}>HomeTown-wise Student Count</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -640,7 +653,8 @@ function Dashboard() {
               cityCount.map(({ homeTown, count }) => ({ homeTown, count })),
               ['HomeTown', 'Student Count'],
               null,
-              COLORS.secondary
+              COLORS.secondary,
+              textColor
             )}
           </ModalBody>
           <ModalFooter>
@@ -651,7 +665,7 @@ function Dashboard() {
 
       <Modal isOpen={inOutModal.isOpen} onClose={inOutModal.onClose} size="xl">
         <ModalOverlay />
-        <ModalContent maxHeight="80vh" overflowY="auto">
+        <ModalContent maxHeight="80vh" overflowY="auto" bg={cardBg}>
           <ModalHeader color={COLORS.warning}>Batch-wise IN/OUT Count</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -665,7 +679,8 @@ function Dashboard() {
               })),
               ['Batch', 'IN', 'OUT', 'NO PUNCH', 'Total'],
               inOutBatchCount.grandTotal,
-              COLORS.warning
+              COLORS.warning,
+              textColor
             )}
           </ModalBody>
           <ModalFooter>
@@ -676,7 +691,7 @@ function Dashboard() {
 
       <Modal isOpen={genderGraphModal.isOpen} onClose={genderGraphModal.onClose} size="xl">
         <ModalOverlay />
-        <ModalContent maxHeight="80vh" overflowY="auto">
+        <ModalContent maxHeight="80vh" overflowY="auto" bg={cardBg}>
           <ModalHeader color={COLORS.primary}>Full Gender Distribution by Batch</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -692,7 +707,7 @@ function Dashboard() {
 
       <Modal isOpen={cityGraphModal.isOpen} onClose={cityGraphModal.onClose} size="xl">
         <ModalOverlay />
-        <ModalContent maxHeight="80vh" overflowY="auto">
+        <ModalContent maxHeight="80vh" overflowY="auto" bg={cardBg}>
           <ModalHeader color={COLORS.secondary}>Full Students by HomeTown</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -711,7 +726,7 @@ function Dashboard() {
                 options={cityChartOptions}
               />
             </Box>
-            <Text fontSize="sm" color={COLORS.textSecondary} mt={2}>
+            <Text fontSize="sm" color={useColorModeValue(COLORS.textSecondary, 'gray.400')} mt={2}>
               Note: Cities with student count values less than 20 are not shown on this graph.
             </Text>
           </ModalBody>
