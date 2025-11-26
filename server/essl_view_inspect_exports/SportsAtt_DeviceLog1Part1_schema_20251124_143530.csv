@@ -1,8 +1,0 @@
-ordinal,column_name,data_type,max_length,is_nullable
-1,ID,nvarchar,50,NO
-2,StudentName,nvarchar,50,YES
-3,PunchDate,varchar,10,YES
-4,PunchTime,char,5,YES
-5,WeekDay,nvarchar,30,YES
-6,PA,varchar,1,NO
-7,StuNum,nvarchar,255,YES

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Table,
@@ -54,7 +54,6 @@ import {
 } from '@heroicons/react/24/outline';
 import { TableVirtuoso } from 'react-virtuoso';
 import ParentInfoService from '../services/ParentInfoService';
-
 function ParentInfo() {
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -88,9 +87,7 @@ function ParentInfo() {
   const gradientBg = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)';
   const titleColor = useColorModeValue('gray.700', 'white');
   const hoverBg = useColorModeValue('gray.50', 'gray.700');
-
   const hasFilters = columnFilters.rcName.length > 0;
-
   // Debounced search
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -98,12 +95,10 @@ function ParentInfo() {
     }, 500);
     return () => clearTimeout(timer);
   }, [searchInput]);
-
   // Reset page to 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [globalFilters, columnFilters, sortField, sortDir]);
-
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
@@ -135,7 +130,6 @@ function ParentInfo() {
     };
     fetchData();
   }, [currentPage, globalFilters, columnFilters, sortField, sortDir]);
-
   const handleEditClick = (student) => {
     setSelectedStudent(student);
     setEditForm({
@@ -149,7 +143,6 @@ function ParentInfo() {
     });
     onOpen();
   };
-
   const handleSubmit = async () => {
     try {
       await ParentInfoService.updateStudent(selectedStudent.id, editForm);
@@ -173,21 +166,17 @@ function ParentInfo() {
       });
     }
   };
-
   const goToPreviousPage = () => {
     if (currentPage > 1) setCurrentPage(currentPage - 1);
   };
-
   const goToNextPage = () => {
     if (currentPage < totalPages) setCurrentPage(currentPage + 1);
   };
-
   const handleCheckboxChange = (column, val, isChecked) => {
     setLoadingFilters(prev => ({
       ...prev,
       [column]: { ...prev[column], [val || 'blank']: true }
     }));
-
     setColumnFilters(prev => {
       const current = [...(prev[column] || [])];
       if (isChecked) {
@@ -199,21 +188,17 @@ function ParentInfo() {
       return { ...prev, [column]: current };
     });
   };
-
   const handleSort = (column, dir) => {
     setSortField(column);
     setSortDir(dir);
   };
-
   const FilterPopoverContent = ({ column }) => {
     const [filterText, setFilterText] = useState('');
     const [filteredValues, setFilteredValues] = useState([]);
     const [blanksMatch, setBlanksMatch] = useState(true);
-
     useEffect(() => {
       const lcFilter = filterText.toLowerCase();
       setBlanksMatch(filterText === '' || '(blank)'.toLowerCase().includes(lcFilter));
-
       const timer = setTimeout(async () => {
         try {
           const vals = await ParentInfoService.getUnique(column, filterText);
@@ -223,10 +208,8 @@ function ParentInfo() {
           console.error(`Error fetching filtered unique for ${column}:`, error);
         }
       }, 300);
-
       return () => clearTimeout(timer);
     }, [filterText, column]);
-
     const handleSelectAll = () => {
       const loadObj = filteredValues.reduce((acc, val) => ({ ...acc, [val]: true }), {});
       if (blanksMatch) loadObj['blank'] = true;
@@ -235,14 +218,12 @@ function ParentInfo() {
       if (blanksMatch) fullFiltered.push('');
       setColumnFilters(prev => ({ ...prev, [column]: fullFiltered }));
     };
-
     const handleClear = () => {
       const current = columnFilters[column] || [];
       const loadObj = current.reduce((acc, val) => ({ ...acc, [val || 'blank']: true }), {});
       setLoadingFilters(prev => ({ ...prev, [column]: loadObj }));
       setColumnFilters(prev => ({ ...prev, [column]: [] }));
     };
-
     return (
       <VStack align="stretch" spacing={2}>
         <Button size="sm" onClick={() => handleSort(column, 'asc')}>Sort A to Z</Button>
@@ -275,7 +256,6 @@ function ParentInfo() {
       </VStack>
     );
   };
-
   const renderFilterPopover = (column) => (
     <Popover placement="bottom-end">
       <PopoverTrigger>
@@ -291,7 +271,6 @@ function ParentInfo() {
       </Portal>
     </Popover>
   );
-
   return (
     <Box p={8}>
       <Card variant="outline" bg={bgColor} overflow="hidden">
@@ -306,7 +285,6 @@ function ParentInfo() {
                 Manage student parent records
               </Text>
             </Box>
-
             <ButtonGroup isAttached>
               <IconButton
                 icon={<ChevronLeftIcon className="h-5 w-5" />}
@@ -325,7 +303,6 @@ function ParentInfo() {
               />
             </ButtonGroup>
           </Flex>
-
           {/* Controls */}
           <Flex justify="space-between" align="center" mb={4}>
             <HStack spacing={2}>
@@ -352,12 +329,10 @@ function ParentInfo() {
               )}
             </HStack>
           </Flex>
-
           <Text color={textColor} fontSize="sm" mb={4}>
             Showing {students.length} of {totalCount} students
           </Text>
         </Box>
-
         {/* Students Table */}
         <Box>
           {displayMode === 'desktop' ? (
@@ -566,5 +541,4 @@ function ParentInfo() {
     </Box>
   );
 }
-
 export default ParentInfo;
