@@ -23,6 +23,7 @@ const { startNightoutBackupCron } = require('./service/cronNightoutBackup');
 const { startNightoutReportCleanup } = require('./service/cronNightoutReportCleanup');
 const startFlagCron = require('./service/cronFlag'); 
 const { startNightoutVerifierCron } = require('./service/cronNightoutVerifier');
+const { startNightoutDeduplicator } = require('./service/cronNightoutDeduplicator');
 // Import syncAttendance service
 //const syncAttendance = require("./service/syncAttendance");
 
@@ -151,6 +152,7 @@ const startServer = async () => {
     startNightoutReportCleanup();
     startFlagCron(); 
     startNightoutVerifierCron();
+    startNightoutDeduplicator();
 
     // Cleanup old PDFs at midnight every day
     const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';

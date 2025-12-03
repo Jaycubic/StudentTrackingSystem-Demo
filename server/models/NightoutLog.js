@@ -13,6 +13,7 @@ const NightoutLog = sequelize.define('NightoutLog', {
   cvueStudentNumber: {
     type: DataTypes.BIGINT,
     allowNull: true,
+    unique: true,
     field: 'CVUE Student Number'
   },
   batch: {
