@@ -191,25 +191,19 @@ async function getNightoutLogs(req, res) {
     }
 
     const joinSQL = `
-      LEFT JOIN \`email_logs\` AS el ON el.id = (
-        SELECT sub_el.id FROM \`email_logs\` AS sub_el
+      LEFT JOIN \`email_logs\` AS el ON el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\`
+      AND el.\`sent_at\` = (
+        SELECT MAX(\`sent_at\`) FROM \`email_logs\` AS sub_el
         WHERE sub_el.\`nightout_log_id\` = \`NightoutLogs\`.\`id\`
-        ORDER BY sub_el.\`sent_at\` DESC, sub_el.id DESC
-        LIMIT 1
       )
     `;
 
-    let emailWhereParts = [];
     if (emailStatus === 'success') {
-      emailWhereParts.push('el.`success` = 1');
+      whereParts.push('el.`success` = 1');
     } else if (emailStatus === 'failed') {
-      emailWhereParts.push('el.`success` = 0');
+      whereParts.push('el.`success` = 0');
     } else if (emailStatus === 'notsent') {
-      emailWhereParts.push('el.id IS NULL');
-    }
-
-    if (emailWhereParts.length > 0) {
-      whereParts.push(`(${emailWhereParts.join(' OR ')})`);
+      whereParts.push('el.`success` IS NULL');
     }
 
     const whereSQL = whereParts.join(' AND ');
