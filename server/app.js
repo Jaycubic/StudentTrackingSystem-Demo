@@ -25,6 +25,7 @@ const startFlagCron = require('./service/cronFlag');
 const { startNightoutVerifierCron } = require('./service/cronNightoutVerifier');
 const { startNightoutDeduplicator } = require('./service/cronNightoutDeduplicator');
 const { startEmailLogDeduplicator } = require('./service/cronEmailLogDeduplicator');
+
 // Import syncAttendance service
 //const syncAttendance = require("./service/syncAttendance");
 
@@ -155,6 +156,7 @@ const startServer = async () => {
     startNightoutVerifierCron();
     startNightoutDeduplicator();
     startEmailLogDeduplicator();
+    startEmailLogDeduplicator().catch(e => console.error('Failed to start EmailLog deduplicator:', e));
 
     // Cleanup old PDFs at midnight every day
     const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
