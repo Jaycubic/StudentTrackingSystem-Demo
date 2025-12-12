@@ -54,8 +54,8 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
         top="50%"
         left="50%"
         transform="translate(-50%, -50%)"
-        width="48px"
-        height="48px"
+        width="40px"
+        height="40px"
         zIndex="0"
         borderRadius="full"
         bg="white"
@@ -68,8 +68,8 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
           top: '50%',
           left: '50%',
           transform: 'translate(-50%, -50%)',
-          width: '44px',
-          height: '44px',
+          width: '36px',
+          height: '36px',
           borderRadius: 'full',
           border: '2px solid',
           borderColor: useColorModeValue('blue.200', 'purple.200'),
