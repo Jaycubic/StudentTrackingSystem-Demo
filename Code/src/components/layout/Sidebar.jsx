@@ -40,14 +40,12 @@ import {
   DocumentTextIcon,
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef } from 'react'
 import { Portal } from '@chakra-ui/react'
 import Logo from '../../assets/img/FLAME.png'
-
 // Curved Selector Component with organic rounded right corners
 const ActiveSelector = ({ isActive, isCollapsed }) => {
   if (!isActive) return null;
-
   if (isCollapsed) {
     // Circular selector for collapsed state
     return (
@@ -63,7 +61,7 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
         bg="white"
         boxShadow="0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)"
         backdropFilter="blur(20px)"
-        transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+        transition="all 0.24s ease-out"
         _before={{
           content: '""',
           position: 'absolute',
@@ -80,28 +78,27 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
       />
     );
   }
-
   return (
     <Box
       position="absolute"
       top="0"
       left="-4px"
-      right="-40px"
+      right="-44px"
       bottom="0"
       zIndex="0"
-      borderRadius="28px 60px 60px 28px" // More curved right corners
+      borderRadius="28px 44px 44px 28px" // More organic curve on right side
       bg="white"
       boxShadow="0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)"
       backdropFilter="blur(20px)"
-      transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+      transition="all 0.24s ease-out"
       _before={{
         content: '""',
         position: 'absolute',
         top: '50%',
-        right: '-16px',
+        right: '-20px',
         transform: 'translateY(-50%)',
-        width: '32px',
-        height: '32px',
+        width: '40px',
+        height: '40px',
         borderRadius: '50%',
         bg: 'white',
         boxShadow: '0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)',
@@ -110,24 +107,23 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
         content: '""',
         position: 'absolute',
         top: '50%',
-        right: '-16px',
+        right: '-20px',
         transform: 'translateY(-50%)',
-        width: '28px',
-        height: '28px',
+        width: '36px',
+        height: '36px',
         borderRadius: '50%',
         bg: 'white',
       }}
     />
   );
 };
-
-// Memoized NavItem Content Component
-const NavItemContent = React.memo(({ item, isActive, isCollapsed, iconSize, fontSize, isSecondary }) => {
+// Compact NavItem Content
+const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSecondary }) => {
   const textColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
   const iconColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
   const activeTextColor = useColorModeValue('blue.700', 'purple.700');
   const activeIconColor = useColorModeValue('blue.700', 'purple.700');
-  
+ 
   return (
     <Flex
       align="center"
@@ -135,7 +131,7 @@ const NavItemContent = React.memo(({ item, isActive, isCollapsed, iconSize, font
       px={isCollapsed ? 0 : 3}
       py={2}
       rounded="lg"
-      transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+      transition="all 0.24s ease-out"
       transform={isActive ? 'scale(1.02)' : 'scale(1)'}
       _hover={{
         transform: isCollapsed ? 'scale(1.08)' : 'scale(1.04)',
@@ -153,7 +149,7 @@ const NavItemContent = React.memo(({ item, isActive, isCollapsed, iconSize, font
         as={item.icon}
         boxSize={iconSize}
         color={isActive ? activeIconColor : iconColor}
-        transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+        transition="all 0.24s ease-out"
         strokeWidth={isActive ? 2.2 : 1.8}
         zIndex="1"
       />
@@ -163,7 +159,7 @@ const NavItemContent = React.memo(({ item, isActive, isCollapsed, iconSize, font
           fontSize={fontSize}
           fontWeight={isActive ? "bold" : "medium"}
           color={isActive ? activeTextColor : textColor}
-          transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+          transition="all 0.24s ease-out"
           textOverflow="ellipsis"
           overflow="hidden"
           letterSpacing={isActive ? '0.02em' : 'normal'}
@@ -174,92 +170,7 @@ const NavItemContent = React.memo(({ item, isActive, isCollapsed, iconSize, font
       )}
     </Flex>
   );
-});
-
-NavItemContent.displayName = 'NavItemContent';
-
-// Memoized NavItem Component
-const NavItem = React.memo(({ 
-  item, 
-  isSecondary = false, 
-  onClose, 
-  isCollapsed, 
-  iconSize, 
-  fontSize,
-  currentPath 
-}) => {
-  const isActive = currentPath === item.href;
-  
-  const handleClick = (e) => {
-    if (item.onClick) {
-      item.onClick();
-      onClose?.();
-      return;
-    }
-    
-    // Prevent default only if we're going to handle scroll
-    e.preventDefault();
-    
-    // Close mobile drawer if open
-    onClose?.();
-    
-    // Smooth navigation with scroll reset
-    setTimeout(() => {
-      // Navigate to the new route
-      window.location.href = item.href;
-    }, 320); // Match transition duration
-  };
-  
-  if (item.onClick) {
-    return (
-      <Box
-        as="button"
-        w="full"
-        onClick={handleClick}
-        position="relative"
-        my="0.5"
-        overflow="visible"
-      >
-        <NavItemContent
-          item={item}
-          isActive={false}
-          isCollapsed={isCollapsed}
-          iconSize={iconSize}
-          fontSize={fontSize}
-          isSecondary={isSecondary}
-        />
-      </Box>
-    );
-  }
-  
-  return (
-    <Box
-      as="a"
-      href={item.href}
-      className="w-full"
-      onClick={handleClick}
-      position="relative"
-      my="0.5"
-      overflow="visible"
-      _hover={{ textDecoration: 'none' }}
-    >
-      <Box position="relative">
-        <ActiveSelector isActive={isActive} isCollapsed={isCollapsed} />
-        <NavItemContent
-          item={item}
-          isActive={isActive}
-          isCollapsed={isCollapsed}
-          iconSize={iconSize}
-          fontSize={fontSize}
-          isSecondary={isSecondary}
-        />
-      </Box>
-    </Box>
-  );
-});
-
-NavItem.displayName = 'NavItem';
-
+};
 function Sidebar() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -268,26 +179,28 @@ function Sidebar() {
   const isDesktop = useBreakpointValue({ base: false, md: true })
   const [isCollapsed, setIsCollapsed] = useState(isDesktop)
   const timeoutRef = useRef(null)
-  const scrollContainerRef = useRef(null)
-  
+ 
+  const containerRef = useRef(null)
+  const scrollRef = useRef(null)
+ 
   // Responsive values
-  const sidebarWidth = useBreakpointValue({ base: '64px', md: '200px', lg: '220px' })
+  const sidebarWidth = useBreakpointValue({ base: '64px', md: '200px', lg: '220px' }) // Slightly narrower
   const collapsedWidth = useBreakpointValue({ base: '64px', md: '64px', lg: '68px' })
   const iconSize = useBreakpointValue({ base: '20px', md: '20px', lg: '22px' })
-  const fontSize = useBreakpointValue({ base: '12px', md: '13px' })
-  const spacing = useBreakpointValue({ base: 1, md: 1.5, lg: 2 })
-  const logoSize = useBreakpointValue({ base: '32px', md: '48px', lg: '56px' })
-  const paddingX = useBreakpointValue({ base: 1, md: 2, lg: 3 })
+  const fontSize = useBreakpointValue({ base: '12px', md: '13px' }) // Slightly smaller
+  const spacing = useBreakpointValue({ base: 1, md: 1.5, lg: 2 }) // Reduced spacing
+  const logoSize = useBreakpointValue({ base: '32px', md: '48px', lg: '56px' }) // Smaller logo
+  const paddingX = useBreakpointValue({ base: 1, md: 2, lg: 3 }) // Reduced padding
   const margin = useBreakpointValue({ base: 3, md: 4, lg: 6 })
-  
+ 
   // Glassmorphism background
   const sidebarBg = useColorModeValue(
     'linear-gradient(135deg, rgba(30, 58, 138, 0.98) 0%, rgba(59, 130, 246, 0.98) 100%)',
     'linear-gradient(135deg, rgba(88, 28, 135, 0.98) 0%, rgba(236, 72, 153, 0.98) 100%)'
   )
-  
+ 
   const borderColor = useColorModeValue('blue.800/30', 'pink.600/30')
-  
+ 
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
     { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin', 'RC', 'Council', 'user', 'AdminLite'] },
@@ -307,173 +220,206 @@ function Sidebar() {
     { name: 'Report Day Dashboard', href: '/report-day-dashboard', icon: ChartBarIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Documentation & License', href: '/profile', icon: DocumentTextIcon, roles: ['admin', 'RC', 'user', 'AdminLite', 'Council'] },
   ]
-  
-  // Memoize navigation arrays to prevent re-renders
-  const mainNavigation = useMemo(() => 
-    allNavigation.filter(item => item.roles.includes(user?.role)), 
-    [user?.role]
-  );
-  
-  const secondaryNavigation = useMemo(() => 
-    [
-      { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
-      { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { 
-        authService.logout(); 
-        navigate('/login'); 
-      }, roles: ['admin', 'RC', 'user'] },
-    ].filter(item => item.roles.includes(user?.role)), 
-    [user?.role, navigate]
-  );
-  
-  // Scroll to top when active item changes (smooth)
-  useEffect(() => {
-    if (scrollContainerRef.current) {
-      // Smooth scroll to top
-      scrollContainerRef.current.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      });
-    }
-  }, [location.pathname]); // Only when route changes
-  
-  const SidebarContent = ({ onClose: onDrawerClose = () => {}, isMobile = false }) => {
-    const currentPath = location.pathname;
-    
-    return (
-      <Box
-        bg={sidebarBg}
-        backdropFilter="blur(12px)"
-        color="white"
-        py={spacing}
-        px={isCollapsed && !isMobile ? 1 : paddingX}
-        position="relative"
-        transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
-        w={isCollapsed && !isMobile ? collapsedWidth : sidebarWidth}
-        borderRadius="28px"
-        boxShadow="xl"
-        border="1px solid"
-        borderColor={borderColor}
-        onMouseEnter={!isMobile ? () => {
-          if (timeoutRef.current) clearTimeout(timeoutRef.current)
-          setIsCollapsed(false)
-        } : undefined}
-        onMouseLeave={!isMobile ? () => {
-          timeoutRef.current = setTimeout(() => {
-            setIsCollapsed(true)
-          }, 1000)
-        } : undefined}
-        h="100%"
-        display="flex"
-        flexDirection="column"
-      >
-        {/* Fixed Header Section (Logo & Title) */}
-        <Box flexShrink={0} pb={3}>
-          {/* Logo */}
-          <Flex
-            justify="center"
-            align="center"
-            mb={2}
-            overflow="hidden"
-            transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
-            py={1}
-          >
-            <Image
-              boxSize={isCollapsed && !isMobile ? '28px' : logoSize}
-              src={Logo}
-              alt="FLAME Logo"
-              fallbackSrc="https://via.placeholder.com/80"
-              bg="white"
-              borderRadius="lg"
-              objectFit="contain"
-              transition="transform 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
-              _hover={{ transform: "scale(1.04)" }}
-            />
-          </Flex>
-          
-          {/* Section Title */}
-          {!(isCollapsed && !isMobile) && (
-            <Text
-              fontSize="2xs"
-              color="whiteAlpha.700"
-              textTransform="uppercase"
-              letterSpacing="wider"
-              textAlign="center"
-              px={2}
-              transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
-            >
-              Main Menu
-            </Text>
-          )}
-        </Box>
-        
-        {/* Scrollable Navigation Section */}
+ 
+  const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
+  const secondaryNavigation = [
+    { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
+    { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
+  ].filter(item => item.roles.includes(user?.role))
+ 
+  // NavItem Component
+  const NavItem = ({ item, isSecondary = false, onClose, isCollapsed, iconSize, fontSize }) => {
+    const location = useLocation()
+    const isActive = location.pathname === item.href
+   
+    const handleScrollToTop = () => {
+      if (scrollRef.current) {
+        scrollRef.current.scrollTo({
+          top: 0,
+          behavior: 'smooth'
+        });
+      }
+    };
+
+    if (item.onClick) {
+      return (
         <Box
-          ref={scrollContainerRef}
-          flex="1"
-          overflowY="auto"
-          overflowX="visible"
-          sx={{
-            scrollbarWidth: 'none',
-            msOverflowStyle: 'none',
-            '&::-webkit-scrollbar': { 
-              display: 'none',
-              width: '0px',
-              background: 'transparent',
-            },
+          as="button"
+          w="full"
+          onClick={() => { 
+            item.onClick(); 
+            onClose?.(); 
+            handleScrollToTop();
           }}
-          css={{ 
-            scrollBehavior: 'smooth',
-            WebkitOverflowScrolling: 'touch',
-          }}
+          position="relative"
+          my="0.5"
+          overflow="visible"
         >
-          <VStack spacing={0} align='stretch' minH={0}>
-            <Box>
-              {mainNavigation.map(item => (
-                <NavItem
-                  key={item.name}
-                  item={item}
-                  onClose={onDrawerClose}
-                  isCollapsed={isCollapsed && !isMobile}
-                  iconSize={iconSize}
-                  fontSize={fontSize}
-                  currentPath={currentPath}
-                />
-              ))}
-            </Box>
-            
-            <Box mt="auto" pt={2}>
-              <Divider my={2} borderColor="whiteAlpha.300" opacity="0.5" />
-              {!(isCollapsed && !isMobile) && (
-                <Text
-                  fontSize="2xs"
-                  color="whiteAlpha.700"
-                  textTransform="uppercase"
-                  letterSpacing="wider"
-                  mb={2}
-                  px={2}
-                >
-                  System
-                </Text>
-              )}
-              {secondaryNavigation.map(item => (
-                <NavItem
-                  key={item.name}
-                  item={item}
-                  isSecondary
-                  onClose={onDrawerClose}
-                  isCollapsed={isCollapsed && !isMobile}
-                  iconSize={iconSize}
-                  fontSize={fontSize}
-                  currentPath={currentPath}
-                />
-              ))}
-            </Box>
-          </VStack>
+          <NavItemContent
+            item={item}
+            isActive={false}
+            isCollapsed={isCollapsed}
+            iconSize={iconSize}
+            fontSize={fontSize}
+            isSecondary={isSecondary}
+          />
         </Box>
+      )
+    }
+   
+    return (
+      <NavLink to={item.href} className="w-full" onClick={() => { 
+        onClose?.();
+        handleScrollToTop();
+      }}>
+        <Box
+          position="relative"
+          my="0.5"
+          overflow="visible"
+        >
+          <ActiveSelector isActive={isActive} isCollapsed={isCollapsed} />
+          <NavItemContent
+            item={item}
+            isActive={isActive}
+            isCollapsed={isCollapsed}
+            iconSize={iconSize}
+            fontSize={fontSize}
+            isSecondary={isSecondary}
+          />
+        </Box>
+      </NavLink>
+    )
+  }
+ 
+  const SidebarContent = ({ onClose: onDrawerClose = () => {}, isMobile = false }) => (
+    <Box
+      ref={containerRef}
+      bg={sidebarBg}
+      backdropFilter="blur(12px)"
+      color="white"
+      py={spacing}
+      px={isCollapsed && !isMobile ? 1 : paddingX}
+      position="relative"
+      transition="all 0.28s ease-in-out"
+      w={isCollapsed && !isMobile ? collapsedWidth : sidebarWidth}
+      borderRadius="28px"
+      boxShadow="xl"
+      border="1px solid"
+      borderColor={borderColor}
+      onMouseEnter={!isMobile ? () => {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current)
+        setIsCollapsed(false)
+      } : undefined}
+      onMouseLeave={!isMobile ? () => {
+        timeoutRef.current = setTimeout(() => {
+          setIsCollapsed(true)
+        }, 1000)
+      } : undefined}
+      h="100%"
+      display="flex"
+      flexDirection="column"
+    >
+      {/* Fixed Header Section (Logo & Title) */}
+      <Box flexShrink={0} pb={3}>
+        {/* Logo */}
+        <Flex
+          justify="center"
+          align="center"
+          mb={2}
+          overflow="hidden"
+          transition="all 0.2s ease-in-out"
+          py={1}
+        >
+          <Image
+            boxSize={isCollapsed && !isMobile ? '28px' : logoSize}
+            src={Logo}
+            alt="FLAME Logo"
+            fallbackSrc="https://via.placeholder.com/80"
+            bg="white"
+            borderRadius="lg"
+            objectFit="contain"
+            transition="transform 0.2s ease-in-out"
+            _hover={{ transform: "scale(1.04)" }}
+          />
+        </Flex>
+       
+        {/* Section Title */}
+        {!(isCollapsed && !isMobile) && (
+          <Text
+            fontSize="2xs"
+            color="whiteAlpha.700"
+            textTransform="uppercase"
+            letterSpacing="wider"
+            textAlign="center"
+            px={2}
+          >
+            Main Menu
+          </Text>
+        )}
       </Box>
-    );
-  };
-  
+     
+      {/* Scrollable Navigation Section */}
+      <Box
+        ref={scrollRef}
+        flex="1"
+        overflowY="auto"
+        overflowX="visible"
+        sx={{
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+          '&::-webkit-scrollbar': {
+            display: 'none',
+            width: '0px',
+            background: 'transparent',
+          },
+        }}
+        css={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}
+      >
+        <VStack spacing={0} align='stretch' minH={0}>
+          <Box>
+            {mainNavigation.map(item => (
+              <NavItem
+                key={item.name}
+                item={item}
+                onClose={onDrawerClose}
+                isCollapsed={isCollapsed && !isMobile}
+                iconSize={iconSize}
+                fontSize={fontSize}
+              />
+            ))}
+          </Box>
+         
+          <Box mt="auto" pt={2}>
+            <Divider my={2} borderColor="whiteAlpha.300" opacity="0.5" />
+            {!(isCollapsed && !isMobile) && (
+              <Text
+                fontSize="2xs"
+                color="whiteAlpha.700"
+                textTransform="uppercase"
+                letterSpacing="wider"
+                mb={2}
+                px={2}
+              >
+                System
+              </Text>
+            )}
+            {secondaryNavigation.map(item => (
+              <NavItem
+                key={item.name}
+                item={item}
+                isSecondary
+                onClose={onDrawerClose}
+                isCollapsed={isCollapsed && !isMobile}
+                iconSize={iconSize}
+                fontSize={fontSize}
+              />
+            ))}
+          </Box>
+        </VStack>
+      </Box>
+    </Box>
+  )
+ 
   const MobileMenuButton = () => (
     <Portal>
       <IconButton
@@ -491,17 +437,17 @@ function Sidebar() {
           bg: useColorModeValue('whiteAlpha.200', 'whiteAlpha.200'),
           transform: 'scale(1.05)'
         }}
-        transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+        transition="all 0.2s ease-out"
       />
     </Portal>
   )
-  
+ 
   return (
     <>
       <MobileMenuButton />
       <Box
         as="aside"
-        transition="all 0.32s cubic-bezier(0.4, 0, 0.2, 1)"
+        transition="all 0.2s"
         w={isCollapsed ? collapsedWidth : sidebarWidth}
         display={{ base: 'none', md: 'block' }}
         m={margin}
@@ -524,5 +470,4 @@ function Sidebar() {
     </>
   )
 }
-
 export default Sidebar
