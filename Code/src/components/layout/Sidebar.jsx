@@ -49,41 +49,43 @@ import Logo from '../../assets/img/FLAME.png'
 const ActiveSelector = ({ isActive, isCollapsed }) => {
   if (!isActive || isCollapsed) return null;
 
+  const innerStroke = useColorModeValue('blue.200', 'purple.200');
+
   return (
     <Box
       position="absolute"
       top="0"
-      left="-12px"
-      right="-16px"
+      left="0"
+      right="-24px"
       bottom="0"
       zIndex="0"
       borderRadius="32px"
-      bgGradient="linear(to-r, blue.500/90, blue.400/90)"
-      _dark={{ bgGradient: 'linear(to-r, purple.600/90, pink.500/90)' }}
-      boxShadow="0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 1.5px rgba(255,255,255,0.3)"
-      backdropFilter="blur(8px)"
+      bg="white"
+      boxShadow={`0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 1.5px ${innerStroke}`}
+      backdropFilter="blur(20px)"
       transition="all 0.24s ease-out"
       css={{
         '&::after': {
           content: '""',
           position: 'absolute',
           top: '50%',
-          right: '-8px',
-          transform: 'translateY(-50%)',
-          width: '24px',
-          height: '24px',
+          right: "0",
+          transform: 'translateY(-50%) translateX(50%)',
+          width: '32px',
+          height: '32px',
           borderRadius: '50%',
-          bg: 'inherit',
-          boxShadow: 'inherit',
+          bg: 'white',
+          boxShadow: `0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 1.5px ${innerStroke}`,
+          backdropFilter: 'blur(20px)',
         },
         '&::before': {
           content: '""',
           position: 'absolute',
           top: '50%',
-          right: '-8px',
-          transform: 'translateY(-50%)',
-          width: '20px',
-          height: '20px',
+          right: "0",
+          transform: 'translateY(-50%) translateX(50%)',
+          width: '28px',
+          height: '28px',
           borderRadius: '50%',
           bg: 'whiteAlpha.200',
           backdropFilter: 'blur(4px)',
@@ -95,10 +97,10 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
 
 // Floating NavItem Content
 const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSecondary }) => {
-  const textColor = useColorModeValue('white', 'white');
+  const textColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
   const iconColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
-  const activeTextColor = 'white';
-  const activeIconColor = 'white';
+  const activeTextColor = useColorModeValue('blue.700', 'purple.700');
+  const activeIconColor = useColorModeValue('blue.700', 'purple.700');
   
   return (
     <Flex
@@ -111,7 +113,7 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
       transform={isActive ? 'scale(1.03)' : 'scale(1)'}
       _hover={{
         transform: isCollapsed ? 'scale(1.05)' : 'scale(1.04)',
-        bg: isActive ? 'transparent' : 'whiteAlpha.200',
+        bg: isActive ? 'transparent' : 'whiteAlpha.100',
       }}
       opacity={isSecondary ? 0.9 : 1}
       whiteSpace="nowrap"
