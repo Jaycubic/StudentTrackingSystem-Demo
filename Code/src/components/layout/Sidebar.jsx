@@ -17,6 +17,7 @@ import {
   useDisclosure,
   Tooltip,
   useBreakpointValue,
+  keyframes,
 } from '@chakra-ui/react'
 import {
   HomeIcon,
@@ -42,7 +43,108 @@ import {
 import { authService } from '../../services/authService'
 import { useState, useRef, useEffect } from 'react'
 import { Portal } from '@chakra-ui/react'
-import Logo from '../../assets/img/FLAME.png' // Import the logo
+import Logo from '../../assets/img/FLAME.png'
+
+// Curved Selector Component
+const ActiveSelector = ({ isActive, isCollapsed }) => {
+  if (!isActive || isCollapsed) return null;
+
+  return (
+    <Box
+      position="absolute"
+      top="0"
+      left="-12px"
+      right="-16px"
+      bottom="0"
+      zIndex="0"
+      borderRadius="32px"
+      bgGradient="linear(to-r, blue.500/90, blue.400/90)"
+      _dark={{ bgGradient: 'linear(to-r, purple.600/90, pink.500/90)' }}
+      boxShadow="0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 1.5px rgba(255,255,255,0.3)"
+      backdropFilter="blur(8px)"
+      transition="all 0.24s ease-out"
+      css={{
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          top: '50%',
+          right: '-8px',
+          transform: 'translateY(-50%)',
+          width: '24px',
+          height: '24px',
+          borderRadius: '50%',
+          bg: 'inherit',
+          boxShadow: 'inherit',
+        },
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: '50%',
+          right: '-8px',
+          transform: 'translateY(-50%)',
+          width: '20px',
+          height: '20px',
+          borderRadius: '50%',
+          bg: 'whiteAlpha.200',
+          backdropFilter: 'blur(4px)',
+        }
+      }}
+    />
+  );
+};
+
+// Floating NavItem Content
+const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSecondary }) => {
+  const textColor = useColorModeValue('white', 'white');
+  const iconColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
+  const activeTextColor = 'white';
+  const activeIconColor = 'white';
+  
+  return (
+    <Flex
+      align="center"
+      justify={isCollapsed ? 'center' : 'flex-start'}
+      px={isCollapsed ? 2 : 4}
+      py={3}
+      rounded="xl"
+      transition="all 0.24s ease-out"
+      transform={isActive ? 'scale(1.03)' : 'scale(1)'}
+      _hover={{
+        transform: isCollapsed ? 'scale(1.05)' : 'scale(1.04)',
+        bg: isActive ? 'transparent' : 'whiteAlpha.200',
+      }}
+      opacity={isSecondary ? 0.9 : 1}
+      whiteSpace="nowrap"
+      overflow="hidden"
+      position="relative"
+      zIndex="1"
+      cursor="pointer"
+    >
+      <Icon 
+        as={item.icon} 
+        boxSize={iconSize} 
+        color={isActive ? activeIconColor : iconColor} 
+        transition="all 0.24s ease-out"
+        filter={isActive ? 'drop-shadow(0 1px 2px rgba(0,0,0,0.1))' : 'none'}
+      />
+      {!isCollapsed && (
+        <Text 
+          ml={3} 
+          fontSize={fontSize} 
+          fontWeight={isActive ? "bold" : "medium"} 
+          color={isActive ? activeTextColor : textColor}
+          transition="all 0.24s ease-out"
+          textOverflow="ellipsis" 
+          overflow="hidden"
+          letterSpacing={isActive ? '0.02em' : 'normal'}
+        >
+          {item.name}
+        </Text>
+      )}
+    </Flex>
+  );
+};
+
 function Sidebar() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -50,44 +152,28 @@ function Sidebar() {
   const { isOpen, onOpen, onClose } = useDisclosure()
   const isDesktop = useBreakpointValue({ base: false, md: true })
   const [isCollapsed, setIsCollapsed] = useState(isDesktop)
-  const [selectorTop, setSelectorTop] = useState(null)
-  const [selectorHeight, setSelectorHeight] = useState(0)
-  const [selectorWidth, setSelectorWidth] = useState(0)
   const timeoutRef = useRef(null)
-  const itemRefs = useRef(new Map())
-  // Refs for container
+  
   const containerRef = useRef(null)
-  // Responsive values (using explicit px values to avoid unexpected token spacing)
-  const sidebarWidth = useBreakpointValue({ base: '64px', md: '220px', lg: '240px' }) // Non-collapsed width
+  
+  // Responsive values
+  const sidebarWidth = useBreakpointValue({ base: '64px', md: '220px', lg: '240px' })
   const collapsedWidth = useBreakpointValue({ base: '64px', md: '64px', lg: '72px' })
   const iconSize = useBreakpointValue({ base: '20px', md: '20px', lg: '24px' })
   const fontSize = useBreakpointValue({ base: '12px', md: '14px' })
   const spacing = useBreakpointValue({ base: 1, md: 2, lg: 3 })
   const logoSize = useBreakpointValue({ base: '36px', md: '64px', lg: '72px' })
-  const borderRadius = useBreakpointValue({ base: '24px', md: '28px', lg: '32px' })
   const paddingX = useBreakpointValue({ base: 2, md: 3, lg: 4 })
   const margin = useBreakpointValue({ base: 3, md: 4, lg: 6 })
-  const extension = useBreakpointValue({ base: 16, md: 32 })
-  // Gradient palettes
-  const bgGradient = useColorModeValue(
-    'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
-    'linear(to-b, purple.700, pink.500)'
+  
+  // Glassmorphism background
+  const sidebarBg = useColorModeValue(
+    'linear-gradient(135deg, rgba(30, 58, 138, 0.95) 0%, rgba(59, 130, 246, 0.95) 100%)',
+    'linear-gradient(135deg, rgba(88, 28, 135, 0.95) 0%, rgba(236, 72, 153, 0.95) 100%)'
   )
-  const borderColor = useColorModeValue('blue.800', 'pink.600')
-  const activeItemBg = useColorModeValue(
-    'linear(to-r, blue.500, blue.400)',
-    'linear(to-r, purple.600, pink.400)'
-  )
-  const hoverBg = useColorModeValue(
-    'linear(to-r, blue.300, blue.200)',
-    'linear(to-r, purple.500, pink.300)'
-  )
-  const secondaryTextColor = useColorModeValue('whiteAlpha.700', 'whiteAlpha.700')
-  const textColor = useColorModeValue('white', 'white')
-  const iconColor = useColorModeValue('white', 'white')
-  const activeTextColor = useColorModeValue('white', 'white')
-  const activeIconColor = useColorModeValue('white', 'white')
-  const activeIndicatorColor = useColorModeValue('white', 'white')
+  
+  const borderColor = useColorModeValue('blue.800/30', 'pink.600/30')
+  
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
     { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin', 'RC', 'Council', 'user', 'AdminLite'] },
@@ -107,52 +193,64 @@ function Sidebar() {
     { name: 'Report Day Dashboard', href: '/report-day-dashboard', icon: ChartBarIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Documentation & License', href: '/profile', icon: DocumentTextIcon, roles: ['admin', 'RC', 'user', 'AdminLite', 'Council'] },
   ]
+  
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
   const secondaryNavigation = [
     { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
     { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
   ].filter(item => item.roles.includes(user?.role))
-  useEffect(() => {
-    const updateSelector = () => {
-      const activeHref = location.pathname
-      const activeEl = itemRefs.current.get(activeHref)
-      if (activeEl && containerRef.current) {
-        const rect = activeEl.getBoundingClientRect()
-        const contRect = containerRef.current.getBoundingClientRect()
-        setSelectorTop(rect.top - contRect.top)
-        setSelectorHeight(rect.height)
-      } else {
-        setSelectorTop(null)
-      }
+  
+  // NavItem Component
+  const NavItem = ({ item, isSecondary = false, onClose, isCollapsed, iconSize, fontSize }) => {
+    const location = useLocation()
+    const isActive = location.pathname === item.href
+    
+    if (item.onClick) {
+      return (
+        <Box 
+          as="button" 
+          w="full" 
+          onClick={() => { item.onClick(); onClose?.(); }} 
+          position="relative"
+          my="1"
+        >
+          <NavItemContent
+            item={item}
+            isActive={false}
+            isCollapsed={isCollapsed}
+            iconSize={iconSize}
+            fontSize={fontSize}
+            isSecondary={isSecondary}
+          />
+        </Box>
+      )
     }
-    requestAnimationFrame(updateSelector)
-  }, [location.pathname])
-  useEffect(() => {
-    if (containerRef.current) {
-      setSelectorWidth(containerRef.current.offsetWidth + extension)
-    }
-  }, [isCollapsed, extension])
-  const ActiveSelector = ({ top, height, width }) => (
-    <Box
-      position="absolute"
-      left="0"
-      top={top}
-      w={width}
-      h={height}
-      bgGradient={activeItemBg}
-      borderRadius="32px"
-      transition="top 240ms ease-out, height 240ms ease-out, width 280ms ease-in-out"
-      zIndex={0}
-      sx={{
-        boxShadow: '0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 2px rgba(255,255,255,0.2)',
-      }}
-      backdropFilter="blur(16px)"
-    />
-  )
+    
+    return (
+      <NavLink to={item.href} className="w-full" onClick={() => onClose?.()}>
+        <Box
+          position="relative"
+          my="1"
+          overflow="visible"
+        >
+          <ActiveSelector isActive={isActive} isCollapsed={isCollapsed} />
+          <NavItemContent
+            item={item}
+            isActive={isActive}
+            isCollapsed={isCollapsed}
+            iconSize={iconSize}
+            fontSize={fontSize}
+            isSecondary={isSecondary}
+          />
+        </Box>
+      </NavLink>
+    )
+  }
+  
   const SidebarContent = ({ onClose: onDrawerClose = () => {}, isMobile = false }) => (
     <Box
       ref={containerRef}
-      bgGradient={bgGradient}
+      bg={sidebarBg}
       backdropFilter="blur(12px)"
       color="white"
       py={spacing}
@@ -160,7 +258,7 @@ function Sidebar() {
       position="relative"
       transition="all 0.28s ease-in-out"
       w={isCollapsed && !isMobile ? collapsedWidth : sidebarWidth}
-      borderRadius={borderRadius}
+      borderRadius="32px"
       boxShadow="xl"
       border="1px solid"
       borderColor={borderColor}
@@ -173,11 +271,9 @@ function Sidebar() {
           setIsCollapsed(true)
         }, 1000)
       } : undefined}
-      // Set height to 100% to inherit from parent and fit perfectly
       h="100%"
-      // Enable auto vertical scroll with hidden scrollbar and smooth behavior
       overflowY="auto"
-      overflowX="visible"
+      overflowX="hidden"
       sx={{
         scrollbarWidth: 'none',
         msOverflowStyle: 'none',
@@ -185,156 +281,89 @@ function Sidebar() {
       }}
       css={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}
     >
-      {/* Active Selector */}
-      {selectorTop !== null && selectorWidth > 0 && (
-        <ActiveSelector
-          top={selectorTop}
-          height={selectorHeight}
-          width={selectorWidth}
-        />
-      )}
       {/* Content */}
       <Flex direction="column" minH="full">
         {/* Logo */}
         <Flex
           justify="center"
           align="center"
-          mb={2}
+          mb={4}
           overflow="hidden"
           transition="all 0.2s ease-in-out"
+          py={2}
         >
           <Image
-            boxSize={isCollapsed && !isMobile ? '32px' : logoSize} // Slightly smaller logo
+            boxSize={isCollapsed && !isMobile ? '32px' : logoSize}
             src={Logo}
             alt="FLAME Logo"
             fallbackSrc="https://via.placeholder.com/80"
             bg="white"
-            borderRadius="lg"
+            borderRadius="xl"
             objectFit="contain"
             transition="transform 0.2s ease-in-out"
             _hover={{ transform: "scale(1.04)" }}
           />
         </Flex>
+        
         {/* Navigation */}
-        <VStack spacing={1} align='stretch' flex="1" minH={0}> {/* Reduced spacing from variable to 1 */}
-          {!(isCollapsed && !isMobile) && <Text fontSize="2xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb={1} textAlign="center">Main Menu</Text>}
-          <VStack spacing={1}>
+        <VStack spacing={0} align='stretch' flex="1" minH={0}>
+          {!(isCollapsed && !isMobile) && (
+            <Text 
+              fontSize="2xs" 
+              color="whiteAlpha.700" 
+              textTransform="uppercase" 
+              letterSpacing="wider" 
+              mb={2} 
+              textAlign="center"
+              px={2}
+            >
+              Main Menu
+            </Text>
+          )}
+          <Box>
             {mainNavigation.map(item => (
               <NavItem
                 key={item.name}
                 item={item}
-                ref={el => item.href && itemRefs.current.set(item.href, el)}
                 onClose={onDrawerClose}
-                activeItemBg={activeItemBg}
-                hoverBg={hoverBg}
                 isCollapsed={isCollapsed && !isMobile}
                 iconSize={iconSize}
                 fontSize={fontSize}
-                textColor={textColor}
-                iconColor={iconColor}
-                activeTextColor={activeTextColor}
-                activeIconColor={activeIconColor}
-                activeIndicatorColor={activeIndicatorColor}
               />
             ))}
-          </VStack>
+          </Box>
+          
           <Box mt="auto">
-            <Divider my={spacing} borderColor={borderColor} opacity="0.5" />
-            {!(isCollapsed && !isMobile) && <Text fontSize="xs" color={secondaryTextColor} textTransform="uppercase" letterSpacing="wider" mb={spacing}>System</Text>}
-            <VStack spacing={1}>
-              {secondaryNavigation.map(item => (
-                <NavItem
-                  key={item.name}
-                  item={item}
-                  ref={el => item.href && itemRefs.current.set(item.href, el)}
-                  isSecondary
-                  onClose={onDrawerClose}
-                  activeItemBg={activeItemBg}
-                  hoverBg={hoverBg}
-                  isCollapsed={isCollapsed && !isMobile}
-                  iconSize={iconSize}
-                  fontSize={fontSize}
-                  textColor={textColor}
-                  iconColor={iconColor}
-                  activeTextColor={activeTextColor}
-                  activeIconColor={activeIconColor}
-                  activeIndicatorColor={activeIndicatorColor}
-                />
-              ))}
-            </VStack>
+            <Divider my={spacing} borderColor="whiteAlpha.300" opacity="0.5" />
+            {!(isCollapsed && !isMobile) && (
+              <Text 
+                fontSize="xs" 
+                color="whiteAlpha.700" 
+                textTransform="uppercase" 
+                letterSpacing="wider" 
+                mb={2}
+                px={2}
+              >
+                System
+              </Text>
+            )}
+            {secondaryNavigation.map(item => (
+              <NavItem
+                key={item.name}
+                item={item}
+                isSecondary
+                onClose={onDrawerClose}
+                isCollapsed={isCollapsed && !isMobile}
+                iconSize={iconSize}
+                fontSize={fontSize}
+              />
+            ))}
           </Box>
         </VStack>
       </Flex>
     </Box>
   )
-  const NavItem = ({ item, ref, isSecondary = false, onClose, activeItemBg, hoverBg, isCollapsed, iconSize, fontSize, textColor, iconColor, activeTextColor, activeIconColor, activeIndicatorColor }) => {
-    if (item.onClick) {
-      return (
-        <Box ref={ref} as="button" w="full" onClick={() => { item.onClick(); onClose?.(); }} className="transition">
-          <NavItemContent
-            item={item}
-            isActive={false}
-            isCollapsed={isCollapsed}
-            hoverBg={hoverBg}
-            isSecondary={isSecondary}
-            iconSize={iconSize}
-            fontSize={fontSize}
-            textColor={textColor}
-            iconColor={iconColor}
-            activeTextColor={activeTextColor}
-            activeIconColor={activeIconColor}
-          />
-        </Box>
-      )
-    }
-    return (
-      <NavLink to={item.href} className="w-full transition" onClick={() => onClose?.()}>
-        {({ isActive }) => (
-          <Box
-            ref={ref}
-            transition="all 0.24s ease-out"
-          >
-            <NavItemContent
-              item={item}
-              isActive={isActive}
-              isCollapsed={isCollapsed}
-              hoverBg={hoverBg}
-              isSecondary={isSecondary}
-              iconSize={iconSize}
-              fontSize={fontSize}
-              textColor={textColor}
-              iconColor={iconColor}
-              activeTextColor={activeTextColor}
-              activeIconColor={activeIconColor}
-            />
-          </Box>
-        )}
-      </NavLink>
-    )
-  }
-  const NavItemContent = ({ item, isActive, isCollapsed, hoverBg, isSecondary, iconSize, fontSize, textColor, iconColor, activeTextColor, activeIconColor }) => (
-    <Tooltip label={isCollapsed ? item.name : ''} placement="right">
-      <Flex
-        align="center"
-        justify={isCollapsed ? 'center' : 'flex-start'}
-        px={isCollapsed ? 2 : 3}
-        py={2}
-        rounded={isCollapsed ? 'full' : 'md'}
-        transition="all 0.24s ease-out"
-        _hover={{ 
-          bgGradient: hoverBg, 
-          transform: isCollapsed ? 'scale(1.03)' : 'translateX(6px) scale(1.03)' 
-        }}
-        opacity={isSecondary ? 0.9 : 1}
-        whiteSpace="nowrap"
-        overflow="hidden"
-        zIndex={1}
-      >
-        <Icon as={item.icon} boxSize={iconSize} color={isActive ? activeIconColor : iconColor} transition="all 0.24s ease-out" />
-        {!isCollapsed && <Text ml={3} fontSize={fontSize} fontWeight={isActive ? "bold" : "medium"} color={isActive ? activeTextColor : textColor} transition="all 0.24s ease-out" textOverflow="ellipsis" overflow="hidden">{item.name}</Text>}
-      </Flex>
-    </Tooltip>
-  )
+  
   const MobileMenuButton = () => (
     <Portal>
       <IconButton
@@ -342,16 +371,21 @@ function Sidebar() {
         onClick={onOpen}
         variant="ghost"
         position="fixed"
-        top="50px" // use px/rem for exact placement
-        left="16px" // left="4" maps to theme space; you can use "16px" if you want exact
-        zIndex="13" // or higher if needed, can also use "9999"
-        icon={<Bars3Icon className="h-6 w-6" color={useColorModeValue('black', 'white')} />} // Adjusted color for light and dark modes
+        top="50px"
+        left="16px"
+        zIndex="13"
+        icon={<Bars3Icon className="h-6 w-6" color={useColorModeValue('black', 'white')} />}
         aria-label="Open menu"
         color="black"
-        _hover={{ bgGradient: useColorModeValue('linear(to-r, blue.300, blue.200)', 'linear(to-r, purple.500, pink.300)') }}
+        _hover={{ 
+          bg: useColorModeValue('whiteAlpha.200', 'whiteAlpha.200'),
+          transform: 'scale(1.05)'
+        }}
+        transition="all 0.2s ease-out"
       />
     </Portal>
   )
+  
   return (
     <>
       <MobileMenuButton />
@@ -361,9 +395,7 @@ function Sidebar() {
         w={isCollapsed ? collapsedWidth : sidebarWidth}
         display={{ base: 'none', md: 'block' }}
         m={margin}
-        // Make the outer box exactly fit the viewport height so inner scaling works predictably
         h="calc(100vh - 2 * var(--chakra-space-4))"
-        // Ensure no horizontal overflow, vertical handled inside
         overflow="hidden"
       >
         <SidebarContent />
@@ -381,4 +413,5 @@ function Sidebar() {
     </>
   )
 }
+
 export default Sidebar
