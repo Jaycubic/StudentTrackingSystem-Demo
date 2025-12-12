@@ -56,7 +56,7 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
       right="-48px"
       bottom="0"
       zIndex="0"
-      borderRadius="32px"
+      borderRadius="40px 999px 999px 40px"
       bg="white"
       boxShadow={`0px 8px 24px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.15), inset 0 0 0 1.5px ${innerStroke}`}
       backdropFilter="blur(20px)"
