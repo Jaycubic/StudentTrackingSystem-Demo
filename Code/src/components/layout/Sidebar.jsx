@@ -17,7 +17,6 @@ import {
   useDisclosure,
   Tooltip,
   useBreakpointValue,
-  keyframes,
 } from '@chakra-ui/react'
 import {
   HomeIcon,
@@ -41,92 +40,105 @@ import {
   DocumentTextIcon,
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { Portal } from '@chakra-ui/react'
 import Logo from '../../assets/img/FLAME.png'
-// Curved Selector Component
+
+// Curved Selector Component with organic rounded right corners
 const ActiveSelector = ({ isActive, isCollapsed }) => {
   if (!isActive) return null;
-  const innerStroke = useColorModeValue('blue.200', 'purple.200');
+
   if (isCollapsed) {
+    // Circular selector for collapsed state
     return (
       <Box
         position="absolute"
-        inset={0}
-        zIndex="-1"
-        rounded="full"
+        top="50%"
+        left="50%"
+        transform="translate(-50%, -50%)"
+        width="48px"
+        height="48px"
+        zIndex="0"
+        borderRadius="full"
         bg="white"
-        boxShadow={`0px 8px 24px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.15), inset 0 0 0 1.5px ${innerStroke}`}
+        boxShadow="0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)"
         backdropFilter="blur(20px)"
         transition="all 0.24s ease-out"
+        _before={{
+          content: '""',
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: '44px',
+          height: '44px',
+          borderRadius: 'full',
+          border: '2px solid',
+          borderColor: useColorModeValue('blue.200', 'purple.200'),
+          boxShadow: 'inset 0 0 20px rgba(255,255,255,0.5)',
+        }}
       />
     );
   }
+
   return (
     <Box
       position="absolute"
       top="0"
-      left="0"
-      right="-48px"
+      left="-4px"
+      right="-44px"
       bottom="0"
       zIndex="0"
-      borderRadius={{
-        tl: '32px',
-        tr: '64px',
-        bl: '32px',
-        br: '64px'
-      }}
+      borderRadius="28px 44px 44px 28px" // More organic curve on right side
       bg="white"
-      boxShadow={`0px 8px 24px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.15), inset 0 0 0 1.5px ${innerStroke}`}
+      boxShadow="0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)"
       backdropFilter="blur(20px)"
       transition="all 0.24s ease-out"
-      css={{
-        '&::after': {
-          content: '""',
-          position: 'absolute',
-          top: '50%',
-          right: "-8px",
-          transform: 'translateY(-50%) translateX(50%)',
-          width: '48px',
-          height: '48px',
-          borderRadius: '50%',
-          bg: 'white',
-          boxShadow: `0px 8px 24px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.15), inset 0 0 0 1.5px ${innerStroke}`,
-          backdropFilter: 'blur(20px)',
-        },
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          top: '50%',
-          right: "0",
-          transform: 'translateY(-50%) translateX(50%)',
-          width: '28px',
-          height: '28px',
-          borderRadius: '50%',
-          bg: 'whiteAlpha.200',
-          backdropFilter: 'blur(4px)',
-        }
+      _before={{
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        right: '-20px',
+        transform: 'translateY(-50%)',
+        width: '40px',
+        height: '40px',
+        borderRadius: '50%',
+        bg: 'white',
+        boxShadow: '0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)',
+      }}
+      _after={{
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        right: '-20px',
+        transform: 'translateY(-50%)',
+        width: '36px',
+        height: '36px',
+        borderRadius: '50%',
+        bg: 'white',
       }}
     />
   );
 };
-// Floating NavItem Content
+
+// Compact NavItem Content
 const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSecondary }) => {
   const textColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
   const iconColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
   const activeTextColor = useColorModeValue('blue.700', 'purple.700');
   const activeIconColor = useColorModeValue('blue.700', 'purple.700');
+  
   return (
     <Flex
       align="center"
       justify={isCollapsed ? 'center' : 'flex-start'}
-      px={isCollapsed ? 2 : 4}
+      px={isCollapsed ? 0 : 3}
       py={2}
-      rounded={isCollapsed ? "full" : "xl"}
+      rounded="lg"
       transition="all 0.24s ease-out"
-      transform={isActive ? 'scale(1.03)' : 'scale(1)'}
+      transform={isActive ? 'scale(1.02)' : 'scale(1)'}
       _hover={{
-        transform: isCollapsed ? 'scale(1.05)' : 'scale(1.04)',
+        transform: isCollapsed ? 'scale(1.08)' : 'scale(1.04)',
         bg: isActive ? 'transparent' : 'whiteAlpha.100',
       }}
       opacity={isSecondary ? 0.9 : 1}
@@ -135,13 +147,15 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
       position="relative"
       zIndex="1"
       cursor="pointer"
+      minH="40px"
     >
       <Icon
         as={item.icon}
         boxSize={iconSize}
         color={isActive ? activeIconColor : iconColor}
         transition="all 0.24s ease-out"
-        filter={isActive ? 'drop-shadow(0 1px 2px rgba(0,0,0,0.1))' : 'none'}
+        strokeWidth={isActive ? 2.2 : 1.8}
+        zIndex="1"
       />
       {!isCollapsed && (
         <Text
@@ -153,6 +167,7 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
           textOverflow="ellipsis"
           overflow="hidden"
           letterSpacing={isActive ? '0.02em' : 'normal'}
+          zIndex="1"
         >
           {item.name}
         </Text>
@@ -160,6 +175,7 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
     </Flex>
   );
 };
+
 function Sidebar() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -168,22 +184,27 @@ function Sidebar() {
   const isDesktop = useBreakpointValue({ base: false, md: true })
   const [isCollapsed, setIsCollapsed] = useState(isDesktop)
   const timeoutRef = useRef(null)
+  
   const containerRef = useRef(null)
+  
   // Responsive values
-  const sidebarWidth = useBreakpointValue({ base: '64px', md: '220px', lg: '240px' })
-  const collapsedWidth = useBreakpointValue({ base: '64px', md: '64px', lg: '72px' })
-  const iconSize = useBreakpointValue({ base: '20px', md: '20px', lg: '24px' })
-  const fontSize = useBreakpointValue({ base: '12px', md: '14px' })
-  const spacing = useBreakpointValue({ base: 1, md: 2, lg: 3 })
-  const logoSize = useBreakpointValue({ base: '36px', md: '64px', lg: '72px' })
-  const paddingX = useBreakpointValue({ base: 2, md: 3, lg: 4 })
+  const sidebarWidth = useBreakpointValue({ base: '64px', md: '200px', lg: '220px' }) // Slightly narrower
+  const collapsedWidth = useBreakpointValue({ base: '64px', md: '64px', lg: '68px' })
+  const iconSize = useBreakpointValue({ base: '20px', md: '20px', lg: '22px' })
+  const fontSize = useBreakpointValue({ base: '12px', md: '13px' }) // Slightly smaller
+  const spacing = useBreakpointValue({ base: 1, md: 1.5, lg: 2 }) // Reduced spacing
+  const logoSize = useBreakpointValue({ base: '32px', md: '48px', lg: '56px' }) // Smaller logo
+  const paddingX = useBreakpointValue({ base: 1, md: 2, lg: 3 }) // Reduced padding
   const margin = useBreakpointValue({ base: 3, md: 4, lg: 6 })
+  
   // Glassmorphism background
   const sidebarBg = useColorModeValue(
-    'linear-gradient(135deg, rgba(30, 58, 138, 0.95) 0%, rgba(59, 130, 246, 0.95) 100%)',
-    'linear-gradient(135deg, rgba(88, 28, 135, 0.95) 0%, rgba(236, 72, 153, 0.95) 100%)'
+    'linear-gradient(135deg, rgba(30, 58, 138, 0.98) 0%, rgba(59, 130, 246, 0.98) 100%)',
+    'linear-gradient(135deg, rgba(88, 28, 135, 0.98) 0%, rgba(236, 72, 153, 0.98) 100%)'
   )
+  
   const borderColor = useColorModeValue('blue.800/30', 'pink.600/30')
+  
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
     { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin', 'RC', 'Council', 'user', 'AdminLite'] },
@@ -203,16 +224,18 @@ function Sidebar() {
     { name: 'Report Day Dashboard', href: '/report-day-dashboard', icon: ChartBarIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Documentation & License', href: '/profile', icon: DocumentTextIcon, roles: ['admin', 'RC', 'user', 'AdminLite', 'Council'] },
   ]
+  
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
   const secondaryNavigation = [
     { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
     { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
   ].filter(item => item.roles.includes(user?.role))
+  
   // NavItem Component
   const NavItem = ({ item, isSecondary = false, onClose, isCollapsed, iconSize, fontSize }) => {
     const location = useLocation()
     const isActive = location.pathname === item.href
-  
+    
     if (item.onClick) {
       return (
         <Box
@@ -220,7 +243,8 @@ function Sidebar() {
           w="full"
           onClick={() => { item.onClick(); onClose?.(); }}
           position="relative"
-          my={0.5}
+          my="0.5"
+          overflow="visible"
         >
           <NavItemContent
             item={item}
@@ -233,12 +257,12 @@ function Sidebar() {
         </Box>
       )
     }
-  
+    
     return (
       <NavLink to={item.href} className="w-full" onClick={() => onClose?.()}>
         <Box
           position="relative"
-          my={0.5}
+          my="0.5"
           overflow="visible"
         >
           <ActiveSelector isActive={isActive} isCollapsed={isCollapsed} />
@@ -254,6 +278,7 @@ function Sidebar() {
       </NavLink>
     )
   }
+  
   const SidebarContent = ({ onClose: onDrawerClose = () => {}, isMobile = false }) => (
     <Box
       ref={containerRef}
@@ -261,11 +286,11 @@ function Sidebar() {
       backdropFilter="blur(12px)"
       color="white"
       py={spacing}
-      px={isCollapsed && !isMobile ? 2 : paddingX}
+      px={isCollapsed && !isMobile ? 1 : paddingX}
       position="relative"
       transition="all 0.28s ease-in-out"
       w={isCollapsed && !isMobile ? collapsedWidth : sidebarWidth}
-      borderRadius="32px"
+      borderRadius="28px"
       boxShadow="xl"
       border="1px solid"
       borderColor={borderColor}
@@ -282,42 +307,37 @@ function Sidebar() {
       display="flex"
       flexDirection="column"
     >
-      {/* Sticky Header */}
-      <Box
-        position="sticky"
-        top={0}
-        zIndex={1}
-        bg={sidebarBg}
-        pb={2}
-        pt={spacing}
-      >
+      {/* Fixed Header Section (Logo & Title) */}
+      <Box flexShrink={0} pb={3}>
+        {/* Logo */}
         <Flex
           justify="center"
           align="center"
-          mb={4}
+          mb={2}
           overflow="hidden"
           transition="all 0.2s ease-in-out"
-          py={2}
+          py={1}
         >
           <Image
-            boxSize={isCollapsed && !isMobile ? '32px' : logoSize}
+            boxSize={isCollapsed && !isMobile ? '28px' : logoSize}
             src={Logo}
             alt="FLAME Logo"
             fallbackSrc="https://via.placeholder.com/80"
             bg="white"
-            borderRadius="xl"
+            borderRadius="lg"
             objectFit="contain"
             transition="transform 0.2s ease-in-out"
             _hover={{ transform: "scale(1.04)" }}
           />
         </Flex>
+        
+        {/* Section Title */}
         {!(isCollapsed && !isMobile) && (
           <Text
             fontSize="2xs"
             color="whiteAlpha.700"
             textTransform="uppercase"
             letterSpacing="wider"
-            mb={1}
             textAlign="center"
             px={2}
           >
@@ -326,13 +346,23 @@ function Sidebar() {
         )}
       </Box>
       
-      {/* Scrollable Navigation */}
-      <Box flex={1} overflowY="auto" overflowX="visible" sx={{
-        scrollbarWidth: 'none',
-        msOverflowStyle: 'none',
-        '&::-webkit-scrollbar': { display: 'none' },
-      }}>
-        <VStack spacing={0} align='stretch' w="full">
+      {/* Scrollable Navigation Section */}
+      <Box
+        flex="1"
+        overflowY="auto"
+        overflowX="visible"
+        sx={{
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+          '&::-webkit-scrollbar': { 
+            display: 'none',
+            width: '0px',
+            background: 'transparent',
+          },
+        }}
+        css={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}
+      >
+        <VStack spacing={0} align='stretch' minH={0}>
           <Box>
             {mainNavigation.map(item => (
               <NavItem
@@ -345,15 +375,16 @@ function Sidebar() {
               />
             ))}
           </Box>
-          <Box mt="auto">
-            <Divider my={spacing} borderColor="whiteAlpha.300" opacity="0.5" />
+          
+          <Box mt="auto" pt={2}>
+            <Divider my={2} borderColor="whiteAlpha.300" opacity="0.5" />
             {!(isCollapsed && !isMobile) && (
               <Text
-                fontSize="xs"
+                fontSize="2xs"
                 color="whiteAlpha.700"
                 textTransform="uppercase"
                 letterSpacing="wider"
-                mb={1}
+                mb={2}
                 px={2}
               >
                 System
@@ -375,6 +406,7 @@ function Sidebar() {
       </Box>
     </Box>
   )
+  
   const MobileMenuButton = () => (
     <Portal>
       <IconButton
@@ -396,6 +428,7 @@ function Sidebar() {
       />
     </Portal>
   )
+  
   return (
     <>
       <MobileMenuButton />
@@ -407,6 +440,7 @@ function Sidebar() {
         m={margin}
         h="calc(100vh - 2 * var(--chakra-space-4))"
         overflow="visible"
+        position="relative"
       >
         <SidebarContent />
       </Box>
@@ -423,4 +457,5 @@ function Sidebar() {
     </>
   )
 }
+
 export default Sidebar
