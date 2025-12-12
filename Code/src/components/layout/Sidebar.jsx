@@ -82,38 +82,15 @@ const ActiveSelector = ({ isActive, isCollapsed }) => {
     <Box
       position="absolute"
       top="0"
-      left="-4px"
-      right="-44px"
+      left="0"
+      right="0"
       bottom="0"
       zIndex="0"
-      borderRadius="28px 44px 44px 28px" // More organic curve on right side
+      borderRadius="full"
       bg="white"
       boxShadow="0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)"
       backdropFilter="blur(20px)"
       transition="all 0.24s ease-out"
-      _before={{
-        content: '""',
-        position: 'absolute',
-        top: '50%',
-        right: '-20px',
-        transform: 'translateY(-50%)',
-        width: '40px',
-        height: '40px',
-        borderRadius: '50%',
-        bg: 'white',
-        boxShadow: '0px 8px 24px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.15)',
-      }}
-      _after={{
-        content: '""',
-        position: 'absolute',
-        top: '50%',
-        right: '-20px',
-        transform: 'translateY(-50%)',
-        width: '36px',
-        height: '36px',
-        borderRadius: '50%',
-        bg: 'white',
-      }}
     />
   );
 };
@@ -181,7 +158,6 @@ function Sidebar() {
   const timeoutRef = useRef(null)
  
   const containerRef = useRef(null)
-  const scrollRef = useRef(null)
  
   // Responsive values
   const sidebarWidth = useBreakpointValue({ base: '64px', md: '200px', lg: '220px' }) // Slightly narrower
@@ -232,25 +208,12 @@ function Sidebar() {
     const location = useLocation()
     const isActive = location.pathname === item.href
    
-    const handleScrollToTop = () => {
-      if (scrollRef.current) {
-        scrollRef.current.scrollTo({
-          top: 0,
-          behavior: 'smooth'
-        });
-      }
-    };
-
     if (item.onClick) {
       return (
         <Box
           as="button"
           w="full"
-          onClick={() => { 
-            item.onClick(); 
-            onClose?.(); 
-            handleScrollToTop();
-          }}
+          onClick={() => { item.onClick(); onClose?.(); }}
           position="relative"
           my="0.5"
           overflow="visible"
@@ -268,10 +231,7 @@ function Sidebar() {
     }
    
     return (
-      <NavLink to={item.href} className="w-full" onClick={() => { 
-        onClose?.();
-        handleScrollToTop();
-      }}>
+      <NavLink to={item.href} className="w-full" onClick={() => onClose?.()}>
         <Box
           position="relative"
           my="0.5"
@@ -360,7 +320,6 @@ function Sidebar() {
      
       {/* Scrollable Navigation Section */}
       <Box
-        ref={scrollRef}
         flex="1"
         overflowY="auto"
         overflowX="visible"
