@@ -17,7 +17,6 @@ import {
   useDisclosure,
   Tooltip,
   useBreakpointValue,
-  keyframes,
 } from '@chakra-ui/react'
 import {
   HomeIcon,
@@ -41,66 +40,60 @@ import {
   DocumentTextIcon,
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { Portal } from '@chakra-ui/react'
 import Logo from '../../assets/img/FLAME.png'
 
-// Curved Selector Component
-const ActiveSelector = ({ isActive, isCollapsed }) => {
+// White pill selector that extends outward
+const WhitePillSelector = ({ isActive, isCollapsed }) => {
   if (!isActive || isCollapsed) return null;
-
-  const innerStroke = useColorModeValue('blue.200', 'purple.200');
 
   return (
     <Box
       position="absolute"
       top="0"
-      left="0"
-      right="-24px"
+      left="-8px"
+      right="-32px"
       bottom="0"
       zIndex="0"
-      borderRadius="32px"
       bg="white"
-      boxShadow={`0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 1.5px ${innerStroke}`}
-      backdropFilter="blur(20px)"
+      borderRadius="32px 100px 100px 32px"
+      boxShadow="0px 8px 24px rgba(0,0,0,0.08)"
       transition="all 0.24s ease-out"
-      css={{
-        '&::after': {
-          content: '""',
-          position: 'absolute',
-          top: '50%',
-          right: "0",
-          transform: 'translateY(-50%) translateX(50%)',
-          width: '32px',
-          height: '32px',
-          borderRadius: '50%',
-          bg: 'white',
-          boxShadow: `0px 8px 24px rgba(0,0,0,0.08), inset 0 0 0 1.5px ${innerStroke}`,
-          backdropFilter: 'blur(20px)',
-        },
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          top: '50%',
-          right: "0",
-          transform: 'translateY(-50%) translateX(50%)',
-          width: '28px',
-          height: '28px',
-          borderRadius: '50%',
-          bg: 'whiteAlpha.200',
-          backdropFilter: 'blur(4px)',
-        }
+      _before={{
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        right: '-16px',
+        transform: 'translateY(-50%)',
+        width: '32px',
+        height: '32px',
+        borderRadius: '50%',
+        bg: 'white',
+        boxShadow: '0px 4px 12px rgba(0,0,0,0.1)',
+      }}
+      _after={{
+        content: '""',
+        position: 'absolute',
+        top: '50%',
+        right: '-16px',
+        transform: 'translateY(-50%)',
+        width: '28px',
+        height: '28px',
+        borderRadius: '50%',
+        bg: 'white',
       }}
     />
   );
 };
 
-// Floating NavItem Content
+// Floating NavItem Content with white pill for active state
 const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSecondary }) => {
-  const textColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
-  const iconColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
-  const activeTextColor = useColorModeValue('blue.700', 'purple.700');
-  const activeIconColor = useColorModeValue('blue.700', 'purple.700');
+  const sidebarBg = useColorModeValue('blue.700', 'purple.800');
+  const activeTextColor = useColorModeValue('blue.700', 'purple.800');
+  const activeIconColor = useColorModeValue('blue.700', 'purple.800');
+  const inactiveTextColor = 'white';
+  const inactiveIconColor = 'whiteAlpha.900';
   
   return (
     <Flex
@@ -110,10 +103,10 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
       py={3}
       rounded="xl"
       transition="all 0.24s ease-out"
-      transform={isActive ? 'scale(1.03)' : 'scale(1)'}
+      transform={isActive ? 'scale(1.02)' : 'scale(1)'}
       _hover={{
         transform: isCollapsed ? 'scale(1.05)' : 'scale(1.04)',
-        bg: isActive ? 'transparent' : 'whiteAlpha.100',
+        bg: isActive ? 'white' : 'whiteAlpha.200',
       }}
       opacity={isSecondary ? 0.9 : 1}
       whiteSpace="nowrap"
@@ -121,20 +114,21 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
       position="relative"
       zIndex="1"
       cursor="pointer"
+      bg={isActive ? 'white' : 'transparent'}
     >
       <Icon 
         as={item.icon} 
         boxSize={iconSize} 
-        color={isActive ? activeIconColor : iconColor} 
+        color={isActive ? activeIconColor : inactiveIconColor} 
         transition="all 0.24s ease-out"
-        filter={isActive ? 'drop-shadow(0 1px 2px rgba(0,0,0,0.1))' : 'none'}
+        strokeWidth={isActive ? 2 : 1.5}
       />
       {!isCollapsed && (
         <Text 
           ml={3} 
           fontSize={fontSize} 
           fontWeight={isActive ? "bold" : "medium"} 
-          color={isActive ? activeTextColor : textColor}
+          color={isActive ? activeTextColor : inactiveTextColor}
           transition="all 0.24s ease-out"
           textOverflow="ellipsis" 
           overflow="hidden"
@@ -168,13 +162,13 @@ function Sidebar() {
   const paddingX = useBreakpointValue({ base: 2, md: 3, lg: 4 })
   const margin = useBreakpointValue({ base: 3, md: 4, lg: 6 })
   
-  // Glassmorphism background
+  // Solid sidebar background (no transparency)
   const sidebarBg = useColorModeValue(
-    'linear-gradient(135deg, rgba(30, 58, 138, 0.95) 0%, rgba(59, 130, 246, 0.95) 100%)',
-    'linear-gradient(135deg, rgba(88, 28, 135, 0.95) 0%, rgba(236, 72, 153, 0.95) 100%)'
+    'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)',
+    'linear-gradient(135deg, #4c1d95 0%, #7e22ce 100%)'
   )
   
-  const borderColor = useColorModeValue('blue.800/30', 'pink.600/30')
+  const borderColor = useColorModeValue('blue.800', 'purple.900')
   
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
@@ -216,6 +210,7 @@ function Sidebar() {
           position="relative"
           my="1"
         >
+          <WhitePillSelector isActive={false} isCollapsed={isCollapsed} />
           <NavItemContent
             item={item}
             isActive={false}
@@ -235,7 +230,7 @@ function Sidebar() {
           my="1"
           overflow="visible"
         >
-          <ActiveSelector isActive={isActive} isCollapsed={isCollapsed} />
+          <WhitePillSelector isActive={isActive} isCollapsed={isCollapsed} />
           <NavItemContent
             item={item}
             isActive={isActive}
@@ -253,14 +248,13 @@ function Sidebar() {
     <Box
       ref={containerRef}
       bg={sidebarBg}
-      backdropFilter="blur(12px)"
       color="white"
       py={spacing}
       px={isCollapsed && !isMobile ? 2 : paddingX}
       position="relative"
       transition="all 0.28s ease-in-out"
       w={isCollapsed && !isMobile ? collapsedWidth : sidebarWidth}
-      borderRadius="32px"
+      borderRadius="24px"
       boxShadow="xl"
       border="1px solid"
       borderColor={borderColor}
@@ -275,7 +269,7 @@ function Sidebar() {
       } : undefined}
       h="100%"
       overflowY="auto"
-      overflowX="hidden"
+      overflowX="visible"
       sx={{
         scrollbarWidth: 'none',
         msOverflowStyle: 'none',
@@ -398,7 +392,8 @@ function Sidebar() {
         display={{ base: 'none', md: 'block' }}
         m={margin}
         h="calc(100vh - 2 * var(--chakra-space-4))"
-        overflow="hidden"
+        overflow="visible"
+        position="relative"
       >
         <SidebarContent />
       </Box>
