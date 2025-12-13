@@ -4,6 +4,7 @@ This module handles the AI logic using transformers and langchain.
 Enhanced with MySQL database integration for response retrieval and verification.
 Uses zero-shot classification for better intent detection.
 Fetches responses from DB first, falls back to AI generation.
+Updated for LangChain 0.3.x compatibility (uses LCEL instead of deprecated LLMChain).
 """
 
 import os
@@ -11,9 +12,10 @@ import json
 import pymysql  # pip install pymysql
 from flask import Flask, request, jsonify
 from transformers import pipeline
-from langchain.prompts import PromptTemplate
-from langchain.llms import HuggingFacePipeline
-from langchain.chains import LLMChain
+from langchain_core.prompts import PromptTemplate  # Updated import
+from langchain_huggingface import HuggingFacePipeline  # Updated for HF integration
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnablePassthrough
 import torch
 
 # Initialize Flask app
@@ -49,7 +51,6 @@ class InfirmaryChatbotAI:
     def __init__(self):
         """Initialize the AI models, LangChain components, and DB connection pool."""
         self.intent_classifier = None
-        self.llm_pipeline = None
         self.llm_chain = None
         self.db_config = DB_CONFIG
         self._initialize_models()
@@ -68,32 +69,31 @@ class InfirmaryChatbotAI:
             generator = pipeline(
                 "text2text-generation",
                 model="google/flan-t5-base",  # Upgraded from small for better quality
-                max_length=200,
+                max_new_tokens=150,  # Updated param for newer transformers
                 truncation=True,
                 device=0 if torch.cuda.is_available() else -1
             )
             
             # Wrap in HuggingFacePipeline for LangChain
-            self.llm_pipeline = HuggingFacePipeline(pipeline=generator)
+            llm_pipeline = HuggingFacePipeline(pipeline=generator)
             
-            # Prompt template for generation
-            prompt_template = PromptTemplate(
-                input_variables=["context", "message"],
-                template="{context}\n\nUser: {message}\nAssistant:"
+            # Prompt template for generation (updated import)
+            prompt_template = PromptTemplate.from_template(
+                "{context}\n\nUser: {message}\nAssistant:"
             )
             
-            # Create LLMChain
-            self.llm_chain = LLMChain(
-                llm=self.llm_pipeline,
-                prompt=prompt_template,
-                verbose=True  # For debugging; set False in production
+            # Create LCEL chain (replaces deprecated LLMChain)
+            self.llm_chain = (
+                {"context": lambda _: INFIRMARY_CONTEXT, "message": RunnablePassthrough()}
+                | prompt_template
+                | llm_pipeline
+                | StrOutputParser()
             )
             
             print("AI models and LangChain chain initialized successfully")
         except Exception as e:
             print(f"Error initializing AI models: {e}")
             self.intent_classifier = None
-            self.llm_pipeline = None
             self.llm_chain = None
     
     def get_db_connection(self):
@@ -172,12 +172,8 @@ class InfirmaryChatbotAI:
             return self._get_hardcoded_fallback(intent)
         
         try:
-            # Generate via LangChain
-            chain_input = {
-                "context": INFIRMARY_CONTEXT,
-                "message": message
-            }
-            response_text = self.llm_chain.run(**chain_input)
+            # Generate via LangChain LCEL
+            response_text = self.llm_chain.invoke(message)
             
             # Clean response
             if "Assistant:" in response_text:
