@@ -109,6 +109,7 @@ app.use('/api/queues', queueRoutes);
 app.use('/legal-documents', legalRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/auto-nightout', autoNightoutRoutes);
+app.use('/api/chatbot', require('./routes/chatbot')); 
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 
