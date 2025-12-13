@@ -22,17 +22,6 @@ class ChatbotService {
       throw error;
     }
   }
-
-  async getConversationHistory(userId) {
-    const headers = this.getAuthHeaders();
-    try {
-      const response = await axios.get(`${API_URL}/conversations/${userId}`, { headers });
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching conversation history:', error.response?.data || error.message);
-      throw error;
-    }
-  }
 }
 
 export const chatbotService = new ChatbotService();

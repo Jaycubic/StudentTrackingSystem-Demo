@@ -4,10 +4,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Box,
   IconButton,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalBody,
   Input,
   Button,
   Text,
@@ -17,46 +13,36 @@ import {
   useDisclosure,
   useColorModeValue,
   useToast,
+  Portal,
 } from '@chakra-ui/react';
 import MachineLearningIcon from '../assets/machine-learning.png'; // Adjust path as needed
 import { chatbotService } from '../services/ChatbotService';
 
-const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed or use from localStorage
+const ChatbotModal = ({ userId = null }) => {
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const messagesEndRef = useRef(null);
   const toast = useToast();
 
   const user = JSON.parse(localStorage.getItem('user')) || {};
   const currentUserId = userId || user.id || 'anonymous';
 
+  // Load from sessionStorage on mount (clears on page reload/tab close)
   useEffect(() => {
-    // Load history on mount if userId provided
-    if (currentUserId !== 'anonymous') {
-      loadHistory();
+    const saved = sessionStorage.getItem('chatMessages');
+    if (saved) {
+      setMessages(JSON.parse(saved));
     }
-  }, [currentUserId]);
+  }, []);
 
-  const loadHistory = async () => {
-    setIsLoadingHistory(true);
-    try {
-      const history = await chatbotService.getConversationHistory(currentUserId);
-      setMessages(history);
-    } catch (error) {
-      toast({
-        title: 'Error loading chat history',
-        description: 'Unable to fetch previous conversations. Starting fresh.',
-        status: 'warning',
-        duration: 4000,
-      });
-      setMessages([]); // Ensure empty on error
-    } finally {
-      setIsLoadingHistory(false);
+  // Save to sessionStorage whenever messages change
+  useEffect(() => {
+    if (messages.length > 0) {
+      sessionStorage.setItem('chatMessages', JSON.stringify(messages));
     }
-  };
+  }, [messages]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -170,25 +156,48 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
         </motion.div>
       </Box>
 
-      {/* Modal */}
+      {/* Bottom-Aligned Chat Window */}
       <AnimatePresence>
         {isOpen && (
-          <Modal isOpen={isOpen} onClose={onClose} size="md" isCentered>
-            <ModalOverlay />
-            <ModalContent maxHeight="80vh" bg={cardBg} borderRadius="xl">
-              <ModalBody p={0}>
-                <Box height="60vh" overflowY="auto" p={4} bg={lightBg}>
-                  <VStack spacing={3} align="stretch">
-                    {(messages.length === 0 && !isLoading && !isLoadingHistory) && (
+          <Portal>
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.3, ease: 'easeInOut' }}
+              style={{
+                position: 'fixed',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                zIndex: 999,
+                maxHeight: '80vh',
+                width: '100%',
+                maxWidth: '500px',
+                margin: '0 auto',
+              }}
+            >
+              <Box
+                bg={cardBg}
+                borderTop="2px solid"
+                borderColor={COLORS.primary}
+                borderTopRadius="2xl"
+                boxShadow="2xl"
+                overflow="hidden"
+              >
+                <Box
+                  height="60vh"
+                  overflowY="auto"
+                  p={4}
+                  bg={lightBg}
+                  display="flex"
+                  flexDirection="column"
+                >
+                  <VStack spacing={3} align="stretch" flex={1}>
+                    {messages.length === 0 && !isLoading && (
                       <Text textAlign="center" color={useColorModeValue(COLORS.textSecondary, 'gray.400')} mt={8}>
-                        Start a conversation with our Infirmary Assistant!
+                        Start a conversation with our FLAME STS Assistant!
                       </Text>
-                    )}
-                    {isLoadingHistory && (
-                      <HStack justify="center" mt={8}>
-                        <Spinner size="md" color={COLORS.primary} />
-                        <Text>Loading chat history...</Text>
-                      </HStack>
                     )}
                     {messages.map((msg, index) => (
                       <motion.div
@@ -240,7 +249,7 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
                     <div ref={messagesEndRef} />
                   </VStack>
                 </Box>
-                <HStack p={4} borderTop="1px solid" borderColor={useColorModeValue(COLORS.border, 'gray.600')}>
+                <HStack p={4} borderTop="1px solid" borderColor={useColorModeValue(COLORS.border, 'gray.600')} bg={cardBg}>
                   <Input
                     placeholder="Type your message..."
                     value={inputMessage}
@@ -249,6 +258,7 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
                     borderRadius="md"
                     _focus={{ borderColor: COLORS.primary }}
                     isDisabled={isLoading}
+                    flex={1}
                   />
                   <Button
                     onClick={handleSendMessage}
@@ -256,13 +266,21 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
                     colorScheme="blue"
                     px={6}
                     isDisabled={isLoading}
+                    ml={2}
                   >
                     Send
                   </Button>
+                  <IconButton
+                    aria-label="Close Chat"
+                    icon={<Text fontSize="xl">×</Text>}
+                    onClick={onClose}
+                    variant="ghost"
+                    ml={2}
+                  />
                 </HStack>
-              </ModalBody>
-            </ModalContent>
-          </Modal>
+              </Box>
+            </motion.div>
+          </Portal>
         )}
       </AnimatePresence>
     </>
