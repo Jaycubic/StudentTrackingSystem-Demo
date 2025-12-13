@@ -1,5 +1,5 @@
 // controllers/chatbot_controller.js
-const { ChatbotResponse, ChatbotConversation } = require('../models');
+const { ChatbotResponse } = require('../models'); // Removed ChatbotConversation import
 const axios = require('axios'); // Add axios for HTTP calls to Python service
 
 const chatbotController = {
@@ -127,52 +127,18 @@ const chatbotController = {
     }
   },
 
-  // Save a conversation message
+  // Save a conversation message - DEPRECATED, no longer used (frontend handles localStorage)
   async saveConversation(req, res) {
-    try {
-      const { userId, message, sender } = req.body;
-     
-      if (!message || !sender) {
-        return res.status(400).json({
-          message: 'Missing required fields: message and sender'
-        });
-      }
-     
-      const conversation = await ChatbotConversation.create({
-        userId,
-        message,
-        sender
-      });
-     
-      res.status(201).json({
-        message: 'Conversation saved successfully',
-        conversation
-      });
-    } catch (error) {
-      console.error('Error saving conversation:', error);
-      res.status(500).json({
-        message: 'Error saving conversation',
-        error: error.message
-      });
-    }
+    return res.status(410).json({
+      message: 'Conversation saving to DB deprecated. Use frontend localStorage.'
+    });
   },
 
-  // Get conversation history
+  // Get conversation history - DEPRECATED, no longer used
   async getConversationHistory(req, res) {
-    try {
-      const { userId } = req.params;
-      const conversations = await ChatbotConversation.findAll({
-        where: userId ? { userId } : {},
-        order: [['timestamp', 'ASC']]
-      });
-     
-      res.json(conversations);
-    } catch (error) {
-      res.status(500).json({
-        message: 'Error fetching conversation history',
-        error: error.message
-      });
-    }
+    return res.status(410).json({
+      message: 'Conversation history from DB deprecated. Use frontend localStorage.'
+    });
   },
 
   // Get chatbot response for a user message
@@ -186,23 +152,13 @@ const chatbotController = {
         });
       }
      
-      // Save user message to DB
-      await ChatbotConversation.create({
-        userId,
-        message,
-        sender: 'user'
-      });
+      // NO DB SAVE FOR USER MESSAGE - Frontend handles localStorage
      
       // Get response from Python AI service (enhanced to call actual endpoint)
       const aiResponseData = await getAIResponse(message, userId);
       const aiResponse = aiResponseData.message || aiResponseData;
      
-      // Save bot response to DB
-      await ChatbotConversation.create({
-        userId,
-        message: aiResponse,
-        sender: 'bot'
-      });
+      // NO DB SAVE FOR BOT MESSAGE - Frontend handles localStorage
      
       res.json({ response: aiResponse, intent: aiResponseData.intent });
     } catch (error) {
@@ -227,57 +183,49 @@ async function getAIResponse(message, userId) {
     return response.data; // Returns { message, intent, confidence }
   } catch (error) {
     console.error('Error calling Python AI service:', error.message);
-    // Fallback to simple keyword-based response (as before, but improved)
+    // Fallback to simple keyword-based response (updated for STS)
     return await fallbackAIResponse(message);
   }
 }
 
-// Improved fallback function (no DB dependency)
+// Improved fallback function (STS-focused, no DB dependency)
 async function fallbackAIResponse(message) {
   const lowerCaseMessage = message.toLowerCase();
  
-  if (lowerCaseMessage.includes('appointment') || lowerCaseMessage.includes('schedule')) {
+  if (lowerCaseMessage.includes('total students') || lowerCaseMessage.includes('how many')) {
     return { 
-      message: 'You can schedule an appointment by visiting the appointments section.', 
-      intent: 'appointment',
+      message: 'I can help query the total number of students from our STS database. Please provide more details or use the dashboard for stats.', 
+      intent: 'student_count',
       confidence: 0.9 
     };
   }
  
-  if (lowerCaseMessage.includes('hours') || lowerCaseMessage.includes('open')) {
+  if (lowerCaseMessage.includes('student number') || lowerCaseMessage.includes('cvue')) {
     return { 
-      message: 'Our infirmary is open Monday to Friday from 8:00 AM to 6:00 PM, and Saturday from 9:00 AM to 1:00 PM.', 
-      intent: 'hours',
+      message: 'Enter the student CVUE number (e.g., 240951) for details like name and batch.', 
+      intent: 'student_info',
       confidence: 0.9 
     };
   }
  
-  if (lowerCaseMessage.includes('emergency') || lowerCaseMessage.includes('urgent')) {
+  if (lowerCaseMessage.includes('night out') || lowerCaseMessage.includes('in out')) {
     return { 
-      message: 'For emergencies, please go to the nearest emergency room immediately.', 
-      intent: 'emergency',
+      message: 'Night out logs are tracked in the system. Ask for specific student IN/OUT status.', 
+      intent: 'nightout',
       confidence: 0.9 
     };
   }
  
-  if (lowerCaseMessage.includes('medicine') || lowerCaseMessage.includes('medication')) {
+  if (lowerCaseMessage.includes('batch') || lowerCaseMessage.includes('rc')) {
     return { 
-      message: 'You can check medication availability in the inventory section.', 
-      intent: 'medicine',
-      confidence: 0.9 
-    };
-  }
- 
-  if (lowerCaseMessage.includes('doctor') || lowerCaseMessage.includes('physician')) {
-    return { 
-      message: 'Our infirmary has several qualified physicians. You can view our doctor profiles in the staff directory.', 
-      intent: 'doctor',
+      message: 'I can fetch batch or RC-wise student counts. Specify the batch or RC name.', 
+      intent: 'student_count',
       confidence: 0.9 
     };
   }
  
   return { 
-    message: 'I\'m here to help with infirmary-related questions. You can ask about appointments, hours, services, or staff.', 
+    message: 'Hi! I\'m the FLAME University STS Assistant. Ask about student counts, details by CVUE number, night out logs, or batches/RCs.', 
     intent: 'general',
     confidence: 0.7 
   };
