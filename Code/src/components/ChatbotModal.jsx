@@ -13,14 +13,12 @@ import {
   Text,
   VStack,
   HStack,
+  Spinner,
   useDisclosure,
   useColorModeValue,
   useToast,
 } from '@chakra-ui/react';
-import {
-  ChatBubbleLeftRightIcon,
-} from '@heroicons/react/24/outline';
-import { Icon } from '@chakra-ui/react';
+import MachineLearningIcon from '../assets/machine-learning.png'; // Adjust path as needed
 import { chatbotService } from '../services/ChatbotService';
 
 const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed or use from localStorage
@@ -28,6 +26,7 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const messagesEndRef = useRef(null);
   const toast = useToast();
 
@@ -42,15 +41,20 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
   }, [currentUserId]);
 
   const loadHistory = async () => {
+    setIsLoadingHistory(true);
     try {
       const history = await chatbotService.getConversationHistory(currentUserId);
       setMessages(history);
     } catch (error) {
       toast({
         title: 'Error loading chat history',
-        status: 'error',
-        duration: 3000,
+        description: 'Unable to fetch previous conversations. Starting fresh.',
+        status: 'warning',
+        duration: 4000,
       });
+      setMessages([]); // Ensure empty on error
+    } finally {
+      setIsLoadingHistory(false);
     }
   };
 
@@ -80,17 +84,19 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
       };
       setMessages(prev => [...prev, botMessage]);
     } catch (error) {
+      console.error('Chatbot API Error:', error); // Log for debugging
       const errorMessage = {
-        message: 'Sorry, I encountered an error. Please try again.',
+        message: 'Sorry, I encountered an error. Please check your connection and try again later.',
         sender: 'bot',
         timestamp: new Date().toISOString(),
       };
       setMessages(prev => [...prev, errorMessage]);
       toast({
-        title: 'Chatbot error',
-        description: 'Please check your connection and try again.',
+        title: 'Chatbot Unavailable',
+        description: 'The AI service might be down. Messages are still saved locally.',
         status: 'error',
-        duration: 3000,
+        duration: 5000,
+        isClosable: true,
       });
     } finally {
       setIsLoading(false);
@@ -127,11 +133,11 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
 
   return (
     <>
-      {/* Fixed Chatbot Icon - Bottom Left */}
+      {/* Fixed Chatbot Icon - Bottom Right */}
       <Box
         position="fixed"
         bottom="20px"
-        left="20px"
+        right="20px"
         zIndex={1000}
         onClick={onOpen}
         cursor="pointer"
@@ -144,12 +150,22 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
           <IconButton
             size="lg"
             aria-label="Open Chatbot"
-            icon={<Icon as={ChatBubbleLeftRightIcon} boxSize={6} />}
             bg={COLORS.primary}
             color="white"
             borderRadius="full"
             boxShadow="lg"
             _hover={{ bg: COLORS.primary + 'CC' }}
+            icon={
+              <Box
+                as="img"
+                src={MachineLearningIcon}
+                alt="Chatbot"
+                w={6}
+                h={6}
+                borderRadius="full"
+                objectFit="cover"
+              />
+            }
           />
         </motion.div>
       </Box>
@@ -163,10 +179,16 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
               <ModalBody p={0}>
                 <Box height="60vh" overflowY="auto" p={4} bg={lightBg}>
                   <VStack spacing={3} align="stretch">
-                    {messages.length === 0 && !isLoading && (
+                    {(messages.length === 0 && !isLoading && !isLoadingHistory) && (
                       <Text textAlign="center" color={useColorModeValue(COLORS.textSecondary, 'gray.400')} mt={8}>
                         Start a conversation with our Infirmary Assistant!
                       </Text>
+                    )}
+                    {isLoadingHistory && (
+                      <HStack justify="center" mt={8}>
+                        <Spinner size="md" color={COLORS.primary} />
+                        <Text>Loading chat history...</Text>
+                      </HStack>
                     )}
                     {messages.map((msg, index) => (
                       <motion.div
@@ -226,12 +248,14 @@ const ChatbotModal = ({ userId = null }) => {  // userId optional, can be passed
                     onKeyPress={handleKeyPress}
                     borderRadius="md"
                     _focus={{ borderColor: COLORS.primary }}
+                    isDisabled={isLoading}
                   />
                   <Button
                     onClick={handleSendMessage}
                     isLoading={isLoading}
                     colorScheme="blue"
                     px={6}
+                    isDisabled={isLoading}
                   >
                     Send
                   </Button>

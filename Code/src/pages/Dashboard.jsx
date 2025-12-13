@@ -358,7 +358,7 @@ function Dashboard() {
 
   return (
     <>
-      <Box p={8}>
+      <Box p={8} pb={20}> {/* Added padding-bottom to avoid overlap with fixed icon */}
         <PageHeader
           title={`Welcome back, ${user?.username || 'Admin'}`}
           description="Here's an overview of the student tracking system"
