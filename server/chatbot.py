@@ -354,7 +354,7 @@ def chat(session_id: str, user_message: str):
         print(f"[Iteration {iteration + 1}] Calling Gemini...")
         try:
             response = client.models.generate_content(
-                model="gemini-1.5-flash",
+                model="gemini-2.5-flash",
                 contents=history,
                 config=types.GenerateContentConfig(
                     tools=tools,
