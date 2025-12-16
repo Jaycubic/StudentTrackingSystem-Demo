@@ -1,5 +1,5 @@
 """
-FLAME University STS Chatbot powered by Gemini 1.5 Flash
+FLAME University STS Chatbot powered by OpenRouter (NVIDIA Nemotron-3-Nano-30B-A3B:free)
 Hybrid architecture: Primary REST API calls to Node.js backend for structured queries,
 with vector search fallback via ChromaDB for fuzzy/unknown queries.
 Uses iterative function-calling (max 5 iterations).
@@ -8,22 +8,30 @@ import os
 import requests
 import json
 from flask import Flask, request, jsonify
-import google.generativeai as genai
+from openai import OpenAI
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from datetime import datetime, timedelta
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 app = Flask(__name__)
 
 # --- Configuration ---
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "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")
+MODEL_NAME = "nvidia/nemotron-3-nano-30b-a3b:free"
 BASE_URL = "http://localhost:3000/api/students"
 VECTOR_DB_DIR = "./vector_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 CACHE_TTL = 60  # seconds
 
-# Configure Gemini
-genai.configure(api_key=GEMINI_API_KEY)
+# Initialize OpenRouter Client (OpenAI-compatible)
+client = OpenAI(
+    api_key=OPENROUTER_API_KEY,
+    base_url="https://openrouter.ai/api/v1"
+)
 
 # Initialize Vector Store (Lazy load)
 vector_store = None
@@ -66,8 +74,8 @@ def get_or_create_session(session_id: str):
     """Get existing session or create new one."""
     if session_id not in chat_sessions:
         chat_sessions[session_id] = [
-            {'role': 'user', 'parts': [{'text': SYSTEM_PROMPT}]},
-            {'role': 'model', 'parts': [{'text': "Ready to help with STS data."}]}
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "assistant", "content": "Ready to help with STS data."}
         ]
         print(f"[Session] Created new session: {session_id}")
     return chat_sessions[session_id]
@@ -159,58 +167,66 @@ def search_vector_db(query: str):
         print(f"[Vector Error] {e}")
         return {"error": str(e)}
 
-# --- Gemini Tool Definitions ---
+# --- OpenAI-Compatible Tool Definitions ---
 def create_tools():
-    """Create tools for function calling."""
+    """Create tools for function calling (OpenAI format)."""
     return [
         {
-            "function_declarations": [
-                {
-                    "name": "get_student_stats",
-                    "description": "Get counts of students filtered by batch, RC, or gender.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "batch": {"type": "string", "description": "Batch year or 'all'"},
-                            "rc": {"type": "string", "description": "Residential College name or 'all'"},
-                            "gender": {"type": "string", "description": "Gender (Male/Female) or 'all'"}
-                        }
-                    }
-                },
-                {
-                    "name": "get_student_details",
-                    "description": "Get detailed profile of a student by their CVUE ID number.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
-                        },
-                        "required": ["cvue"]
-                    }
-                },
-                {
-                    "name": "get_nightout_logs",
-                    "description": "Get recent IN/OUT punch logs for a student.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
-                        },
-                        "required": ["cvue"]
-                    }
-                },
-                {
-                    "name": "search_vector_db",
-                    "description": "Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "query": {"type": "string", "description": "Search query like 'Student named John' or 'Batch 2024'"}
-                        },
-                        "required": ["query"]
+            "type": "function",
+            "function": {
+                "name": "get_student_stats",
+                "description": "Get counts of students filtered by batch, RC, or gender.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "batch": {"type": "string", "description": "Batch year or 'all'"},
+                        "rc": {"type": "string", "description": "Residential College name or 'all'"},
+                        "gender": {"type": "string", "description": "Gender (Male/Female) or 'all'"}
                     }
                 }
-            ]
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "get_student_details",
+                "description": "Get detailed profile of a student by their CVUE ID number.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
+                    },
+                    "required": ["cvue"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "get_nightout_logs",
+                "description": "Get recent IN/OUT punch logs for a student.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
+                    },
+                    "required": ["cvue"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "search_vector_db",
+                "description": "Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "description": "Search query like 'Student named John' or 'Batch 2024'"}
+                    },
+                    "required": ["query"]
+                }
+            }
         }
     ]
 
@@ -249,56 +265,57 @@ def process_chat(session_id, user_message):
 
     print(f"\n[Chat] Session: {session_id}, User: {user_message}")
     history = get_or_create_session(session_id)
-    history.append({'role': 'user', 'parts': [{'text': user_message}]})
+    history.append({"role": "user", "content": user_message})
 
-    # Create model with tools
-    model = genai.GenerativeModel(
-        model_name="gemini-1.5-flash",
-        tools=create_tools()
-    )
+    tools = create_tools()
 
     max_iterations = 5
     for iteration in range(max_iterations):
-        print(f"[Iteration {iteration + 1}] Calling Gemini...")
+        print(f"[Iteration {iteration + 1}] Calling OpenRouter...")
         try:
-            response = model.generate_content(
-                contents=history,
-                generation_config=genai.GenerationConfig(temperature=0.4)
+            response = client.chat.completions.create(
+                model=MODEL_NAME,
+                messages=history,
+                tools=tools,
+                tool_choice="auto",
+                temperature=0.4
             )
-            if not response.parts:
+            if not response.choices or not response.choices[0].message.content:
                 return "No response from AI."
-            first_part = response.parts[0]
 
-            if hasattr(first_part, 'function_call') and first_part.function_call:
-                fc = first_part.function_call
-                fn_name = fc.name
-                fn_args = dict(fc.args) if fc.args else {}
-                result = execute_function_call(fn_name, fn_args)
+            message = response.choices[0].message
+            if message.tool_calls:
+                # Handle tool calls
+                for tool_call in message.tool_calls:
+                    fn_name = tool_call.function.name
+                    fn_args = json.loads(tool_call.function.arguments)
+                    result = execute_function_call(fn_name, fn_args)
 
-                # Append model response (tool call)
-                history.append({'role': 'model', 'parts': response.parts})
+                    # Append assistant message with tool call
+                    history.append({
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [tool_call.model_dump(exclude_none=True)]
+                    })
 
-                # Append function response
-                history.append({
-                    'role': 'user',
-                    'parts': [{
-                        'function_response': {
-                            'name': fn_name,
-                            'response': result
-                        }
-                    }]
-                })
-                print(f"[Function Result] {len(str(result))} bytes")
+                    # Append tool response
+                    history.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "name": fn_name,
+                        "content": json.dumps(result)
+                    })
+                print(f"[Function Result] Processed {len(message.tool_calls)} tool calls")
             else:
-                final_text = response.text or "Processed."
-                # Append model response
-                history.append({'role': 'model', 'parts': [{'text': final_text}]})
+                # Final text response
+                final_text = message.content or "Processed."
+                history.append({"role": "assistant", "content": final_text})
                 print(f"[Response] {final_text[:100]}...")
                 return final_text
         except Exception as e:
             error_type = type(e).__name__
-            print(f"[Error] Gemini call ({error_type}): {str(e)}")
-            if "quota" in str(e).lower():
+            print(f"[Error] OpenRouter call ({error_type}): {str(e)}")
+            if "quota" in str(e).lower() or "rate limit" in str(e).lower():
                 return "High demand. Try again soon."
             elif "timeout" in str(e).lower():
                 return "AI processing timeout. Simplify your query."
@@ -336,7 +353,7 @@ def list_sessions():
 def health():
     return jsonify({
         "status": "healthy",
-        "service": "FLAME STS Chatbot AI",
+        "service": "FLAME STS Chatbot AI (OpenRouter)",
         "active_sessions": len(chat_sessions)
     })
 
