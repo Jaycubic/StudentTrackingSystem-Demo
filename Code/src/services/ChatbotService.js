@@ -22,6 +22,17 @@ class ChatbotService {
       throw error;
     }
   }
+
+  async newSession(sessionId) {
+    const headers = this.getAuthHeaders();
+    try {
+      const response = await axios.post(`${API_URL}/chat/new`, { session_id: sessionId }, { headers });
+      return response.data;
+    } catch (error) {
+      console.error('Error creating new session:', error.response?.data || error.message);
+      throw error;
+    }
+  }
 }
 
 export const chatbotService = new ChatbotService();

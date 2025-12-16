@@ -23,6 +23,7 @@ const ChatbotModal = ({ userId = null }) => {
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState('default');
   const messagesEndRef = useRef(null);
   const toast = useToast();
 
@@ -51,6 +52,29 @@ const ChatbotModal = ({ userId = null }) => {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  const handleNewSession = async () => {
+    try {
+      await chatbotService.newSession(currentUserId);
+      setMessages([]);
+      sessionStorage.removeItem('chatMessages');
+      toast({
+        title: 'New Conversation',
+        description: 'Started a fresh chat session.',
+        status: 'success',
+        duration: 3000,
+        isClosable: true,
+      });
+    } catch (error) {
+      toast({
+        title: 'Session Reset Failed',
+        description: 'Could not start new session. Continuing with current.',
+        status: 'warning',
+        duration: 3000,
+        isClosable: true,
+      });
+    }
+  };
 
   const handleSendMessage = async () => {
     if (!inputMessage.trim() || isLoading) return;
@@ -136,11 +160,11 @@ const ChatbotModal = ({ userId = null }) => {
           <IconButton
             size="lg"
             aria-label="Open Chatbot"
-            bg={COLORS.primary}
-            color="white"
+            bg="white"
+            color="gray.600"
             borderRadius="full"
             boxShadow="lg"
-            _hover={{ bg: COLORS.primary + 'CC' }}
+            _hover={{ bg: 'gray.50' }}
             icon={
               <Box
                 as="img"
@@ -150,38 +174,37 @@ const ChatbotModal = ({ userId = null }) => {
                 h={6}
                 borderRadius="full"
                 objectFit="cover"
+                sx={{ filter: 'brightness(0) saturate(100%) invert(27%) sepia(51%) saturate(2878%) hue-rotate(346deg) brightness(104%) contrast(97%)' }} // Makes it gray/dark for white bg
               />
             }
           />
         </motion.div>
       </Box>
 
-      {/* Bottom-Aligned Chat Window */}
+      {/* Bottom-Right Aligned Chat Window */}
       <AnimatePresence>
         {isOpen && (
           <Portal>
             <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
+              initial={{ x: '100%', opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: '100%', opacity: 0 }}
               transition={{ duration: 0.3, ease: 'easeInOut' }}
               style={{
                 position: 'fixed',
-                bottom: 0,
-                left: 0,
-                right: 0,
+                bottom: '80px',
+                right: '20px',
                 zIndex: 999,
-                maxHeight: '80vh',
-                width: '100%',
-                maxWidth: '500px',
-                margin: '0 auto',
+                width: '400px',
+                maxHeight: '70vh',
+                maxWidth: '90vw',
               }}
             >
               <Box
                 bg={cardBg}
-                borderTop="2px solid"
+                border="2px solid"
                 borderColor={COLORS.primary}
-                borderTopRadius="2xl"
+                borderRadius="2xl"
                 boxShadow="2xl"
                 overflow="hidden"
               >
@@ -193,6 +216,19 @@ const ChatbotModal = ({ userId = null }) => {
                   display="flex"
                   flexDirection="column"
                 >
+                  <HStack justify="space-between" mb={2}>
+                    <Text fontWeight="bold" color={textColor}>
+                      FLAME STS Assistant
+                    </Text>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleNewSession}
+                      colorScheme="gray"
+                    >
+                      New Chat
+                    </Button>
+                  </HStack>
                   <VStack spacing={3} align="stretch" flex={1}>
                     {messages.length === 0 && !isLoading && (
                       <Text textAlign="center" color={useColorModeValue(COLORS.textSecondary, 'gray.400')} mt={8}>
@@ -242,7 +278,10 @@ const ChatbotModal = ({ userId = null }) => {
                           color={textColor}
                           boxShadow="sm"
                         >
-                          <Text fontSize="sm">Typing...</Text>
+                          <HStack>
+                            <Spinner size="sm" color={COLORS.primary} />
+                            <Text fontSize="sm">Typing...</Text>
+                          </HStack>
                         </Box>
                       </HStack>
                     )}
@@ -265,7 +304,7 @@ const ChatbotModal = ({ userId = null }) => {
                     isLoading={isLoading}
                     colorScheme="blue"
                     px={6}
-                    isDisabled={isLoading}
+                    isDisabled={!inputMessage.trim() || isLoading}
                     ml={2}
                   >
                     Send
