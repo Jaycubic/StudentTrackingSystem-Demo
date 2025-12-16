@@ -1,5 +1,5 @@
 """
-FLAME University STS Chatbot powered by Gemini 2.5 Flash
+FLAME University STS Chatbot powered by Gemini 1.5 Flash
 Hybrid architecture: Primary REST API calls to Node.js backend for structured queries,
 with vector search fallback via ChromaDB for fuzzy/unknown queries.
 Uses iterative function-calling (max 5 iterations).
@@ -8,12 +8,11 @@ import os
 import requests
 import json
 from flask import Flask, request, jsonify
-from google import genai
-from google.genai import types
+import google.generativeai as genai
+from google.generativeai import types
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from datetime import datetime, timedelta
-from functools import wraps
 
 app = Flask(__name__)
 
@@ -24,12 +23,8 @@ VECTOR_DB_DIR = "./vector_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 CACHE_TTL = 60  # seconds
 
-# Initialize Gemini Client
-try:
-    client = genai.Client(api_key=GEMINI_API_KEY)
-except Exception as e:
-    print(f"[Error] Initializing Gemini Client: {e}")
-    client = None
+# Configure Gemini
+genai.configure(api_key=GEMINI_API_KEY)
 
 # Initialize Vector Store (Lazy load)
 vector_store = None
@@ -71,10 +66,8 @@ Guidelines:
 def get_or_create_session(session_id: str):
     """Get existing session or create new one."""
     if session_id not in chat_sessions:
-        current_date = datetime.now().strftime("%Y-%m-%d")
-        system_prompt = SYSTEM_PROMPT.format(current_date=current_date)
         chat_sessions[session_id] = [
-            types.Content(role="user", parts=[types.Part(text=system_prompt)]),
+            types.Content(role="user", parts=[types.Part(text=SYSTEM_PROMPT)]),
             types.Content(role="model", parts=[types.Part(text="Ready to help with STS data.")])
         ]
         print(f"[Session] Created new session: {session_id}")
@@ -144,15 +137,15 @@ def get_student_details(cvue: str):
     """Get full details of a student by CVUE number."""
     if not cvue:
         return {"error": "CVUE required"}
-    params = {'id': cvue}  # Assuming endpoint uses :id
-    return call_sts_api(f"/{cvue}", params={})  # GET /:id
+    # Assuming endpoint is GET /:id
+    return call_sts_api(f"/{cvue}", {})
 
 def get_nightout_logs(cvue: str):
     """Get recent night out logs for a student."""
     if not cvue:
         return {"error": "CVUE required"}
-    # Assuming endpoint like /:cvue/nightouts or adapt
-    return call_sts_api(f"/{cvue}/tracking-info", {})  # Use existing tracking endpoint
+    # Assuming endpoint like /:cvue/tracking-info or adapt
+    return call_sts_api(f"/{cvue}/tracking-info", {})
 
 def search_vector_db(query: str):
     """Search for students by name or description using vector store."""
@@ -255,14 +248,19 @@ def process_chat(session_id, user_message):
     history = get_or_create_session(session_id)
     history.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
 
+    # Create model with tools
+    model = genai.GenerativeModel(
+        model_name="gemini-1.5-flash",
+        tools=tools_list
+    )
+
     max_iterations = 5
     for iteration in range(max_iterations):
         print(f"[Iteration {iteration + 1}] Calling Gemini...")
         try:
-            response = client.models.generate_content(
-                model="gemini-2.5-flash-exp",
+            response = model.generate_content(
                 contents=history,
-                config=types.GenerateContentConfig(tools=tools_list, temperature=0.4)
+                generation_config=types.GenerationConfig(temperature=0.4)
             )
             if not response.candidates or not response.candidates[0].content.parts:
                 return "No response from AI."
@@ -286,7 +284,7 @@ def process_chat(session_id, user_message):
                 ))
                 print(f"[Function Result] {len(str(result))} bytes")
             else:
-                final_text = first_part.text or "Processed."
+                final_text = response.text or "Processed."
                 history.append(response.candidates[0].content)
                 print(f"[Response] {final_text[:100]}...")
                 return final_text
