@@ -161,55 +161,59 @@ def search_vector_db(query: str):
         return {"error": str(e)}
 
 # --- Gemini Tool Definitions ---
-tools_list = [
-    types.Tool(function_declarations=[
-        types.FunctionDeclaration(
-            name="get_student_stats",
-            description="Get counts of students filtered by batch, RC, or gender.",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "batch": types.Schema(type=types.Type.STRING, description="Batch year or 'all'"),
-                    "rc": types.Schema(type=types.Type.STRING, description="Residential College name or 'all'"),
-                    "gender": types.Schema(type=types.Type.STRING, description="Gender (Male/Female) or 'all'")
-                }
-            )
-        ),
-        types.FunctionDeclaration(
-            name="get_student_details",
-            description="Get detailed profile of a student by their CVUE ID number.",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
-                },
-                required=["cvue"]
-            )
-        ),
-        types.FunctionDeclaration(
-            name="get_nightout_logs",
-            description="Get recent IN/OUT punch logs for a student.",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
-                },
-                required=["cvue"]
-            )
-        ),
-        types.FunctionDeclaration(
-            name="search_vector_db",
-            description="Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "query": types.Schema(type=types.Type.STRING, description="Search query like 'Student named John' or 'Batch 2024'")
-                },
-                required=["query"]
-            )
+def create_tools():
+    """Create tools for function calling."""
+    return [
+        types.Tool(
+            function_declarations=[
+                types.FunctionDeclaration(
+                    name="get_student_stats",
+                    description="Get counts of students filtered by batch, RC, or gender.",
+                    parameters=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "batch": types.Schema(type=types.Type.STRING, description="Batch year or 'all'"),
+                            "rc": types.Schema(type=types.Type.STRING, description="Residential College name or 'all'"),
+                            "gender": types.Schema(type=types.Type.STRING, description="Gender (Male/Female) or 'all'")
+                        }
+                    )
+                ),
+                types.FunctionDeclaration(
+                    name="get_student_details",
+                    description="Get detailed profile of a student by their CVUE ID number.",
+                    parameters=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
+                        },
+                        required=["cvue"]
+                    )
+                ),
+                types.FunctionDeclaration(
+                    name="get_nightout_logs",
+                    description="Get recent IN/OUT punch logs for a student.",
+                    parameters=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
+                        },
+                        required=["cvue"]
+                    )
+                ),
+                types.FunctionDeclaration(
+                    name="search_vector_db",
+                    description="Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
+                    parameters=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "query": types.Schema(type=types.Type.STRING, description="Search query like 'Student named John' or 'Batch 2024'")
+                        },
+                        required=["query"]
+                    )
+                )
+            ]
         )
-    ])
-]
+    ]
 
 # --- Chat Logic ---
 def execute_function_call(function_name: str, function_args: dict):
@@ -251,7 +255,7 @@ def process_chat(session_id, user_message):
     # Create model with tools
     model = genai.GenerativeModel(
         model_name="gemini-1.5-flash",
-        tools=tools_list
+        tools=create_tools()
     )
 
     max_iterations = 5
@@ -260,13 +264,13 @@ def process_chat(session_id, user_message):
         try:
             response = model.generate_content(
                 contents=history,
-                generation_config=types.GenerationConfig(temperature=0.4)
+                generation_config=genai.types.GenerationConfig(temperature=0.4)
             )
             if not response.candidates or not response.candidates[0].content.parts:
                 return "No response from AI."
             first_part = response.candidates[0].content.parts[0]
 
-            if hasattr(first_part, 'function_call') and first_part.function_call:
+            if first_part.function_call:
                 fc = first_part.function_call
                 fn_name = fc.name
                 fn_args = dict(fc.args) if fc.args else {}
