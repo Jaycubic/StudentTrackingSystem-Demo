@@ -205,57 +205,51 @@ def execute_function_call(function_name: str, function_args: dict):
         return {"error": error_msg}
 
 def process_chat(session_id, user_message):
-    """Main chat loop with prompt-based iterative tool calling (max 5 turns)."""
     if not user_message.strip():
         return "Please provide a message."
     if len(user_message) > 2000:
         return "Message too long. Please shorten it."
 
-    print(f"\n[Chat] Session: {session_id}, User: {user_message}")
     history = get_or_create_session(session_id)
     history.append({"role": "user", "content": user_message})
 
     max_iterations = 5
+    final_text = None
+
     for iteration in range(max_iterations):
         print(f"[Iteration {iteration + 1}] Calling OpenRouter...")
-        try:
-            response = client.chat.completions.create(
-                model=MODEL_NAME,
-                messages=history,
-                temperature=0.4,
-                stream=False
-            )
-            if not response.choices or not response.choices[0].message.content:
-                return "No response from AI."
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=history,
+            temperature=0.4,
+            stream=False
+        )
 
-            response_text = response.choices[0].message.content
-            tool_name, tool_args = parse_tool_call(response_text)
+        if not response.choices or not response.choices[0].message.content:
+            final_text = "No response from AI."
+            break
 
-            if tool_name:
-                result = execute_function_call(tool_name, tool_args)
-                # Append tool result to history as assistant message
-                history.append({
-                    "role": "assistant",
-                    "content": f"Tool result: {json.dumps(result)}"
-                })
-                print(f"[Function Result] {len(str(result))} bytes")
-                # Continue loop to let model process result
-            else:
-                # Final conversational response
-                final_text = response_text or "Processed."
-                history.append({"role": "assistant", "content": final_text})
-                print(f"[Response] {final_text[:100]}...")
-                return final_text
-        except Exception as e:
-            error_type = type(e).__name__
-            print(f"[Error] OpenRouter call ({error_type}): {str(e)}")
-            if "quota" in str(e).lower() or "rate limit" in str(e).lower():
-                return "High demand. Try again soon."
-            elif "timeout" in str(e).lower():
-                return "AI processing timeout. Simplify your query."
-            else:
-                return f"Unexpected error: {error_type}. Please rephrase."
-    return "Query too complex. Try simplifying."
+        response_text = response.choices[0].message.content
+        tool_name, tool_args = parse_tool_call(response_text)
+
+        if tool_name:
+            result = execute_function_call(tool_name, tool_args)
+            # Append tool result to history
+            history.append({
+                "role": "assistant",
+                "content": f"Tool result: {json.dumps(result)}"
+            })
+            print(f"[Function Result] {len(str(result))} bytes")
+            # Continue iteration for model to produce final response
+        else:
+            final_text = response_text
+            history.append({"role": "assistant", "content": final_text})
+            break
+
+    if final_text is None:
+        final_text = "Query too complex. Try simplifying."
+    print(f"[Response] {final_text[:100]}...")
+    return final_text
 
 # --- API Endpoints ---
 @app.route('/chat', methods=['POST'])
