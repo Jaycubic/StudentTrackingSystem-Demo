@@ -1,12 +1,13 @@
 """
-FLAME University STS Chatbot powered by OpenRouter (NVIDIA Nemotron-3-Nano-30B-A3B:free)
+FLAME University STS Chatbot powered by OpenRouter (Meta Llama 3.3 70B Instruct:free)
 Hybrid architecture: Primary REST API calls to Node.js backend for structured queries,
 with vector search fallback via ChromaDB for fuzzy/unknown queries.
-Uses iterative function-calling (max 5 iterations).
+Uses prompt-based iterative tool-calling (max 5 iterations) for model compatibility.
 """
 import os
 import requests
 import json
+import re
 from flask import Flask, request, jsonify
 from openai import OpenAI
 from langchain_chroma import Chroma
@@ -51,22 +52,22 @@ chat_sessions = {}
 # Simple response cache (TTL: 60 seconds)
 response_cache = {}
 
-# System Prompt
+# System Prompt with Tool Instructions
 SYSTEM_PROMPT = """
 You are the FLAME University Student Tracking System (STS) Assistant.
 You support staff by analyzing student data, tracking night outs, and providing statistics.
-Available Tools:
-1. get_student_stats(batch, rc, gender): Count students with filtering via REST API.
-2. get_student_details(cvue): Get full profile by CVUE number via REST API.
-3. get_nightout_logs(cvue): Get recent IN/OUT logs via REST API.
-4. search_vector_db(query): Fallback search for qualitative info (names, descriptions) if no exact match or name-based query without CVUE.
+
+Available Tools (respond with JSON to call one, e.g., {{"tool": "get_student_stats", "args": {{"batch": "2024"}}}}):
+1. get_student_stats: {"batch": str (or 'all'), "rc": str (or 'all'), "gender": str (or 'all')} - Get student counts.
+2. get_student_details: {"cvue": str} - Get profile by CVUE.
+3. get_nightout_logs: {"cvue": str} - Get IN/OUT logs.
+4. search_vector_db: {"query": str} - Fuzzy search by name/description.
+
 Guidelines:
-- Prefer REST API tools first for structured queries (e.g., stats, details by ID, logs).
-- Use vector search only if 'no exact match' or for fuzzy name searches without CVUE.
-- Be professional and concise. Use current data.
-- If asking for "how many", use get_student_stats.
-- If asking for "details" or "who is" with CVUE, use get_student_details.
-- If asking for "who is [Name]" without CVUE, use search_vector_db to find CVUE first.
+- Prefer tools for structured data; use search_vector_db only for fuzzy/name queries without CVUE.
+- If tool needed, respond ONLY with valid JSON: {{"tool": "name", "args": {obj}}}. No other text.
+- After tool result, analyze and respond conversationally.
+- Be professional, concise; use current data.
 """
 
 # --- Utility Functions ---
@@ -138,20 +139,18 @@ def get_student_stats(batch: str = None, rc: str = None, gender: str = None):
         params['rc'] = rc
     if gender and gender.lower() != 'all':
         params['gender'] = gender
-    return call_sts_api("/total-count", params)  # Adapt to existing endpoint; assume filters supported
+    return call_sts_api("/total-count", params)
 
 def get_student_details(cvue: str):
     """Get full details of a student by CVUE number."""
     if not cvue:
         return {"error": "CVUE required"}
-    # Assuming endpoint is GET /:id
     return call_sts_api(f"/{cvue}", {})
 
 def get_nightout_logs(cvue: str):
     """Get recent night out logs for a student."""
     if not cvue:
         return {"error": "CVUE required"}
-    # Assuming endpoint like /:cvue/tracking-info or adapt
     return call_sts_api(f"/{cvue}/tracking-info", {})
 
 def search_vector_db(query: str):
@@ -167,70 +166,19 @@ def search_vector_db(query: str):
         print(f"[Vector Error] {e}")
         return {"error": str(e)}
 
-# --- OpenAI-Compatible Tool Definitions ---
-def create_tools():
-    """Create tools for function calling (OpenAI format)."""
-    return [
-        {
-            "type": "function",
-            "function": {
-                "name": "get_student_stats",
-                "description": "Get counts of students filtered by batch, RC, or gender.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "batch": {"type": "string", "description": "Batch year or 'all'"},
-                        "rc": {"type": "string", "description": "Residential College name or 'all'"},
-                        "gender": {"type": "string", "description": "Gender (Male/Female) or 'all'"}
-                    }
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "get_student_details",
-                "description": "Get detailed profile of a student by their CVUE ID number.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
-                    },
-                    "required": ["cvue"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "get_nightout_logs",
-                "description": "Get recent IN/OUT punch logs for a student.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
-                    },
-                    "required": ["cvue"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "search_vector_db",
-                "description": "Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "query": {"type": "string", "description": "Search query like 'Student named John' or 'Batch 2024'"}
-                    },
-                    "required": ["query"]
-                }
-            }
-        }
-    ]
+# --- Prompt-Based Tool Execution ---
+def parse_tool_call(response_text: str):
+    """Parse JSON tool call from model response."""
+    try:
+        # Extract JSON from response (assume it's wrapped or direct)
+        json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
+        if json_match:
+            tool_json = json.loads(json_match.group())
+            return tool_json.get('tool'), tool_json.get('args', {})
+    except json.JSONDecodeError:
+        pass
+    return None, None
 
-# --- Chat Logic ---
 def execute_function_call(function_name: str, function_args: dict):
     """Execute a function call and return JSON result."""
     print(f"[Function Call] {function_name} with args: {function_args}")
@@ -257,7 +205,7 @@ def execute_function_call(function_name: str, function_args: dict):
         return {"error": error_msg}
 
 def process_chat(session_id, user_message):
-    """Main chat loop with iterative function calling (max 5 turns)."""
+    """Main chat loop with prompt-based iterative tool calling (max 5 turns)."""
     if not user_message.strip():
         return "Please provide a message."
     if len(user_message) > 2000:
@@ -267,8 +215,6 @@ def process_chat(session_id, user_message):
     history = get_or_create_session(session_id)
     history.append({"role": "user", "content": user_message})
 
-    tools = create_tools()
-
     max_iterations = 5
     for iteration in range(max_iterations):
         print(f"[Iteration {iteration + 1}] Calling OpenRouter...")
@@ -276,40 +222,26 @@ def process_chat(session_id, user_message):
             response = client.chat.completions.create(
                 model=MODEL_NAME,
                 messages=history,
-                tools=tools,
-                tool_choice="auto",
                 temperature=0.4,
                 stream=False
             )
             if not response.choices or not response.choices[0].message.content:
                 return "No response from AI."
 
-            message = response.choices[0].message
-            if message.tool_calls:
-                # Handle tool calls
-                for tool_call in message.tool_calls:
-                    fn_name = tool_call.function.name
-                    fn_args = json.loads(tool_call.function.arguments)
-                    result = execute_function_call(fn_name, fn_args)
+            response_text = response.choices[0].message.content
+            tool_name, tool_args = parse_tool_call(response_text)
 
-                    # Append assistant message with tool call
-                    history.append({
-                        "role": "assistant",
-                        "content": None,
-                        "tool_calls": [tool_call.model_dump(exclude_none=True)]
-                    })
-
-                    # Append tool response
-                    history.append({
-                        "role": "tool",
-                        "tool_call_id": tool_call.id,
-                        "name": fn_name,
-                        "content": json.dumps(result)
-                    })
-                print(f"[Function Result] Processed {len(message.tool_calls)} tool calls")
+            if tool_name:
+                result = execute_function_call(tool_name, tool_args)
+                # Append tool result to history as assistant message
+                history.append({
+                    "role": "assistant",
+                    "content": f"Tool result: {json.dumps(result)}"
+                })
+                print(f"[Function Result] {len(str(result))} bytes")
             else:
                 # Final text response
-                final_text = message.content or "Processed."
+                final_text = response_text or "Processed."
                 history.append({"role": "assistant", "content": final_text})
                 print(f"[Response] {final_text[:100]}...")
                 return final_text
@@ -354,7 +286,7 @@ def list_sessions():
 def health():
     return jsonify({
         "status": "healthy",
-        "service": "FLAME STS Chatbot AI (OpenRouter)",
+        "service": "FLAME STS Chatbot AI (OpenRouter Llama)",
         "active_sessions": len(chat_sessions)
     })
 
