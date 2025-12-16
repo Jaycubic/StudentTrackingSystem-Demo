@@ -9,7 +9,6 @@ import requests
 import json
 from flask import Flask, request, jsonify
 import google.generativeai as genai
-from google.generativeai import types
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from datetime import datetime, timedelta
@@ -17,7 +16,7 @@ from datetime import datetime, timedelta
 app = Flask(__name__)
 
 # --- Configuration ---
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "YOUR_GEMINI_KEY_HERE_IF_NOT_ENV")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 BASE_URL = "http://localhost:3000/api/students"
 VECTOR_DB_DIR = "./vector_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
@@ -67,8 +66,8 @@ def get_or_create_session(session_id: str):
     """Get existing session or create new one."""
     if session_id not in chat_sessions:
         chat_sessions[session_id] = [
-            types.Content(role="user", parts=[types.Part(text=SYSTEM_PROMPT)]),
-            types.Content(role="model", parts=[types.Part(text="Ready to help with STS data.")])
+            {'role': 'user', 'parts': [{'text': SYSTEM_PROMPT}]},
+            {'role': 'model', 'parts': [{'text': "Ready to help with STS data."}]}
         ]
         print(f"[Session] Created new session: {session_id}")
     return chat_sessions[session_id]
@@ -164,55 +163,55 @@ def search_vector_db(query: str):
 def create_tools():
     """Create tools for function calling."""
     return [
-        types.Tool(
-            function_declarations=[
-                types.FunctionDeclaration(
-                    name="get_student_stats",
-                    description="Get counts of students filtered by batch, RC, or gender.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "batch": types.Schema(type=types.Type.STRING, description="Batch year or 'all'"),
-                            "rc": types.Schema(type=types.Type.STRING, description="Residential College name or 'all'"),
-                            "gender": types.Schema(type=types.Type.STRING, description="Gender (Male/Female) or 'all'")
+        {
+            "function_declarations": [
+                {
+                    "name": "get_student_stats",
+                    "description": "Get counts of students filtered by batch, RC, or gender.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "batch": {"type": "string", "description": "Batch year or 'all'"},
+                            "rc": {"type": "string", "description": "Residential College name or 'all'"},
+                            "gender": {"type": "string", "description": "Gender (Male/Female) or 'all'"}
                         }
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="get_student_details",
-                    description="Get detailed profile of a student by their CVUE ID number.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
+                    }
+                },
+                {
+                    "name": "get_student_details",
+                    "description": "Get detailed profile of a student by their CVUE ID number.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
                         },
-                        required=["cvue"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="get_nightout_logs",
-                    description="Get recent IN/OUT punch logs for a student.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
+                        "required": ["cvue"]
+                    }
+                },
+                {
+                    "name": "get_nightout_logs",
+                    "description": "Get recent IN/OUT punch logs for a student.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "cvue": {"type": "string", "description": "Student CVUE Number (ID)"}
                         },
-                        required=["cvue"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="search_vector_db",
-                    description="Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "query": types.Schema(type=types.Type.STRING, description="Search query like 'Student named John' or 'Batch 2024'")
+                        "required": ["cvue"]
+                    }
+                },
+                {
+                    "name": "search_vector_db",
+                    "description": "Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "query": {"type": "string", "description": "Search query like 'Student named John' or 'Batch 2024'"}
                         },
-                        required=["query"]
-                    )
-                )
+                        "required": ["query"]
+                    }
+                }
             ]
-        )
+        }
     ]
 
 # --- Chat Logic ---
@@ -250,7 +249,7 @@ def process_chat(session_id, user_message):
 
     print(f"\n[Chat] Session: {session_id}, User: {user_message}")
     history = get_or_create_session(session_id)
-    history.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
+    history.append({'role': 'user', 'parts': [{'text': user_message}]})
 
     # Create model with tools
     model = genai.GenerativeModel(
@@ -264,32 +263,36 @@ def process_chat(session_id, user_message):
         try:
             response = model.generate_content(
                 contents=history,
-                generation_config=genai.types.GenerationConfig(temperature=0.4)
+                generation_config=genai.GenerationConfig(temperature=0.4)
             )
-            if not response.candidates or not response.candidates[0].content.parts:
+            if not response.parts:
                 return "No response from AI."
-            first_part = response.candidates[0].content.parts[0]
+            first_part = response.parts[0]
 
-            if first_part.function_call:
+            if hasattr(first_part, 'function_call') and first_part.function_call:
                 fc = first_part.function_call
                 fn_name = fc.name
                 fn_args = dict(fc.args) if fc.args else {}
                 result = execute_function_call(fn_name, fn_args)
 
-                history.append(response.candidates[0].content)
-                history.append(types.Content(
-                    role="function",
-                    parts=[types.Part(
-                        function_response=types.FunctionResponse(
-                            name=fn_name,
-                            response={"result": result}
-                        )
-                    )]
-                ))
+                # Append model response (tool call)
+                history.append({'role': 'model', 'parts': response.parts})
+
+                # Append function response
+                history.append({
+                    'role': 'user',
+                    'parts': [{
+                        'function_response': {
+                            'name': fn_name,
+                            'response': result
+                        }
+                    }]
+                })
                 print(f"[Function Result] {len(str(result))} bytes")
             else:
                 final_text = response.text or "Processed."
-                history.append(response.candidates[0].content)
+                # Append model response
+                history.append({'role': 'model', 'parts': [{'text': final_text}]})
                 print(f"[Response] {final_text[:100]}...")
                 return final_text
         except Exception as e:
