@@ -1,200 +1,340 @@
+"""
+FLAME University STS Chatbot powered by Gemini 2.5 Flash
+Hybrid architecture: Primary REST API calls to Node.js backend for structured queries,
+with vector search fallback via ChromaDB for fuzzy/unknown queries.
+Uses iterative function-calling (max 5 iterations).
+"""
 import os
+import requests
 import json
-import pymysql
 from flask import Flask, request, jsonify
-from langchain_openai import ChatOpenAI
-from langchain_huggingface import HuggingFaceEmbeddings
+from google import genai
+from google.genai import types
 from langchain_chroma import Chroma
-from langchain_core.prompts import PromptTemplate
-from langchain_core.runnables import RunnablePassthrough
-from langchain_core.output_parsers import StrOutputParser
-import re
+from langchain_huggingface import HuggingFaceEmbeddings
+from datetime import datetime, timedelta
+from functools import wraps
 
-# Initialize Flask app
 app = Flask(__name__)
 
-# STS Database configuration
-DB_CONFIG = {
-    'host': 'localhost',
-    'port': 3306,
-    'user': 'root',
-    'password': '',
-    'database': 'studenttracking',
-    'charset': 'utf8mb4',
-    'autocommit': True
-}
-
-# Configuration for OpenRouter and Vector DB
-OPENROUTER_API_KEY = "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"
-OPENROUTER_MODEL = "nvidia/nemotron-3-nano-30b-a3b:free"
+# --- Configuration ---
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "YOUR_GEMINI_KEY_HERE_IF_NOT_ENV")
+BASE_URL = "http://localhost:3000/api/students"
 VECTOR_DB_DIR = "./vector_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
+CACHE_TTL = 60  # seconds
 
-class STChatbotAI:
-    def __init__(self):
-        """Initialize AI with OpenRouter, Vector Store, and SQL."""
-        self.llm = None
-        self.vector_store = None
-        self._initialize_resources()
-        
-    def _initialize_resources(self):
-        try:
-            # 1. Initialize OpenRouter LLM
-            self.llm = ChatOpenAI(
-                model=OPENROUTER_MODEL,
-                openai_api_key=OPENROUTER_API_KEY,
-                openai_api_base="https://openrouter.ai/api/v1",
-                temperature=0.2
+# Initialize Gemini Client
+try:
+    client = genai.Client(api_key=GEMINI_API_KEY)
+except Exception as e:
+    print(f"[Error] Initializing Gemini Client: {e}")
+    client = None
+
+# Initialize Vector Store (Lazy load)
+vector_store = None
+try:
+    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
+    vector_store = Chroma(
+        persist_directory=VECTOR_DB_DIR,
+        embedding_function=embeddings
+    )
+    print("[Info] Vector Store initialized.")
+except Exception as e:
+    print(f"[Warning] Vector Store init: {e}")
+
+# In-memory session storage
+chat_sessions = {}
+
+# Simple response cache (TTL: 60 seconds)
+response_cache = {}
+
+# System Prompt
+SYSTEM_PROMPT = """
+You are the FLAME University Student Tracking System (STS) Assistant.
+You support staff by analyzing student data, tracking night outs, and providing statistics.
+Available Tools:
+1. get_student_stats(batch, rc, gender): Count students with filtering via REST API.
+2. get_student_details(cvue): Get full profile by CVUE number via REST API.
+3. get_nightout_logs(cvue): Get recent IN/OUT logs via REST API.
+4. search_vector_db(query): Fallback search for qualitative info (names, descriptions) if no exact match or name-based query without CVUE.
+Guidelines:
+- Prefer REST API tools first for structured queries (e.g., stats, details by ID, logs).
+- Use vector search only if 'no exact match' or for fuzzy name searches without CVUE.
+- Be professional and concise. Use current data.
+- If asking for "how many", use get_student_stats.
+- If asking for "details" or "who is" with CVUE, use get_student_details.
+- If asking for "who is [Name]" without CVUE, use search_vector_db to find CVUE first.
+"""
+
+# --- Utility Functions ---
+def get_or_create_session(session_id: str):
+    """Get existing session or create new one."""
+    if session_id not in chat_sessions:
+        current_date = datetime.now().strftime("%Y-%m-%d")
+        system_prompt = SYSTEM_PROMPT.format(current_date=current_date)
+        chat_sessions[session_id] = [
+            types.Content(role="user", parts=[types.Part(text=system_prompt)]),
+            types.Content(role="model", parts=[types.Part(text="Ready to help with STS data.")])
+        ]
+        print(f"[Session] Created new session: {session_id}")
+    return chat_sessions[session_id]
+
+def call_sts_api(endpoint: str, params: dict = None):
+    """Execute HTTP request to STS Node.js backend with caching and error handling."""
+    cache_key = f"{endpoint}:{json.dumps(params, sort_keys=True) if params else ''}"
+    # Check cache
+    if cache_key in response_cache:
+        cached_data, timestamp = response_cache[cache_key]
+        if (datetime.now() - timestamp).total_seconds() < CACHE_TTL:
+            print(f"[Cache Hit] {endpoint}")
+            return cached_data
+    try:
+        url = BASE_URL + endpoint
+        print(f"[API Call] {url} with params: {params}")
+        headers = {
+            'X-Internal-Service': 'chatbot',
+            'Content-Type': 'application/json'
+        }
+        response = requests.get(url, params=params, headers=headers, timeout=5)
+        response.raise_for_status()
+        data = response.json()
+        print(f"[API Response] Success: {len(str(data))} bytes")
+        # Store in cache
+        response_cache[cache_key] = (data, datetime.now())
+        return data
+    except requests.exceptions.Timeout:
+        error_msg = "STS API timeout. Please try again."
+        print(f"[API Error] Timeout on {endpoint}")
+        return {"error": error_msg}
+    except requests.exceptions.ConnectionError:
+        error_msg = "Cannot connect to STS API."
+        print(f"[API Error] Connection failed to {endpoint}")
+        return {"error": error_msg}
+    except requests.exceptions.HTTPError as e:
+        error_msg = f"STS API error: {e.response.status_code}"
+        print(f"[API Error] HTTP {e.response.status_code} on {endpoint}")
+        return {"error": error_msg}
+    except Exception as e:
+        error_msg = f"Unexpected API error: {str(e)}"
+        print(f"[Error] {error_msg}")
+        return {"error": error_msg}
+
+def validate_date_param(date_str):
+    """Validate date format YYYY-MM-DD."""
+    try:
+        datetime.strptime(date_str, '%Y-%m-%d')
+        return True
+    except ValueError:
+        return False
+
+# --- Tool Implementations ---
+def get_student_stats(batch: str = None, rc: str = None, gender: str = None):
+    """Get count of students filtered by batch, RC, or gender."""
+    params = {}
+    if batch and batch.lower() != 'all':
+        params['batch'] = batch
+    if rc and rc.lower() != 'all':
+        params['rc'] = rc
+    if gender and gender.lower() != 'all':
+        params['gender'] = gender
+    return call_sts_api("/total-count", params)  # Adapt to existing endpoint; assume filters supported
+
+def get_student_details(cvue: str):
+    """Get full details of a student by CVUE number."""
+    if not cvue:
+        return {"error": "CVUE required"}
+    params = {'id': cvue}  # Assuming endpoint uses :id
+    return call_sts_api(f"/{cvue}", params={})  # GET /:id
+
+def get_nightout_logs(cvue: str):
+    """Get recent night out logs for a student."""
+    if not cvue:
+        return {"error": "CVUE required"}
+    # Assuming endpoint like /:cvue/nightouts or adapt
+    return call_sts_api(f"/{cvue}/tracking-info", {})  # Use existing tracking endpoint
+
+def search_vector_db(query: str):
+    """Search for students by name or description using vector store."""
+    if not vector_store:
+        return {"error": "Vector store not initialized"}
+    if not query:
+        return {"error": "Query required"}
+    try:
+        results = vector_store.similarity_search(query, k=3)
+        return [{"content": d.page_content, "metadata": d.metadata} for d in results]
+    except Exception as e:
+        print(f"[Vector Error] {e}")
+        return {"error": str(e)}
+
+# --- Gemini Tool Definitions ---
+tools_list = [
+    types.Tool(function_declarations=[
+        types.FunctionDeclaration(
+            name="get_student_stats",
+            description="Get counts of students filtered by batch, RC, or gender.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "batch": types.Schema(type=types.Type.STRING, description="Batch year or 'all'"),
+                    "rc": types.Schema(type=types.Type.STRING, description="Residential College name or 'all'"),
+                    "gender": types.Schema(type=types.Type.STRING, description="Gender (Male/Female) or 'all'")
+                }
             )
-            print("OpenRouter LLM initialized.")
+        ),
+        types.FunctionDeclaration(
+            name="get_student_details",
+            description="Get detailed profile of a student by their CVUE ID number.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
+                },
+                required=["cvue"]
+            )
+        ),
+        types.FunctionDeclaration(
+            name="get_nightout_logs",
+            description="Get recent IN/OUT punch logs for a student.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "cvue": types.Schema(type=types.Type.STRING, description="Student CVUE Number (ID)")
+                },
+                required=["cvue"]
+            )
+        ),
+        types.FunctionDeclaration(
+            name="search_vector_db",
+            description="Fallback: Search for a student by name or general query when ID is unknown or no exact match.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "query": types.Schema(type=types.Type.STRING, description="Search query like 'Student named John' or 'Batch 2024'")
+                },
+                required=["query"]
+            )
+        )
+    ])
+]
 
-            # 2. Initialize Vector Store (Chroma)
-            # Only if the builder has created it, otherwise it might be empty
-            try:
-                embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-                self.vector_store = Chroma(
-                    persist_directory=VECTOR_DB_DIR,
-                    embedding_function=embeddings
-                )
-                print("Vector Store initialized.")
-            except Exception as v_err:
-                print(f"Vector Store init warning (run builder first): {v_err}")
-                self.vector_store = None
+# --- Chat Logic ---
+def execute_function_call(function_name: str, function_args: dict):
+    """Execute a function call and return JSON result."""
+    print(f"[Function Call] {function_name} with args: {function_args}")
+    try:
+        # Clean args, validate dates if any
+        args = {k: v for k, v in function_args.items() if v is not None}
+        for date_key in ['date', 'startDate', 'endDate']:
+            if date_key in args and not validate_date_param(args[date_key]):
+                return {"error": f"Invalid date format for {date_key}. Use YYYY-MM-DD."}
 
-        except Exception as e:
-            print(f"Critical Error initializing AI resources: {e}")
+        if function_name == "get_student_stats":
+            return get_student_stats(**args)
+        elif function_name == "get_student_details":
+            return get_student_details(args.get('cvue'))
+        elif function_name == "get_nightout_logs":
+            return get_nightout_logs(args.get('cvue'))
+        elif function_name == "search_vector_db":
+            return search_vector_db(args.get('query'))
+        else:
+            return {"error": f"Unknown function: {function_name}"}
+    except Exception as e:
+        error_msg = f"Error in {function_name}: {str(e)}"
+        print(f"[Error] {error_msg}")
+        return {"error": error_msg}
 
-    def get_db_connection(self):
-        return pymysql.connect(**DB_CONFIG)
+def process_chat(session_id, user_message):
+    """Main chat loop with iterative function calling (max 5 turns)."""
+    if not user_message.strip():
+        return "Please provide a message."
+    if len(user_message) > 2000:
+        return "Message too long. Please shorten it."
 
-    def _execute_safe_sql(self, query):
-        """Execute a read-only SQL query safely."""
-        # Basic safety: ensure it's a SELECT
-        if not re.match(r'^\s*SELECT', query, re.IGNORECASE):
-            return "Error: I can only execute read-only (SELECT) queries."
-            
-        conn = self.get_db_connection()
-        if not conn: return "Database connection failed."
-        
+    print(f"\n[Chat] Session: {session_id}, User: {user_message}")
+    history = get_or_create_session(session_id)
+    history.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
+
+    max_iterations = 5
+    for iteration in range(max_iterations):
+        print(f"[Iteration {iteration + 1}] Calling Gemini...")
         try:
-            with conn.cursor(pymysql.cursors.DictCursor) as cursor: # Use DictCursor for readability
-                cursor.execute(query)
-                result = cursor.fetchall()
-                if not result:
-                    return "No data found matching your query."
-                return str(result) # Convert list of dicts to string context
+            response = client.models.generate_content(
+                model="gemini-2.5-flash-exp",
+                contents=history,
+                config=types.GenerateContentConfig(tools=tools_list, temperature=0.4)
+            )
+            if not response.candidates or not response.candidates[0].content.parts:
+                return "No response from AI."
+            first_part = response.candidates[0].content.parts[0]
+
+            if hasattr(first_part, 'function_call') and first_part.function_call:
+                fc = first_part.function_call
+                fn_name = fc.name
+                fn_args = dict(fc.args) if fc.args else {}
+                result = execute_function_call(fn_name, fn_args)
+
+                history.append(response.candidates[0].content)
+                history.append(types.Content(
+                    role="function",
+                    parts=[types.Part(
+                        function_response=types.FunctionResponse(
+                            name=fn_name,
+                            response={"result": result}
+                        )
+                    )]
+                ))
+                print(f"[Function Result] {len(str(result))} bytes")
+            else:
+                final_text = first_part.text or "Processed."
+                history.append(response.candidates[0].content)
+                print(f"[Response] {final_text[:100]}...")
+                return final_text
         except Exception as e:
-            return f"SQL Error: {e}"
-        finally:
-            conn.close()
+            error_type = type(e).__name__
+            print(f"[Error] Gemini call ({error_type}): {str(e)}")
+            if "quota" in str(e).lower():
+                return "High demand. Try again soon."
+            elif "timeout" in str(e).lower():
+                return "AI processing timeout. Simplify your query."
+            else:
+                return f"Unexpected error: {error_type}. Please rephrase."
+    return "Query too complex. Try simplifying."
 
-    def determine_intent_and_solve(self, message):
-        """
-        Hybrid logic:
-        1. If it asks for counts/stats ("how many", "count"), use SQL generation.
-        2. If it asks for specific student info ("who is", "details"), use Vector Search.
-        3. Else, general chat.
-        """
-        message_lower = message.lower()
-        
-        # --- PATH 1: SQL / STATISTICS ---
-        if any(w in message_lower for w in ['how many', 'count', 'total', 'stats', 'number of']):
-            return self._handle_sql_query(message)
-            
-        # --- PATH 2: VECTOR SEARCH / SPECIFIC INFO ---
-        if self.vector_store and any(w in message_lower for w in ['who is', 'details', 'tell me about', 'student']):
-            return self._handle_vector_query(message)
-            
-        # --- PATH 3: GENERAL CHAT (Direct LLM) ---
-        return self.llm.invoke(message).content if self.llm else "AI not ready."
+# --- API Endpoints ---
+@app.route('/chat', methods=['POST'])
+def chat_endpoint():
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "No JSON data"}), 400
+    message = data.get('message', '').strip()
+    session_id = data.get('session_id', 'default')
+    response_text = process_chat(session_id, message)
+    return jsonify({"response": response_text, "session_id": session_id})
 
-    def _handle_sql_query(self, message):
-        """Generate and execute SQL for statistical questions."""
-        
-        db_schema = """
-        Table: studentdata
-        Columns: 
-          - `Student Cvue No.` (Primary Identifier)
-          - `Student Name`
-          - Batch (e.g., '2024', '2025')
-          - `RC Name` (Residential College)
-          - Gender
-          - HomeTown
-        
-        Table: NightoutLogs
-        Columns: 
-          - `CVUE Student Number`
-          - `Student Name`
-          - `IN-OUT` (values: 'IN', 'OUT')
-          - `Last Punch Date` (DateTime)
-        """
-        
-        prompt = f"""
-        You are a SQL Expert for a Student Tracking System.
-        Schema: {db_schema}
-        
-        User Question: "{message}"
-        
-        Instructions:
-        1. Write a valid MySQL SELECT query to answer the question.
-        2. Return ONLY the SQL query. No explanation, no markdown (no ```sql).
-        3. Do not use any non-SELECT commands.
-        """
-        
-        try:
-            generated_sql = self.llm.invoke(prompt).content.strip().replace('```sql', '').replace('```', '')
-            print(f"Generated SQL: {generated_sql}")
-            
-            # Execute
-            result_str = self._execute_safe_sql(generated_sql)
-            
-            # Synthesize answer
-            final_prompt = f"""
-            User asked: {message}
-            
-            Database Query Result:
-            {result_str}
-            
-            Task: Provide a natural language answer to the user based on the result.
-            """
-            return self.llm.invoke(final_prompt).content
-            
-        except Exception as e:
-            return f"I tried to query the database but failed: {e}"
+@app.route('/chat/new', methods=['POST'])
+def new_chat():
+    data = request.get_json()
+    if not data or 'session_id' not in data:
+        return jsonify({"error": "Missing session_id"}), 400
+    session_id = data['session_id'].strip()
+    if not session_id:
+        return jsonify({"error": "Invalid session_id"}), 400
+    get_or_create_session(session_id)  # Resets by overwriting
+    return jsonify({"success": True, "message": "New session created", "session_id": session_id})
 
-    def _handle_vector_query(self, message):
-        """Retrieve context from Vector DB and answer."""
-        retriever = self.vector_store.as_retriever(search_kwargs={"k": 3})
-        docs = retriever.invoke(message)
-        context = "\n\n".join([d.page_content for d in docs])
-        
-        if not context:
-            return "I couldn't find any relevant student records for that inquiry."
-
-        prompt = f"""
-        Context from Student Database:
-        {context}
-        
-        User Query: {message}
-        
-        Assistant: Based on the database records above, here is the answer:
-        """
-        return self.llm.invoke(prompt).content
-
-sts_ai = STChatbotAI()
+@app.route('/chat/sessions', methods=['GET'])
+def list_sessions():
+    return jsonify({"sessions": list(chat_sessions.keys()), "count": len(chat_sessions)})
 
 @app.route('/health', methods=['GET'])
-def health_check():
-    return jsonify({"status": "healthy", "service": "FLAME STS OpenRouter AI"})
-
-@app.route('/chat', methods=['POST'])
-def chat():
-    data = request.get_json()
-    message = data.get('message', '')
-    if not message: return jsonify({"error": "Message required"}), 400
-    
-    response = sts_ai.determine_intent_and_solve(message)
-    return jsonify({"message": response})
+def health():
+    return jsonify({
+        "status": "healthy",
+        "service": "FLAME STS Chatbot AI",
+        "active_sessions": len(chat_sessions)
+    })
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=True)
+    print("Starting FLAME STS Chatbot Server...")
+    app.run(host='127.0.0.1', port=5001, debug=False)

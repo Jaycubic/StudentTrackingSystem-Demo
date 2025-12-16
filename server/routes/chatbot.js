@@ -1,29 +1,44 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const chatbotController = require('../controllers/chatbot_controller');
+const {
+  getAllResponses,
+  createResponse,
+  getResponseByKeyword,
+  updateResponse,
+  deleteResponse,
+  getChatbotResponse,
+  saveConversation,
+  getConversationHistory,
+} = require("../controllers/chatbot_controller");
+const axios = require('axios');
 
-// Chatbot response management routes (CRUD for predefined responses)
-router.get('/responses', chatbotController.getAllResponses);
-router.post('/responses', chatbotController.createResponse);
-router.get('/responses/:keyword', chatbotController.getResponseByKeyword);
-router.put('/responses/:id', chatbotController.updateResponse);
-router.delete('/responses/:id', chatbotController.deleteResponse);
+// Chat routes
+router.post("/message", getChatbotResponse);  // Main interaction: POST /api/chatbot/message
+router.post("/chat/new", (req, res) => {
+  // Proxy to Python for session reset
+  axios.post('http://localhost:5001/chat/new', req.body)
+    .then(response => res.json(response.data))
+    .catch(error => res.status(500).json({ message: 'Session reset failed' }));
+});
 
-// Conversation management routes (save/fetch chat history)
-router.post('/conversations', chatbotController.saveConversation);
-router.get('/conversations/:userId?', chatbotController.getConversationHistory);
+// CRUD for predefined responses (backup)
+router.get("/responses", getAllResponses);
+router.post("/responses", createResponse);
+router.get("/responses/:keyword", getResponseByKeyword);
+router.put("/responses/:id", updateResponse);
+router.delete("/responses/:id", deleteResponse);
 
-// Main chatbot interaction route (processes user message via Python AI)
-router.post('/message', chatbotController.getChatbotResponse);
+// Deprecated endpoints
+router.post("/conversations", saveConversation);
+router.get("/conversations/:userId", getConversationHistory);
 
-// Optional: Proxy health check to Python service (for monitoring)
-router.get('/health', async (req, res) => {
+// Proxy health check to Python
+router.get("/health", async (req, res) => {
   try {
-    const axios = require('axios');
     const response = await axios.get('http://localhost:5001/health');
     res.json(response.data);
   } catch (error) {
-    res.status(500).json({ message: 'Python AI service unavailable', error: error.message });
+    res.status(503).json({ status: 'unhealthy', message: 'Python service unavailable' });
   }
 });
 
