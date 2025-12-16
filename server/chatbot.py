@@ -21,7 +21,7 @@ app = Flask(__name__)
 
 # --- Configuration ---
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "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")
-MODEL_NAME = "nvidia/nemotron-3-nano-30b-a3b:free"
+MODEL_NAME = "meta-llama/llama-3.3-70b-instruct:free"
 BASE_URL = "http://localhost:3000/api/students"
 VECTOR_DB_DIR = "./vector_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
