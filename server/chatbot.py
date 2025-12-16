@@ -278,7 +278,8 @@ def process_chat(session_id, user_message):
                 messages=history,
                 tools=tools,
                 tool_choice="auto",
-                temperature=0.4
+                temperature=0.4,
+                stream=False
             )
             if not response.choices or not response.choices[0].message.content:
                 return "No response from AI."
