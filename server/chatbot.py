@@ -16,8 +16,16 @@ from langchain_huggingface import HuggingFaceEmbeddings
 
 load_dotenv()
 
+# Debug: Verifying API Key Load
+api_key = os.getenv("GEMINI_API_KEY")
+if api_key:
+    masked_key = f"{api_key[:5]}...{api_key[-4:]}" if len(api_key) > 9 else "***"
+    print(f"[DEBUG] GEMINI_API_KEY found: {masked_key}")
+else:
+    print("[ERROR] GEMINI_API_KEY not found! Check your .env file.")
+
 # Initialize Gemini client
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+client = genai.Client(api_key=api_key)
 
 # Flask app for REST API
 app = Flask(__name__)
