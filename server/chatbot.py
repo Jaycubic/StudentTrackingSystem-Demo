@@ -239,8 +239,9 @@ def process_chat(session_id, user_message):
                     "content": f"Tool result: {json.dumps(result)}"
                 })
                 print(f"[Function Result] {len(str(result))} bytes")
+                # Continue loop to let model process result
             else:
-                # Final text response
+                # Final conversational response
                 final_text = response_text or "Processed."
                 history.append({"role": "assistant", "content": final_text})
                 print(f"[Response] {final_text[:100]}...")
