@@ -1,9 +1,8 @@
 """
-FLAME University STS Chatbot powered by Gemini API
+FLAME University STS Chatbot powered by Groq API
 Uses function calling to fetch real-time student tracking data from the backend API
 """
-from google import genai
-from google.genai import types
+from groq import Groq
 from dotenv import load_dotenv
 import os
 import requests
@@ -17,15 +16,15 @@ from langchain_huggingface import HuggingFaceEmbeddings
 load_dotenv()
 
 # Debug: Verifying API Key Load
-api_key = os.getenv("GEMINI_API_KEY")
+api_key = os.getenv("GROQ_API_KEY")
 if api_key:
     masked_key = f"{api_key[:5]}...{api_key[-4:]}" if len(api_key) > 9 else "***"
-    print(f"[DEBUG] GEMINI_API_KEY found: {masked_key}")
+    print(f"[DEBUG] GROQ_API_KEY found: {masked_key}")
 else:
-    print("[ERROR] GEMINI_API_KEY not found! Check your .env file.")
+    print("[ERROR] GROQ_API_KEY not found! Check your .env file.")
 
-# Initialize Gemini client
-client = genai.Client(api_key=api_key)
+# Initialize Groq client
+client = Groq(api_key=api_key)
 
 # Flask app for REST API
 app = Flask(__name__)
@@ -111,69 +110,252 @@ FUNCTION_TO_ENDPOINT = {
     # Note: Dynamic endpoints like getStudentByCVUE handled separately
 }
 
-# Tool definitions for Gemini function calling
+# Tool definitions for Groq (OpenAI-compatible format)
 tools = [
-    types.Tool(function_declarations=[
-        types.FunctionDeclaration(name="getTotalStudents", description="Get the total count of all students"),
-        types.FunctionDeclaration(name="getGenderBatchCount", description="Get student counts grouped by gender and batch"),
-        types.FunctionDeclaration(name="getCityCount", description="Get student counts grouped by city"),
-        types.FunctionDeclaration(name="getCityWithHighestCount", description="Get the city with the highest student count"),
-        types.FunctionDeclaration(name="getRCCount", description="Get student counts grouped by RC (residential complex)"),
-        types.FunctionDeclaration(name="getRCFilledCount", description="Get filled RC counts"),
-        types.FunctionDeclaration(name="getInOutCount", description="Get overall in/out punch counts"),
-        types.FunctionDeclaration(name="getInOutBatchCount", description="Get in/out punch counts by batch"),
-        types.FunctionDeclaration(name="getBatches", description="Get list of all batches"),
-        types.FunctionDeclaration(name="getRCNames", description="Get list of all RC names"),
-        types.FunctionDeclaration(name="getParentsInfo", description="Get aggregated parents information"),
-        types.FunctionDeclaration(name="getStudentInfo", description="Get student information (aggregated or filtered)"),
-        types.FunctionDeclaration(name="getHousingDetails", description="Get housing details"),
-        types.FunctionDeclaration(name="getTrackingInfo", description="Get general tracking information"),
-        types.FunctionDeclaration(
-            name="getTrackingByLastPunchDate",
-            description="Get tracking info filtered by last punch date",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "date": types.Schema(type=types.Type.STRING, description="Date in YYYY-MM-DD")
+    {
+        "type": "function",
+        "function": {
+            "name": "getTotalStudents",
+            "description": "Get the total count of all students",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getGenderBatchCount",
+            "description": "Get student counts grouped by gender and batch",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getCityCount",
+            "description": "Get student counts grouped by city",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getCityWithHighestCount",
+            "description": "Get the city with the highest student count",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getRCCount",
+            "description": "Get student counts grouped by RC (residential complex)",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getRCFilledCount",
+            "description": "Get filled RC counts",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getInOutCount",
+            "description": "Get overall in/out punch counts",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getInOutBatchCount",
+            "description": "Get in/out punch counts by batch",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getBatches",
+            "description": "Get list of all batches",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getRCNames",
+            "description": "Get list of all RC names",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getParentsInfo",
+            "description": "Get aggregated parents information",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getStudentInfo",
+            "description": "Get student information (aggregated or filtered)",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getHousingDetails",
+            "description": "Get housing details",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getTrackingInfo",
+            "description": "Get general tracking information",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getTrackingByLastPunchDate",
+            "description": "Get tracking info filtered by last punch date",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "date": {
+                        "type": "string",
+                        "description": "Date in YYYY-MM-DD"
+                    }
                 },
-                required=["date"]
-            )
-        ),
-        types.FunctionDeclaration(
-            name="getStudentByCVUE",
-            description="Get full profile and details of a specific student by CVUE ID",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "cvue": types.Schema(type=types.Type.STRING, description="CVUE ID (required)")
+                "required": ["date"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getStudentByCVUE",
+            "description": "Get full profile and details of a specific student by CVUE ID",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "cvue": {
+                        "type": "string",
+                        "description": "CVUE ID (required)"
+                    }
                 },
-                required=["cvue"]
-            )
-        ),
-        types.FunctionDeclaration(
-            name="getNightoutLogs",
-            description="Get nightout logs, optionally filtered by CVUE or date range",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "cvue": types.Schema(type=types.Type.STRING, description="CVUE ID (optional)"),
-                    "startDate": types.Schema(type=types.Type.STRING, description="Start date YYYY-MM-DD (optional)"),
-                    "endDate": types.Schema(type=types.Type.STRING, description="End date YYYY-MM-DD (optional)")
-                }
-            )
-        ),
-        types.FunctionDeclaration(
-            name="search_vector_db",
-            description="Perform fuzzy search in vector database for students by name, description, or other text query",
-            parameters=types.Schema(
-                type=types.Type.OBJECT,
-                properties={
-                    "query": types.Schema(type=types.Type.STRING, description="Search query text")
+                "required": ["cvue"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getNightoutLogs",
+            "description": "Get nightout logs, optionally filtered by CVUE or date range",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "cvue": {
+                        "type": "string",
+                        "description": "CVUE ID (optional)"
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "description": "Start date YYYY-MM-DD (optional)"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "description": "End date YYYY-MM-DD (optional)"
+                    }
                 },
-                required=["query"]
-            )
-        )
-    ])
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_vector_db",
+            "description": "Perform fuzzy search in vector database for students by name, description, or other text query",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query text"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    }
 ]
 
 def call_sts_api(endpoint: str, params: dict = None):
@@ -259,14 +441,8 @@ def create_chat_session(session_id: str):
     current_date = datetime.now().strftime("%Y-%m-%d")
     system_prompt = SYSTEM_PROMPT.format(current_date=current_date)
     chat_sessions[session_id] = [
-        types.Content(
-            role="user",
-            parts=[types.Part(text=system_prompt)]
-        ),
-        types.Content(
-            role="model",
-            parts=[types.Part(text="Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?")]
-        )
+        {"role": "system", "content": system_prompt},
+        {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?"}
     ]
     print(f"[Session] Created new session: {session_id}")
     return chat_sessions[session_id]
@@ -337,9 +513,9 @@ def chat(session_id: str, user_message: str):
     Process user message with automatic function calling
     Flow:
     1. Add user message to session history
-    2. Call Gemini with tools available
-    3. If Gemini requests function call → execute → add results → call Gemini again
-    4. Repeat until Gemini returns text response
+    2. Call Groq with tools available
+    3. If Groq requests function call → execute → add results → call Groq again
+    4. Repeat until Groq returns text response
     5. Return final response
     Args:
         session_id: Unique session identifier
@@ -352,60 +528,72 @@ def chat(session_id: str, user_message: str):
     # Get conversation history
     history = get_or_create_session(session_id)
     # Add user message
-    history.append(types.Content(
-        role="user",
-        parts=[types.Part(text=user_message)]
-    ))
+    history.append({"role": "user", "content": user_message})
     # Iterative function calling loop
     max_iterations = 5  # Reduced for faster responses
     for iteration in range(max_iterations):
-        print(f"[Iteration {iteration + 1}] Calling Gemini...")
+        print(f"[Iteration {iteration + 1}] Calling Groq...")
         try:
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=history,
-                config=types.GenerateContentConfig(
-                    tools=tools,
-                    temperature=0.4  # Lower = faster, more focused responses
-                )
+            response = client.chat.completions.create(
+                model="qwen2.5-coder-32b-instruct",
+                messages=history,
+                tools=tools,
+                tool_choice="auto",
+                temperature=0.4,  # Lower = faster, more focused responses
+                max_tokens=4096,
+                stream=False
             )
-            # Check if response has parts
-            if not response.candidates or not response.candidates[0].content.parts:
-                print("[Error] Empty response from Gemini")
+            # Check if response has choices
+            if not response.choices or not response.choices[0].message:
+                print("[Error] Empty response from Groq")
                 return "I'm sorry, I couldn't generate a response. Please try again."
-            first_part = response.candidates[0].content.parts[0]
-            # Check if Gemini wants to call a function
-            if hasattr(first_part, 'function_call') and first_part.function_call:
-                function_call = first_part.function_call
-                function_name = function_call.name
-                function_args = dict(function_call.args) if function_call.args else {}
-                print(f"[Function Call] {function_name}({function_args})")
-                # Execute the function
-                result = execute_function_call(function_name, function_args)
-                # Add function call to history
-                history.append(response.candidates[0].content)
-                # Add function response to history
-                history.append(types.Content(
-                    role="function",
-                    parts=[types.Part(
-                        function_response=types.FunctionResponse(
-                            name=function_name,
-                            response={"result": result}
-                        )
-                    )]
-                ))
-                print(f"[Function Result] Returned {len(str(result))} bytes")
-                # Continue loop - Gemini will process the result
+            message = response.choices[0].message
+            # Check if Groq wants to call a function
+            if message.tool_calls:
+                # Append assistant message with tool calls
+                history.append({
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": tc.id,
+                            "type": "function",
+                            "function": {
+                                "name": tc.function.name,
+                                "arguments": tc.function.arguments
+                            }
+                        } for tc in message.tool_calls
+                    ]
+                })
+                # Execute each tool call
+                for tool_call in message.tool_calls:
+                    function_name = tool_call.function.name
+                    function_args = json.loads(tool_call.function.arguments)
+                    print(f"[Function Call] {function_name}({function_args})")
+                    # Execute the function
+                    result = execute_function_call(function_name, function_args)
+                    # Add tool response to history
+                    history.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "name": function_name,
+                        "content": json.dumps(result)
+                    })
+                    print(f"[Function Result] Returned {len(str(result))} bytes")
+                # Continue loop - Groq will process the result
             else:
-                # Gemini returned text response - we're done
-                final_text = response.text
+                # Groq returned text response - we're done
+                final_text = message.content
                 print(f"[Response] {final_text[:100]}...")
                 # Add response to history
-                history.append(response.candidates[0].content)
+                history.append({
+                    "role": "assistant",
+                    "content": final_text
+                })
                 return final_text
         except Exception as e:
             error_type = type(e).__name__
-            print(f"[Error] Gemini call failed ({error_type}): {str(e)}")
+            print(f"[Error] Groq call failed ({error_type}): {str(e)}")
             # Provide user-friendly error messages
             if "quota" in str(e).lower() or "rate limit" in str(e).lower():
                 return "I'm currently experiencing high demand. Please try again in a moment."
