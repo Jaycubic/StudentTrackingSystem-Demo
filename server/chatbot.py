@@ -535,7 +535,7 @@ def chat(session_id: str, user_message: str):
         print(f"[Iteration {iteration + 1}] Calling Groq...")
         try:
             response = client.chat.completions.create(
-                model="",
+                model="qwen/qwen3-32b",
                 messages=history,
                 tools=tools,
                 tool_choice="auto",
