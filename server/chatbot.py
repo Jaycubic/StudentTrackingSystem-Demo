@@ -12,8 +12,6 @@ from datetime import datetime, timedelta
 import json
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
-import time
-import re
 
 load_dotenv()
 
@@ -52,7 +50,6 @@ chat_sessions = {}
 # Simple response cache (TTL: 60 seconds for live data)
 response_cache = {}
 CACHE_TTL = 60  # seconds
-MAX_HISTORY_MESSAGES = 5
 
 # System prompt for the assistant
 SYSTEM_PROMPT = """
@@ -528,39 +525,6 @@ def execute_function_call(function_name: str, function_args: dict, session_id: s
         print(f"[Error] {error_msg}")
         return {"error": error_msg}
 
-def execute_groq_call_with_retry(messages, tools, tool_choice="auto", temperature=0.4, max_completion_tokens=384):
-    """
-    Execute Groq API call with rate limit handling and retries.
-    """
-    while True:
-        try:
-            return client.chat.completions.create(
-                model="qwen/qwen3-32b",
-                messages=messages,
-                tools=tools,
-                tool_choice=tool_choice,
-                temperature=temperature,
-                max_completion_tokens=max_completion_tokens,
-                stream=False
-            )
-        except Exception as e:
-            error_str = str(e).lower()
-            if "rate_limit_exceeded" in error_str:
-                wait_time = 0.0
-                # Extract "try again in Xs"
-                match = re.search(r"try again in (\d+(\.\d+)?)s", error_str)
-                if match:
-                    wait_time = float(match.group(1))
-                
-                # Sleep duration + 0.2s buffer
-                sleep_time = wait_time + 0.2
-                print(f"[Rate Limit] Groq quota hit. Sleeping for {sleep_time:.2f}s...")
-                time.sleep(sleep_time)
-                # Retry immediately after sleep
-                continue
-            # Re-raise other errors
-            raise e
-
 def chat(session_id: str, user_message: str, token: str = None):
     """
     Process user message with automatic function calling
@@ -588,19 +552,15 @@ def chat(session_id: str, user_message: str, token: str = None):
     max_iterations = 5  # Reduced for faster responses
     for iteration in range(max_iterations):
         print(f"[Iteration {iteration + 1}] Calling Groq...")
-        # Trim history before call to respect limits
-        if len(history) > MAX_HISTORY_MESSAGES:
-            # Keep system prompt (index 0) + last (MAX - 1) messages
-            history[:] = [history[0]] + history[-(MAX_HISTORY_MESSAGES - 1):]
-            print(f"[History] Trimmed to {len(history)} messages")
-
         try:
-            response = execute_groq_call_with_retry(
+            response = client.chat.completions.create(
+                model="qwen/qwen3-32b",  # Fixed to valid Groq model
                 messages=history,
                 tools=tools,
                 tool_choice="auto",
-                temperature=0.4,
-                max_completion_tokens=384
+                temperature=0.4,  # Lower = faster, more focused responses
+                max_tokens=4096,
+                stream=False
             )
             # Check if response has choices
             if not response.choices or not response.choices[0].message:
