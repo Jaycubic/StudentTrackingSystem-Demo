@@ -46,7 +46,7 @@ chat_sessions = {}
 response_cache = {}
 CACHE_TTL = 60 # seconds
 # Conversation history limit
-MAX_HISTORY_MESSAGES = 8
+MAX_HISTORY_MESSAGES = 2
 # System prompt for the assistant
 SYSTEM_PROMPT = """
 You are STSAssistant, an AI assistant for FLAME University Student Tracking System (STS).
