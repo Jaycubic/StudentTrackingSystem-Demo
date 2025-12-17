@@ -12,9 +12,9 @@ from datetime import datetime, timedelta
 import json
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
-
+import time
+import re
 load_dotenv()
-
 # Debug: Verifying API Key Load
 api_key = os.getenv("GROQ_API_KEY")
 if api_key:
@@ -22,14 +22,11 @@ if api_key:
     print(f"[DEBUG] GROQ_API_KEY found: {masked_key}")
 else:
     print("[ERROR] GROQ_API_KEY not found! Check your .env file.")
-
 # Initialize Groq client
 client = Groq(api_key=api_key)
-
 # Flask app for REST API
 app = Flask(__name__)
 CORS(app)
-
 # Initialize Vector Store (for fuzzy search)
 VECTOR_DB_DIR = "./vector_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
@@ -43,14 +40,13 @@ try:
     print("[Info] Vector Store initialized.")
 except Exception as e:
     print(f"[Warning] Vector Store init: {e}")
-
-# In-memory session storage
+# In-memory session storage (now includes token per session)
 chat_sessions = {}
-
 # Simple response cache (TTL: 60 seconds for live data)
 response_cache = {}
-CACHE_TTL = 60  # seconds
-
+CACHE_TTL = 60 # seconds
+# Conversation history limit
+MAX_HISTORY_MESSAGES = 8
 # System prompt for the assistant
 SYSTEM_PROMPT = """
 You are STSAssistant, an AI assistant for FLAME University Student Tracking System (STS).
@@ -81,14 +77,13 @@ Guidelines:
 - When dates/CVUE are not specified, use recent/current data or all
 - Be professional, helpful, and concise
 - Explain what the numbers mean, not just display them
-- If a tool returns an error, explain it to the user and suggest alternatives
+- If a tool returns an error like 'Your access to data has expired', politely inform the user they need to log in again and suggest alternatives like general info
 - Tools like getNightoutLogs support date ranges (startDate, endDate in YYYY-MM-DD)
 - For tracking by date, use getTrackingByLastPunchDate with date
 - Library capacity or similar not applicable here; focus on STS data
 If the user asks for data for a specific date/CVUE, pass that to the relevant tools.
 Current date: {current_date}
 """
-
 # Function to endpoint mapping (for fixed endpoints)
 FUNCTION_TO_ENDPOINT = {
     "getTotalStudents": "/students/total-count",
@@ -109,7 +104,6 @@ FUNCTION_TO_ENDPOINT = {
     "getNightoutLogs": "/nightout/logs",
     # Note: Dynamic endpoints like getStudentByCVUE handled separately
 }
-
 # Tool definitions for Groq (OpenAI-compatible format)
 tools = [
     {
@@ -357,18 +351,18 @@ tools = [
         }
     }
 ]
-
-def call_sts_api(endpoint: str, params: dict = None):
+def call_sts_api(endpoint: str, params: dict = None, token: str = None):
     """
-    Execute HTTP request to STS backend API with caching
+    Execute HTTP request to STS backend API with caching and token auth
     Args:
         endpoint: API endpoint path (e.g., '/students/total-count')
         params: Query parameters dictionary
+        token: Authorization token (Bearer <token>)
     Returns:
         JSON response from API or error dict
     """
     BASE_URL = "http://localhost:6060/api"
-    # Create cache key
+    # Create cache key (exclude token for security)
     cache_key = f"{endpoint}:{json.dumps(params, sort_keys=True) if params else ''}"
     # Check cache
     if cache_key in response_cache:
@@ -379,11 +373,12 @@ def call_sts_api(endpoint: str, params: dict = None):
     try:
         url = BASE_URL + endpoint
         print(f"[API Call] {url} with params: {params}")
-        # Add internal service header to bypass authentication
+        # Headers with token (no internal bypass)
         headers = {
-            'X-Internal-Service': 'chatbot',
             'Content-Type': 'application/json'
         }
+        if token:
+            headers['Authorization'] = token
         response = requests.get(url, params=params, headers=headers, timeout=5)
         response.raise_for_status()
         data = response.json()
@@ -400,7 +395,9 @@ def call_sts_api(endpoint: str, params: dict = None):
         print(f"[API Error] Connection failed to {endpoint}")
         return {"error": error_msg}
     except requests.exceptions.HTTPError as e:
-        if e.response.status_code == 404:
+        if e.response.status_code == 401:
+            error_msg = "Your access to data has expired. Please log in again."
+        elif e.response.status_code == 404:
             error_msg = f"STS data not found for this request."
         elif e.response.status_code == 500:
             error_msg = "STS API server error. Please try again later."
@@ -416,7 +413,6 @@ def call_sts_api(endpoint: str, params: dict = None):
         error_msg = f"Unexpected error accessing STS data: {str(e)}"
         print(f"[Error] {error_msg}")
         return {"error": error_msg}
-
 def search_vector_db(query: str):
     """Search for students by name or description using vector store."""
     if not vector_store:
@@ -429,45 +425,55 @@ def search_vector_db(query: str):
     except Exception as e:
         print(f"[Vector Error] {e}")
         return {"error": str(e)}
-
-def create_chat_session(session_id: str):
+def create_chat_session(session_id: str, token: str = None):
     """
     Initialize new chat session with system prompt
     Args:
         session_id: Unique identifier for the session
+        token: Authorization token for the session
     Returns:
-        List of conversation contents
+        Dict of conversation contents
     """
     current_date = datetime.now().strftime("%Y-%m-%d")
     system_prompt = SYSTEM_PROMPT.format(current_date=current_date)
-    chat_sessions[session_id] = [
-        {"role": "system", "content": system_prompt},
-        {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?"}
-    ]
+    chat_sessions[session_id] = {
+        "history": [
+            {"role": "system", "content": system_prompt},
+            {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?"}
+        ],
+        "token": token # Store token per session (in-memory only)
+    }
     print(f"[Session] Created new session: {session_id}")
     return chat_sessions[session_id]
-
-def get_or_create_session(session_id: str):
+def get_or_create_session(session_id: str, token: str = None):
     """
     Get existing session or create new one
     Args:
         session_id: Session identifier
+        token: Authorization token (updates if provided)
     Returns:
-        Conversation history
+        Session dict
     """
     if session_id not in chat_sessions:
-        return create_chat_session(session_id)
+        return create_chat_session(session_id, token)
+    # Update token if provided (e.g., refreshed)
+    if token:
+        chat_sessions[session_id]["token"] = token
     return chat_sessions[session_id]
-
-def execute_function_call(function_name: str, function_args: dict):
+def execute_function_call(function_name: str, function_args: dict, session_id: str):
     """
     Execute a function call by mapping to API endpoint or local function
     Args:
         function_name: Name of the function to call
         function_args: Arguments for the function
+        session_id: For token lookup
     Returns:
         API response data or local result
     """
+    session = chat_sessions.get(session_id, {})
+    token = session.get("token")
+    if not token:
+        return {"error": "No valid session token. Please start a new session."}
     try:
         # Clean up arguments - remove None values
         params = {k: v for k, v in function_args.items() if v is not None}
@@ -478,7 +484,7 @@ def execute_function_call(function_name: str, function_args: dict):
                     datetime.strptime(params[date_key], '%Y-%m-%d')
                 except ValueError:
                     return {"error": f"Invalid date format for {date_key}. Use YYYY-MM-DD."}
-        # Handle local vector search
+        # Handle local vector search (no token needed)
         if function_name == "search_vector_db":
             query = params.get('query')
             if not query:
@@ -490,15 +496,15 @@ def execute_function_call(function_name: str, function_args: dict):
             if not cvue:
                 return {"error": "CVUE required for getStudentByCVUE"}
             endpoint = f"/students/{cvue}"
-            return call_sts_api(endpoint, None)
+            return call_sts_api(endpoint, None, token)
         # Handle standard API calls
         endpoint = FUNCTION_TO_ENDPOINT.get(function_name)
         if not endpoint:
             error_msg = f"Unknown function: {function_name}"
             print(f"[Error] {error_msg}")
             return {"error": error_msg}
-        # Call the API
-        result = call_sts_api(endpoint, params)
+        # Call the API with token
+        result = call_sts_api(endpoint, params, token)
         # Check if API returned error
         if isinstance(result, dict) and "error" in result:
             print(f"[Function Error] {function_name} failed: {result['error']}")
@@ -507,8 +513,30 @@ def execute_function_call(function_name: str, function_args: dict):
         error_msg = f"Error executing {function_name}: {str(e)}"
         print(f"[Error] {error_msg}")
         return {"error": error_msg}
-
-def chat(session_id: str, user_message: str):
+def call_groq_with_retry(messages, tools, max_retries=3, **kwargs):
+    """
+    Wrapper for Groq API call with rate-limit aware retries.
+    Detects rate limit errors, extracts wait time from error message, and retries.
+    """
+    for attempt in range(max_retries):
+        try:
+            return client.chat.completions.create(
+                messages=messages,
+                tools=tools,
+                **kwargs
+            )
+        except Exception as e:
+            error_str = str(e).lower()
+            if attempt < max_retries - 1 and "rate limit" in error_str:
+                match = re.search(r'try again in (\d+)s', error_str)
+                if match:
+                    wait_seconds = int(match.group(1)) + 0.2
+                    print(f"[Rate Limit] Attempt {attempt + 1} failed. Waiting {wait_seconds:.1f}s before retry.")
+                    time.sleep(wait_seconds)
+                    continue
+            # If not retryable or last attempt, re-raise
+            raise
+def chat(session_id: str, user_message: str, token: str = None):
     """
     Process user message with automatic function calling
     Flow:
@@ -520,27 +548,33 @@ def chat(session_id: str, user_message: str):
     Args:
         session_id: Unique session identifier
         user_message: User's message/question
+        token: Authorization token (updates session)
     Returns:
         Assistant's text response
     """
     print(f"\n[Chat] Session: {session_id}")
     print(f"[Chat] User: {user_message}")
-    # Get conversation history
-    history = get_or_create_session(session_id)
+    # Get conversation history and update token
+    session = get_or_create_session(session_id, token)
+    history = session["history"]
     # Add user message
     history.append({"role": "user", "content": user_message})
     # Iterative function calling loop
-    max_iterations = 5  # Reduced for faster responses
+    max_iterations = 5 # Reduced for faster responses
     for iteration in range(max_iterations):
+        # Trim history before every Groq call
+        if len(history) > MAX_HISTORY_MESSAGES:
+            history[:] = [history[0]] + history[-(MAX_HISTORY_MESSAGES - 1):]
+            print(f"[Trim] History trimmed to {len(history)} messages")
         print(f"[Iteration {iteration + 1}] Calling Groq...")
         try:
-            response = client.chat.completions.create(
-                model="qwen/qwen3-32b",
+            response = call_groq_with_retry(
                 messages=history,
                 tools=tools,
+                model="qwen/qwen3-32b", # Fixed to valid Groq model
                 tool_choice="auto",
-                temperature=0.4,  # Lower = faster, more focused responses
-                max_tokens=4096,
+                temperature=0.3, # Lower = faster, more focused responses
+                max_completion_tokens=384,
                 stream=False
             )
             # Check if response has choices
@@ -570,8 +604,8 @@ def chat(session_id: str, user_message: str):
                     function_name = tool_call.function.name
                     function_args = json.loads(tool_call.function.arguments)
                     print(f"[Function Call] {function_name}({function_args})")
-                    # Execute the function
-                    result = execute_function_call(function_name, function_args)
+                    # Execute the function with session_id for token
+                    result = execute_function_call(function_name, function_args, session_id)
                     # Add tool response to history
                     history.append({
                         "role": "tool",
@@ -606,7 +640,6 @@ def chat(session_id: str, user_message: str):
             else:
                 return f"I encountered an unexpected error: {error_type}. Please try rephrasing your question or try again later."
     return "I'm sorry, I reached the maximum number of processing steps. Please try asking a simpler question or breaking it into smaller parts."
-
 # Flask REST API Endpoints
 @app.route('/chat', methods=['POST'])
 def chat_endpoint():
@@ -617,6 +650,7 @@ def chat_endpoint():
         "session_id": "user123",
         "message": "How many students are there?"
     }
+    Expects: Authorization header (Bearer <token>)
     Response:
     {
         "response": "There are 1500 students...",
@@ -643,8 +677,10 @@ def chat_endpoint():
             return jsonify({
                 "error": "Message too long. Please limit to 2000 characters."
             }), 400
-        # Process the chat
-        response_text = chat(session_id, message)
+        # Extract token from header
+        token = request.headers.get('Authorization', '').replace('Bearer ', '')
+        # Process the chat with token
+        response_text = chat(session_id, message, token)
         if not response_text or not response_text.strip():
             print(f"[Error] Empty response generated for message: {message[:50]}")
             return jsonify({
@@ -664,7 +700,6 @@ def chat_endpoint():
         return jsonify({
             "error": "An unexpected error occurred. Please try again."
         }), 500
-
 @app.route('/chat/new', methods=['POST'])
 def new_chat():
     """
@@ -673,6 +708,7 @@ def new_chat():
     {
         "session_id": "user123"
     }
+    Expects: Authorization header (Bearer <token>)
     Response:
     {
         "status": "success",
@@ -695,8 +731,10 @@ def new_chat():
             return jsonify({
                 "error": "session_id cannot be empty"
             }), 400
-        # Create/replace session
-        create_chat_session(session_id)
+        # Extract token from header
+        token = request.headers.get('Authorization', '').replace('Bearer ', '')
+        # Create/replace session with token
+        create_chat_session(session_id, token)
         return jsonify({
             "success": True,
             "message": "New session created",
@@ -712,7 +750,6 @@ def new_chat():
         return jsonify({
             "error": "Failed to create session. Please try again."
         }), 500
-
 @app.route('/chat/sessions', methods=['GET'])
 def list_sessions():
     """
@@ -727,7 +764,6 @@ def list_sessions():
         "sessions": list(chat_sessions.keys()),
         "count": len(chat_sessions)
     })
-
 @app.route('/health', methods=['GET'])
 def health_check():
     """Health check endpoint"""
@@ -736,7 +772,6 @@ def health_check():
         "service": "FLAME-STS-Assistant-Chatbot",
         "active_sessions": len(chat_sessions)
     })
-
 # Test function for CLI usage
 def test_chat():
     """Test the chatbot via CLI"""
@@ -756,7 +791,6 @@ def test_chat():
             continue
         response = chat(session_id, user_input)
         print(f"\nAssistant: {response}")
-
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'test':

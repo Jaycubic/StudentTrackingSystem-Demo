@@ -6,22 +6,58 @@ const {
   getResponseByKeyword,
   updateResponse,
   deleteResponse,
-  getChatbotResponse,
+  // getChatbotResponse,  // Comment out if proxying inline
   saveConversation,
   getConversationHistory,
 } = require("../controllers/chatbot_controller");
 const axios = require('axios');
 
-// Chat routes
-router.post("/message", getChatbotResponse);  // Main interaction: POST /api/chatbot/message
-router.post("/chat/new", (req, res) => {
-  // Proxy to Python for session reset
-  axios.post('http://localhost:5001/chat/new', req.body)
-    .then(response => res.json(response.data))
-    .catch(error => res.status(500).json({ message: 'Session reset failed' }));
+// Helper to proxy to Python with token forwarding
+const proxyToPython = async (pythonEndpoint, body, req) => {
+  const token = req.headers.authorization;  // Extract from incoming request (Bearer <token>)
+  if (!token) {
+    throw new Error('No authorization token provided');
+  }
+  try {
+    const response = await axios.post(`http://localhost:5001${pythonEndpoint}`, body, {
+      headers: {
+        'Authorization': token,  // Forward token to Python
+        'Content-Type': 'application/json'
+      },
+      timeout: 10000  // 10s timeout
+    });
+    return response.data;
+  } catch (error) {
+    console.error(`Proxy error to Python ${pythonEndpoint}:`, error.response?.data || error.message);
+    throw error;
+  }
+};
+
+// Chat routes (proxy with token)
+router.post("/message", async (req, res) => {
+  try {
+    // Proxy to Python /chat (main chat endpoint)
+    const response = await proxyToPython('/chat', req.body, req);
+    res.json(response);
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ 
+      message: 'Chat processing failed', 
+      error: error.response?.data || error.message 
+    });
+  }
 });
 
-// CRUD for predefined responses (backup)
+router.post("/chat/new", async (req, res) => {
+  try {
+    // Proxy to Python /chat/new (session reset)
+    const response = await proxyToPython('/chat/new', req.body, req);
+    res.json(response);
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ message: 'Session reset failed' });
+  }
+});
+
+// CRUD for predefined responses (backup) - these don't need proxy/token for Python
 router.get("/responses", getAllResponses);
 router.post("/responses", createResponse);
 router.get("/responses/:keyword", getResponseByKeyword);
@@ -32,7 +68,7 @@ router.delete("/responses/:id", deleteResponse);
 router.post("/conversations", saveConversation);
 router.get("/conversations/:userId", getConversationHistory);
 
-// Proxy health check to Python
+// Proxy health check to Python (no token needed for health)
 router.get("/health", async (req, res) => {
   try {
     const response = await axios.get('http://localhost:5001/health');
