@@ -2,6 +2,8 @@
 """
 Direct Data API for STS Chatbot - Connects to MySQL DB and exposes endpoints for student data
 No authentication required - for internal AI use only
+Integrated Redis caching, NightoutLogs with email status, EmployeeStudentMaster from Infirmary DB
+Robust queries for real-time student details by CVUE, name, or filters
 """
 from flask import Flask, request, jsonify
 from flask_cors import CORS
@@ -11,13 +13,14 @@ import json
 from datetime import datetime
 import os
 from dotenv import load_dotenv
+import redis  # Requires: pip install redis
 
 load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
 
-# DB Config from env
+# Main DB Config from env (studenttracking)
 DB_CONFIG = {
     'host': os.getenv('DB_HOST', 'localhost'),
     'port': int(os.getenv('DB_PORT', 3306)),
@@ -27,15 +30,39 @@ DB_CONFIG = {
     'autocommit': True
 }
 
+# Infirmary DB Config from env
+INFIRMARY_CONFIG = {
+    'host': os.getenv('DB_HOST', 'localhost'),
+    'port': int(os.getenv('DB_PORT', 3306)),
+    'database': os.getenv('DB_NAME_INFIRMARY', 'Infirmary'),
+    'user': os.getenv('DB_USER', 'root'),
+    'password': os.getenv('DB_PASSWORD', ''),
+    'autocommit': True
+}
+
+# Redis Config
+REDIS_HOST = os.getenv('REDIS_HOST', '127.0.0.1')
+REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
+REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', None)
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, password=REDIS_PASSWORD, db=0, decode_responses=True)
+
 def get_db_connection():
     try:
         connection = mysql.connector.connect(**DB_CONFIG)
         return connection
     except Error as e:
-        print(f"Error connecting to MySQL: {e}")
+        print(f"Error connecting to MySQL (studenttracking): {e}")
         return None
 
-# Helper to execute query and fetch results
+def get_infirmary_connection():
+    try:
+        connection = mysql.connector.connect(**INFIRMARY_CONFIG)
+        return connection
+    except Error as e:
+        print(f"Error connecting to MySQL (Infirmary): {e}")
+        return None
+
+# Helper to execute query and fetch results (main DB)
 def execute_query(query, params=None):
     connection = get_db_connection()
     if not connection:
@@ -47,17 +74,50 @@ def execute_query(query, params=None):
         cursor.close()
         return results
     except Error as e:
-        print(f"Query error: {e}")
+        print(f"Query error (studenttracking): {e}")
         return {"error": str(e)}
     finally:
         if connection.is_connected():
             connection.close()
 
-# Endpoints matching FUNCTION_TO_ENDPOINT
+# Helper for Infirmary DB
+def execute_infirmary_query(query, params=None):
+    connection = get_infirmary_connection()
+    if not connection:
+        return {"error": "Infirmary database connection failed"}
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(query, params or [])
+        results = cursor.fetchall()
+        cursor.close()
+        return results
+    except Error as e:
+        print(f"Query error (Infirmary): {e}")
+        return {"error": str(e)}
+    finally:
+        if connection.is_connected():
+            connection.close()
+
+# Cache helper
+def get_cache(key):
+    try:
+        data = redis_client.get(key)
+        return json.loads(data) if data else None
+    except Exception as e:
+        print(f"Redis get error: {e}")
+        return None
+
+def set_cache(key, data, ttl=600):
+    try:
+        redis_client.setex(key, ttl, json.dumps(data))
+    except Exception as e:
+        print(f"Redis set error: {e}")
+
+# Endpoints matching FUNCTION_TO_ENDPOINT with Redis caching
 
 @app.route('/students/total-count', methods=['GET'])
 def get_total_students():
-    """Get total student count with optional filters"""
+    """Get total student count with optional filters - cached"""
     try:
         search = request.args.get('search', '')
         batch = request.args.get('batch', '')
@@ -67,6 +127,12 @@ def get_total_students():
         to_date = request.args.get('toDate', '')
         rc_name = request.args.get('rcName', '')
         no_of_days = request.args.get('noOfDays', '')
+
+        cached_key = f"totalStudentCount:search:{search}:batch:{batch}:gender:{gender}:inout:{inout}:from:{from_date}:to:{to_date}:rcName:{rc_name}:noOfDays:{no_of_days}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] total-count")
+            return jsonify(cached_data)
 
         where_clauses = []
         params = []
@@ -151,14 +217,22 @@ def get_total_students():
         if "error" in results:
             return jsonify(results), 500
         total = results[0]['total'] if results else 0
-        return jsonify({"total": total})
+        response_data = {"total": total}
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/gender-batch-count', methods=['GET'])
 def get_gender_batch_count():
-    """Get student counts grouped by gender and batch"""
+    """Get student counts grouped by gender and batch - cached"""
     try:
+        cached_key = 'genderBatchCount'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] gender-batch-count")
+            return jsonify(cached_data)
+
         query = """
         SELECT Batch, Gender, COUNT(Gender) AS count
         FROM studentdata
@@ -183,17 +257,25 @@ def get_gender_batch_count():
             grand_total["male"] += male
             grand_total["total"] += total
 
-        return jsonify({"data": data, "grandTotal": grand_total})
+        response_data = {"data": data, "grandTotal": grand_total}
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/city-count', methods=['GET'])
 def get_city_count():
-    """Get student counts grouped by city (HomeTown)"""
+    """Get student counts grouped by city (HomeTown) with pagination - cached per page"""
     try:
         page = int(request.args.get('page', 1))
         limit = int(request.args.get('limit', 100))
         offset = (page - 1) * limit
+
+        cached_key = f"cityCount:page:{page}:limit:{limit}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] city-count page {page}")
+            return jsonify(cached_data)
 
         query = """
         SELECT HomeTown, COUNT(HomeTown) AS count
@@ -208,14 +290,21 @@ def get_city_count():
             return jsonify(results), 500
 
         formatted = [{"homeTown": r['HomeTown'] or "Unknown", "count": r['count']} for r in results]
+        set_cache(cached_key, formatted)
         return jsonify(formatted)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/city-highest-count', methods=['GET'])
 def get_city_with_highest_count():
-    """Get the city with the highest student count"""
+    """Get the city with the highest student count - cached"""
     try:
+        cached_key = 'cityWithHighestCount'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] city-highest-count")
+            return jsonify(cached_data)
+
         query = """
         SELECT HomeTown, COUNT(HomeTown) AS count
         FROM studentdata
@@ -230,18 +319,27 @@ def get_city_with_highest_count():
 
         if results:
             city = results[0]
-            return jsonify({"homeTown": city['HomeTown'] or "Unknown", "count": city['count']})
-        return jsonify({"homeTown": "None", "count": 0})
+            response_data = {"homeTown": city['HomeTown'] or "Unknown", "count": city['count']}
+        else:
+            response_data = {"homeTown": "None", "count": 0}
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/rc-count', methods=['GET'])
 def get_rc_count():
-    """Get student counts grouped by RC"""
+    """Get student counts grouped by RC with pagination - cached per page"""
     try:
         page = int(request.args.get('page', 1))
         limit = int(request.args.get('limit', 100))
         offset = (page - 1) * limit
+
+        cached_key = f"rcCount:page:{page}:limit:{limit}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] rc-count page {page}")
+            return jsonify(cached_data)
 
         query = """
         SELECT `RC Name` AS RCName, COUNT(`RC Name`) AS count
@@ -256,28 +354,43 @@ def get_rc_count():
             return jsonify(results), 500
 
         formatted = [{"rcName": r['RCName'] or 'Unknown', "count": r['count']} for r in results]
+        set_cache(cached_key, formatted)
         return jsonify(formatted)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/rc-filled-count', methods=['GET'])
 def get_rc_filled_count():
-    """Get filled RC counts"""
+    """Get filled RC counts - cached"""
     try:
+        cached_key = 'rcFilledCount'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] rc-filled-count")
+            return jsonify(cached_data)
+
         query = "SELECT COUNT(*) AS count FROM studentdata WHERE `RC Name` IS NOT NULL"
         results = execute_query(query)
         if "error" in results:
             return jsonify(results), 500
 
         total = results[0]['count'] if results else 0
-        return jsonify({"total": total})
+        response_data = {"total": total}
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/inout-count', methods=['GET'])
 def get_in_out_count():
-    """Get overall in/out punch counts"""
+    """Get overall in/out punch counts - cached"""
     try:
+        cached_key = 'inOutCount'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] inout-count")
+            return jsonify(cached_data)
+
         query = """
         SELECT `IN-OUT` AS in_out, COUNT(`IN-OUT`) AS count
         FROM studentdata
@@ -294,14 +407,21 @@ def get_in_out_count():
                 status_counts[r['in_out']] = r['count']
 
         formatted = [{"inOut": k, "count": v} for k, v in status_counts.items()]
+        set_cache(cached_key, formatted)
         return jsonify(formatted)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/inout-batch-count', methods=['GET'])
 def get_in_out_batch_count():
-    """Get in/out punch counts by batch"""
+    """Get in/out punch counts by batch - cached"""
     try:
+        cached_key = 'inOutBatchCount'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] inout-batch-count")
+            return jsonify(cached_data)
+
         query = """
         SELECT Batch, `IN-OUT` AS in_out, COUNT(`IN-OUT`) AS count
         FROM studentdata
@@ -328,43 +448,67 @@ def get_in_out_batch_count():
             grand_total["noPunch"] += no_punch_count
             grand_total["total"] += total
 
-        return jsonify({"data": data, "grandTotal": grand_total})
+        response_data = {"data": data, "grandTotal": grand_total}
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/batches', methods=['GET'])
 def get_batches():
-    """Get list of all batches"""
+    """Get list of all batches - cached"""
     try:
+        cached_key = 'batches'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] batches")
+            return jsonify(cached_data)
+
         query = "SELECT DISTINCT Batch FROM studentdata WHERE Batch IS NOT NULL ORDER BY Batch ASC"
         results = execute_query(query)
         if "error" in results:
             return jsonify(results), 500
-        return jsonify([r['Batch'] for r in results])
+        response_data = [r['Batch'] for r in results]
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/rc-names', methods=['GET'])
 def get_rc_names():
-    """Get list of all RC names"""
+    """Get list of all RC names - cached"""
     try:
+        cached_key = 'rcNames'
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] rc-names")
+            return jsonify(cached_data)
+
         query = "SELECT DISTINCT `RC Name` AS RCName FROM studentdata WHERE `RC Name` IS NOT NULL ORDER BY `RC Name` ASC"
         results = execute_query(query)
         if "error" in results:
             return jsonify(results), 500
-        return jsonify([r['RCName'] for r in results])
+        response_data = [r['RCName'] for r in results]
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/parents-info', methods=['GET'])
 def get_parents_info():
-    """Get aggregated parents information"""
+    """Get aggregated parents information - cached per params"""
     try:
         page = int(request.args.get('page', 1))
         search = request.args.get('search', '')
         rc_name = request.args.get('rcName', '')
         limit = 100
         offset = (page - 1) * limit
+
+        cached_key = f"parentsInfo:page:{page}:search:{search}:rcName:{rc_name}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] parents-info page {page}")
+            return jsonify(cached_data)
 
         where_clauses = []
         params = []
@@ -391,13 +535,14 @@ def get_parents_info():
         results = execute_query(query, params)
         if "error" in results:
             return jsonify(results), 500
+        set_cache(cached_key, results)
         return jsonify(results)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/student-info', methods=['GET'])
 def get_student_info():
-    """Get student information (aggregated or filtered)"""
+    """Get student information (aggregated or filtered) - cached per params, supports unique"""
     try:
         # Handle unique values
         if request.args.get('unique'):
@@ -407,6 +552,11 @@ def get_student_info():
             db_field = column_map.get(column)
             if not db_field:
                 return jsonify({"error": "Invalid column"}), 400
+            cached_key = f"unique:{db_field}:filter:{filter_val}"
+            cached_data = get_cache(cached_key)
+            if cached_data:
+                print(f"[Cache Hit] student-info unique {db_field}")
+                return jsonify(cached_data)
             where_str = f" WHERE `{db_field}` LIKE %s" if filter_val else ""
             query = f"SELECT DISTINCT `{db_field}` as value FROM studentdata{where_str} ORDER BY `{db_field}` ASC"
             params = [f"%{filter_val}%"] if filter_val else []
@@ -414,9 +564,10 @@ def get_student_info():
             if "error" in results:
                 return jsonify(results), 500
             vals = sorted([r['value'] for r in results if r['value'] and r['value'] != ''])
+            set_cache(cached_key, vals)
             return jsonify(vals)
 
-        # Main query
+        # Main query - robust for single lookup by CVUE or name
         page = int(request.args.get('page', 1))
         search = request.args.get('search', '')
         batch = request.args.get('batch', '')
@@ -426,9 +577,29 @@ def get_student_info():
         sort_dir = request.args.get('sortDir', 'ASC')
         limit = 100
         offset = (page - 1) * limit
+        cvue = request.args.get('cvue', '')  # New: direct CVUE lookup for single student
+        name = request.args.get('name', '')  # New: direct name search
+
+        cached_key = f"studentInfo:page:{page}:search:{search}:batch:{batch}:gender:{gender}:rcName:{rc_name}:cvue:{cvue}:name:{name}:sort:{sort_field}:{sort_dir}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] student-info page {page}")
+            return jsonify(cached_data)
 
         where_clauses = []
         params = []
+
+        # Robust single student lookup
+        if cvue:
+            where_clauses.append("StudentCvueNo = %s")
+            params.append(int(cvue))
+            limit = 1  # Single result
+            offset = 0
+        elif name:
+            where_clauses.append("StudentName LIKE %s")
+            params.append(f"%{name}%")
+            limit = 5  # Top 5 matches
+            offset = 0
 
         if search:
             where_clauses.append(
@@ -437,7 +608,7 @@ def get_student_info():
             search_param = f"%{search}%"
             params.extend([search_param] * 8)
 
-        # Similar logic for batch, gender, rc_name as in total-count
+        # Batch, gender, rc_name logic as before...
         if batch:
             batches = [b.strip() for b in batch.split(',') if b.strip()]
             if '' in batches:
@@ -495,13 +666,14 @@ def get_student_info():
         results = execute_query(query, params)
         if "error" in results:
             return jsonify(results), 500
+        set_cache(cached_key, results)
         return jsonify(results)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/housing-details', methods=['GET'])
 def get_housing_details():
-    """Get housing details"""
+    """Get housing details - cached per params"""
     try:
         page = int(request.args.get('page', 1))
         search = request.args.get('search', '')
@@ -510,6 +682,12 @@ def get_housing_details():
         no_of_days = request.args.get('noOfDays', '')
         limit = 100
         offset = (page - 1) * limit
+
+        cached_key = f"housingDetails:page:{page}:search:{search}:rcName:{rc_name}:inout:{inout}:noOfDays:{no_of_days}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] housing-details page {page}")
+            return jsonify(cached_data)
 
         where_clauses = []
         params = []
@@ -547,13 +725,14 @@ def get_housing_details():
         results = execute_query(query, params)
         if "error" in results:
             return jsonify(results), 500
+        set_cache(cached_key, results)
         return jsonify(results)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/tracking-info', methods=['GET'])
 def get_tracking_info():
-    """Get general tracking information"""
+    """Get general tracking information - cached per params"""
     try:
         page = int(request.args.get('page', 1))
         search = request.args.get('search', '')
@@ -561,6 +740,12 @@ def get_tracking_info():
         rc_name = request.args.get('rcName', '')
         limit = 100
         offset = (page - 1) * limit
+
+        cached_key = f"trackingInfo:page:{page}:search:{search}:inout:{inout}:rcName:{rc_name}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] tracking-info page {page}")
+            return jsonify(cached_data)
 
         where_clauses = []
         params = []
@@ -590,13 +775,14 @@ def get_tracking_info():
         results = execute_query(query, params)
         if "error" in results:
             return jsonify(results), 500
+        set_cache(cached_key, results)
         return jsonify(results)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/tracking-by-date', methods=['GET'])
 def get_tracking_by_last_punch_date():
-    """Get tracking info filtered by last punch date"""
+    """Get tracking info filtered by last punch date - cached per params"""
     date = request.args.get('date')
     if not date:
         return jsonify({"error": "Date is required"}), 400
@@ -606,6 +792,12 @@ def get_tracking_by_last_punch_date():
         inout = request.args.get('inout', '')
         limit = 100
         offset = (page - 1) * limit
+
+        cached_key = f"trackingByDate:page:{page}:search:{search}:inout:{inout}:date:{date}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] tracking-by-date {date}")
+            return jsonify(cached_data)
 
         where_clauses = []
         params = []
@@ -634,35 +826,245 @@ def get_tracking_by_last_punch_date():
         results = execute_query(query, params)
         if "error" in results:
             return jsonify(results), 500
+        set_cache(cached_key, results)
         return jsonify(results)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/students/<cvue>', methods=['GET'])
 def get_student_by_cvue(cvue):
-    """Get full profile by CVUE ID"""
+    """Get full profile by CVUE ID - robust, cached per CVUE"""
     try:
+        cached_key = f"studentByCvue:{cvue}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] student-by-cvue {cvue}")
+            if "error" in cached_data:
+                return jsonify(cached_data), 404
+            return jsonify(cached_data)
+
         query = """
         SELECT * FROM studentdata WHERE StudentCvueNo = %s
         """
-        results = execute_query(query, [cvue])
+        results = execute_query(query, [int(cvue)])
         if "error" in results:
             return jsonify(results), 500
         if results:
-            return jsonify(results[0])
-        return jsonify({"error": "Student not found"}), 404
+            response_data = results[0]
+        else:
+            response_data = {"error": "Student not found"}
+        set_cache(cached_key, response_data)
+        if "error" in response_data:
+            return jsonify(response_data), 404
+        return jsonify(response_data)
+    except ValueError:
+        return jsonify({"error": "Invalid CVUE ID"}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-# Placeholder for nightout logs (not in provided controller - implement if needed)
 @app.route('/nightout/logs', methods=['GET'])
 def get_nightout_logs():
-    """Placeholder for nightout logs"""
-    cvue = request.args.get('cvue', '')
-    start_date = request.args.get('startDate', '')
-    end_date = request.args.get('endDate', '')
-    # Implement SQL query for nightout table if exists
-    return jsonify({"error": "Nightout logs not implemented in this API"}), 501
+    """Get nightout logs with email status, filters (q, batch, rc, emailStatus) - cached per params"""
+    try:
+        page = int(request.args.get('page', 1))
+        limit = min(int(request.args.get('limit', 100)), 1000)
+        offset = (page - 1) * limit
+        q = request.args.get('q', '').strip()
+        batch_filter = request.args.get('batch', '').strip()
+        rc_filter = request.args.get('rc', '').strip()
+        email_status = request.args.get('emailStatus', '').strip().lower()
+
+        cached_key = f"nightoutLogs:page:{page}:limit:{limit}:q:{q}:batch:{batch_filter}:rc:{rc_filter}:emailStatus:{email_status}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] nightout-logs page {page}")
+            return jsonify(cached_data)
+
+        # Build WHERE
+        where_parts = ['1=1']
+        replacements = {}
+
+        if q:
+            where_parts.append(
+                "(`Student Name` LIKE :q OR `CVUE Student Number` LIKE :q OR `Batch` LIKE :q OR `Email ID` LIKE :q)"
+            )
+            replacements['q'] = f"%{q}%"
+
+        if batch_filter:
+            where_parts.append("`Batch` = :batch")
+            replacements['batch'] = batch_filter
+
+        if rc_filter:
+            where_parts.append("`RC Name` LIKE :rc")
+            replacements['rc'] = f"%{rc_filter}%"
+
+        join_sql = """
+        LEFT JOIN `email_logs` AS el ON el.`nightout_log_id` = `NightoutLogs`.`id`
+        AND el.`sent_at` = (
+          SELECT MAX(`sent_at`) FROM `email_logs` AS sub_el
+          WHERE sub_el.`nightout_log_id` = `NightoutLogs`.`id`
+        )
+        """
+
+        if email_status == 'success':
+            where_parts.append('el.`success` = 1')
+        elif email_status == 'failed':
+            where_parts.append('el.`success` = 0')
+        elif email_status == 'notsent':
+            where_parts.append('el.`success` IS NULL')
+
+        where_sql = ' AND '.join(where_parts)
+
+        # Count
+        count_query = f"""
+        SELECT COUNT(DISTINCT `NightoutLogs`.`id`) AS cnt
+        FROM `NightoutLogs` {join_sql}
+        WHERE {where_sql}
+        """
+        count_results = execute_query(count_query, list(replacements.values()))
+        if "error" in count_results:
+            return jsonify(count_results), 500
+        total = int(count_results[0]['cnt']) if count_results else 0
+
+        # Select
+        select_query = f"""
+        SELECT
+          `NightoutLogs`.`id` AS `id`,
+          `CVUE Student Number` AS `cvue`,
+          `Student Name` AS `studentName`,
+          `Batch` AS `batch`,
+          `Gender` AS `gender`,
+          `Email ID` AS `emailId`,
+          `RC Name` AS `rcName`,
+          `IN-OUT` AS `inOut`,
+          `Device Name` AS `deviceName`,
+          `DeviceId` AS `deviceId`,
+          `Last Punch Date` AS `lastPunchDate`,
+          `Father Email ID` AS `fatherEmailId`,
+          `Mother Email ID` AS `motherEmailId`,
+          `NightoutLogs`.`createdAt` AS `createdAt`,
+          el.`success` AS `emailSuccess`,
+          el.`sent_at` AS `emailSentAt`
+        FROM `NightoutLogs`
+        {join_sql}
+        WHERE {where_sql}
+        ORDER BY `NightoutLogs`.`createdAt` DESC
+        LIMIT %s OFFSET %s
+        """
+        select_params = list(replacements.values()) + [limit, offset]
+        results = execute_query(select_query, select_params)
+        if "error" in results:
+            return jsonify(results), 500
+
+        # Normalize dates
+        normalized = []
+        for r in results:
+            normalized.append({
+                "id": r['id'],
+                "cvue": r['cvue'],
+                "studentName": r['studentName'],
+                "batch": r['batch'],
+                "gender": r['gender'],
+                "emailId": r['emailId'],
+                "rcName": r['rcName'],
+                "inOut": r['inOut'],
+                "deviceName": r['deviceName'],
+                "deviceId": r['deviceId'],
+                "lastPunchDate": r['lastPunchDate'],
+                "fatherEmailId": r['fatherEmailId'],
+                "motherEmailId": r['motherEmailId'],
+                "createdAt": r['createdAt'],
+                "emailSuccess": r['emailSuccess'],
+                "emailSentAt": r['emailSentAt']
+            })
+
+        response_data = {
+            "data": normalized,
+            "total": total,
+            "page": page,
+            "totalPages": max(1, (total + limit - 1) // limit)
+        }
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+# Employee endpoints from Infirmary DB
+@app.route('/employees/by-code', methods=['GET'])
+def get_employee_by_code():
+    """Get employee by code - cached per code"""
+    try:
+        code = request.args.get('code')
+        if not code:
+            return jsonify({"error": "Code is required"}), 400
+        cached_key = f"employeeByCode:{code}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] employee-by-code {code}")
+            if "error" in cached_data:
+                return jsonify(cached_data), 404
+            return jsonify(cached_data)
+
+        query = """
+        SELECT EmployeeName, Batch, Gender, DOB, Email, EmployeePhoto, FatherMobileNo, MotherMobileNo, BLOODGROUP
+        FROM employeestudentmaster
+        WHERE EmployeeCode = %s
+        """
+        results = execute_infirmary_query(query, [code])
+        if "error" in results:
+            return jsonify(results), 500
+        if results:
+            response_data = results[0]
+        else:
+            response_data = {"error": "Employee not found"}
+        set_cache(cached_key, response_data)
+        if "error" in response_data:
+            return jsonify(response_data), 404
+        return jsonify(response_data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/employees', methods=['GET'])
+def get_employees():
+    """Get paginated employees - cached per page"""
+    try:
+        page = int(request.args.get('page', 1))
+        limit = int(request.args.get('limit', 50))
+        offset = (page - 1) * limit
+
+        cached_key = f"employees:page:{page}:limit:{limit}"
+        cached_data = get_cache(cached_key)
+        if cached_data:
+            print(f"[Cache Hit] employees page {page}")
+            return jsonify(cached_data)
+
+        # Count
+        count_query = "SELECT COUNT(*) as total FROM employeestudentmaster"
+        count_results = execute_infirmary_query(count_query)
+        if "error" in count_results:
+            return jsonify(count_results), 500
+        total = int(count_results[0]['total']) if count_results else 0
+
+        # Select
+        query = """
+        SELECT EmployeeCode, EmployeeName, Batch, Gender, DOB, Email, EmployeePhoto, FatherMobileNo, MotherMobileNo, BLOODGROUP
+        FROM employeestudentmaster
+        LIMIT %s OFFSET %s
+        """
+        results = execute_infirmary_query(query, [limit, offset])
+        if "error" in results:
+            return jsonify(results), 500
+
+        response_data = {
+            "totalRecords": total,
+            "currentPage": page,
+            "pageSize": limit,
+            "data": results
+        }
+        set_cache(cached_key, response_data)
+        return jsonify(response_data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/health', methods=['GET'])
 def health():

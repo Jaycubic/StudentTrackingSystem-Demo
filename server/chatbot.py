@@ -50,7 +50,7 @@ MAX_HISTORY_MESSAGES = 8
 # System prompt for the assistant
 SYSTEM_PROMPT = """
 You are STSAssistant, an AI assistant for FLAME University Student Tracking System (STS).
-You help staff analyze student demographics, tracking, in/out logs, nightouts, and related statistics.
+You help staff analyze student demographics, tracking, in/out logs, nightouts, employee details, and related statistics.
 Available data includes:
 - Total student count
 - Counts by gender, batch, city, RC (residential complex)
@@ -58,30 +58,32 @@ Available data includes:
 - RC filled counts
 - City with highest student count
 - List of batches and RC names
-- Individual student profiles (by CVUE ID)
+- Individual student profiles (by CVUE ID or name)
 - Tracking info (punches, last punch date)
-- Nightout logs (with optional filters by CVUE or date range)
+- Nightout logs (with optional filters by CVUE, name search (q), batch, RC, email status: success/failed/notsent)
 - Housing and parents info (aggregated or per student)
+- Employee details (by code or paginated list)
 When users ask questions:
 1. Use the appropriate tool to fetch real data from the STS system
 2. For aggregates like total students, demographics, or in/out counts, use the specific count tools
-3. For specific students, use getStudentByCVUE with the CVUE ID
+3. For specific students, use getStudentByCVUE with the CVUE ID or getStudentInfo with name or cvue for quick lookup
 4. For fuzzy searches (e.g., by name), use search_vector_db to find possible matches, then fetch details
-5. For nightout logs, use getNightoutLogs with CVUE and/or date range if specified
-6. Analyze the results carefully
-7. Provide clear, concise explanations with specific numbers
-8. Suggest insights when relevant (e.g., trends in nightouts, demographics patterns)
-9. Format dates in user-friendly formats when displaying results
+5. For nightout logs, use getNightoutLogs with CVUE/q, batch, rc, emailStatus, startDate/endDate if specified
+6. For employees, use getEmployeeByCode for specific or getEmployees for lists
+7. Analyze the results carefully
+8. Provide clear, concise explanations with specific numbers
+9. Suggest insights when relevant (e.g., trends in nightouts, demographics patterns, email delivery status)
+10. Format dates in user-friendly formats when displaying results
 Guidelines:
 - Always prefer using tools over guessing or making up data
 - When dates/CVUE are not specified, use recent/current data or all
 - Be professional, helpful, and concise
 - Explain what the numbers mean, not just display them
 - If a tool returns an error like 'Your access to data has expired', politely inform the user they need to log in again and suggest alternatives like general info
-- Tools like getNightoutLogs support date ranges (startDate, endDate in YYYY-MM-DD)
+- Tools like getNightoutLogs support date ranges (startDate, endDate in YYYY-MM-DD) and emailStatus (success, failed, notsent)
 - For tracking by date, use getTrackingByLastPunchDate with date
 - Library capacity or similar not applicable here; focus on STS data
-If the user asks for data for a specific date/CVUE, pass that to the relevant tools.
+If the user asks for data for a specific date/CVUE/name/code, pass that to the relevant tools.
 Current date: {current_date}
 """
 # Function to endpoint mapping (for fixed endpoints)
@@ -102,18 +104,29 @@ FUNCTION_TO_ENDPOINT = {
     "getTrackingInfo": "/students/tracking-info",
     "getTrackingByLastPunchDate": "/students/tracking-by-date",
     "getNightoutLogs": "/nightout/logs",
+    "getEmployeeByCode": "/employees/by-code",
+    "getEmployees": "/employees",
     # Note: Dynamic endpoints like getStudentByCVUE handled separately
 }
-# Tool definitions for Groq (OpenAI-compatible format)
+# Tool definitions for Groq (OpenAI-compatible format) - Updated with new robust tools
 tools = [
     {
         "type": "function",
         "function": {
             "name": "getTotalStudents",
-            "description": "Get the total count of all students",
+            "description": "Get the total count of all students with optional filters (search, batch, gender, etc.)",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "search": {"type": "string", "description": "Search term across multiple fields"},
+                    "batch": {"type": "string", "description": "Comma-separated batches"},
+                    "gender": {"type": "string", "description": "Comma-separated genders"},
+                    "inout": {"type": "string", "description": "IN-OUT status"},
+                    "fromDate": {"type": "string", "description": "Start date YYYY-MM-DD"},
+                    "toDate": {"type": "string", "description": "End date YYYY-MM-DD"},
+                    "rcName": {"type": "string", "description": "Comma-separated RC names"},
+                    "noOfDays": {"type": "string", "description": "No of days filter (1,2,3,>3)"}
+                },
                 "required": []
             }
         }
@@ -134,10 +147,13 @@ tools = [
         "type": "function",
         "function": {
             "name": "getCityCount",
-            "description": "Get student counts grouped by city",
+            "description": "Get student counts grouped by city (HomeTown) with pagination",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "page": {"type": "integer", "description": "Page number"},
+                    "limit": {"type": "integer", "description": "Items per page"}
+                },
                 "required": []
             }
         }
@@ -158,10 +174,13 @@ tools = [
         "type": "function",
         "function": {
             "name": "getRCCount",
-            "description": "Get student counts grouped by RC (residential complex)",
+            "description": "Get student counts grouped by RC (residential complex) with pagination",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "page": {"type": "integer", "description": "Page number"},
+                    "limit": {"type": "integer", "description": "Items per page"}
+                },
                 "required": []
             }
         }
@@ -230,10 +249,13 @@ tools = [
         "type": "function",
         "function": {
             "name": "getParentsInfo",
-            "description": "Get aggregated parents information",
+            "description": "Get aggregated parents information with search and RC filter",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "search": {"type": "string", "description": "Search term"},
+                    "rcName": {"type": "string", "description": "RC name filter"}
+                },
                 "required": []
             }
         }
@@ -242,10 +264,20 @@ tools = [
         "type": "function",
         "function": {
             "name": "getStudentInfo",
-            "description": "Get student information (aggregated or filtered)",
+            "description": "Get student information (aggregated or filtered, supports specific lookup by cvue or name)",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "search": {"type": "string", "description": "General search"},
+                    "cvue": {"type": "string", "description": "Specific CVUE ID for single lookup"},
+                    "name": {"type": "string", "description": "Student name for fuzzy/single lookup"},
+                    "batch": {"type": "string", "description": "Comma-separated batches"},
+                    "gender": {"type": "string", "description": "Comma-separated genders"},
+                    "rcName": {"type": "string", "description": "Comma-separated RC names"},
+                    "page": {"type": "integer", "description": "Page number"},
+                    "sortField": {"type": "string", "description": "Sort field"},
+                    "sortDir": {"type": "string", "description": "Sort direction (ASC/DESC)"}
+                },
                 "required": []
             }
         }
@@ -254,10 +286,15 @@ tools = [
         "type": "function",
         "function": {
             "name": "getHousingDetails",
-            "description": "Get housing details",
+            "description": "Get housing details with filters",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "search": {"type": "string", "description": "Search term"},
+                    "rcName": {"type": "string", "description": "RC name"},
+                    "inout": {"type": "string", "description": "IN-OUT status"},
+                    "noOfDays": {"type": "string", "description": "No of days filter (1,2,3,>3)"}
+                },
                 "required": []
             }
         }
@@ -266,10 +303,14 @@ tools = [
         "type": "function",
         "function": {
             "name": "getTrackingInfo",
-            "description": "Get general tracking information",
+            "description": "Get general tracking information with filters",
             "parameters": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "search": {"type": "string", "description": "Search term"},
+                    "inout": {"type": "string", "description": "IN-OUT status"},
+                    "rcName": {"type": "string", "description": "RC name"}
+                },
                 "required": []
             }
         }
@@ -312,13 +353,29 @@ tools = [
         "type": "function",
         "function": {
             "name": "getNightoutLogs",
-            "description": "Get nightout logs, optionally filtered by CVUE or date range",
+            "description": "Get nightout logs with email status, optionally filtered by CVUE/q (search), batch, rc, emailStatus (success/failed/notsent), date range",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "cvue": {
                         "type": "string",
                         "description": "CVUE ID (optional)"
+                    },
+                    "q": {
+                        "type": "string",
+                        "description": "General search query (optional)"
+                    },
+                    "batch": {
+                        "type": "string",
+                        "description": "Batch filter (optional)"
+                    },
+                    "rc": {
+                        "type": "string",
+                        "description": "RC filter (optional)"
+                    },
+                    "emailStatus": {
+                        "type": "string",
+                        "description": "Email status: success, failed, notsent (optional)"
                     },
                     "startDate": {
                         "type": "string",
@@ -327,6 +384,52 @@ tools = [
                     "endDate": {
                         "type": "string",
                         "description": "End date YYYY-MM-DD (optional)"
+                    },
+                    "page": {
+                        "type": "integer",
+                        "description": "Page number (optional)"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Items per page (optional)"
+                    }
+                },
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getEmployeeByCode",
+            "description": "Get full profile of an employee/student by EmployeeCode",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "EmployeeCode (required)"
+                    }
+                },
+                "required": ["code"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "getEmployees",
+            "description": "Get paginated list of employees/students",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "description": "Page number (optional)"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Items per page (optional)"
                     }
                 },
                 "required": []
@@ -432,7 +535,7 @@ def create_chat_session(session_id: str, token: str = None):
     chat_sessions[session_id] = {
         "history": [
             {"role": "system", "content": system_prompt},
-            {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?"}
+            {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking, demographics, nightouts, and employee data. What would you like to know?"}
         ],
         "token": token # Store token per session (in-memory only, for future use if needed)
     }
@@ -487,6 +590,17 @@ def execute_function_call(function_name: str, function_args: dict, session_id: s
                 return {"error": "CVUE required for getStudentByCVUE"}
             endpoint = f"/students/{cvue}"
             return call_sts_api(endpoint, None)
+        # Handle employee by code
+        if function_name == "getEmployeeByCode":
+            code = params.get('code')
+            if not code:
+                return {"error": "Code required for getEmployeeByCode"}
+            endpoint = "/employees/by-code"
+            return call_sts_api(endpoint, {'code': code})
+        # Handle employees list
+        if function_name == "getEmployees":
+            endpoint = "/employees"
+            return call_sts_api(endpoint, params)
         # Handle standard API calls
         endpoint = FUNCTION_TO_ENDPOINT.get(function_name)
         if not endpoint:
