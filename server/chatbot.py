@@ -367,7 +367,7 @@ def call_sts_api(endpoint: str, params: dict = None):
     Returns:
         JSON response from API or error dict
     """
-    BASE_URL = "http://localhost:3000/api"
+    BASE_URL = "http://localhost:6060/api"
     # Create cache key
     cache_key = f"{endpoint}:{json.dumps(params, sort_keys=True) if params else ''}"
     # Check cache
@@ -535,7 +535,7 @@ def chat(session_id: str, user_message: str):
         print(f"[Iteration {iteration + 1}] Calling Groq...")
         try:
             response = client.chat.completions.create(
-                model="qwen/qwen3-32b",
+                model="",
                 messages=history,
                 tools=tools,
                 tool_choice="auto",
@@ -773,6 +773,6 @@ if __name__ == "__main__":
         print(" GET /health - Health check")
         print("=" * 50)
         print("⚠️ Binding to 127.0.0.1 (localhost only)")
-        print(" Access via proxy at http://localhost:3000 (if configured)")
+        print(" Access via proxy at http://localhost:6060 (if configured)")
         print("=" * 50)
         app.run(host='127.0.0.1', port=5001, debug=False)
