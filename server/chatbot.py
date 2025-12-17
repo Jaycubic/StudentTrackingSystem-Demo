@@ -647,7 +647,7 @@ def chat_endpoint():
     Handle chat messages
     Request body:
     {
-        "session_id": "user123",
+        "session_id": "user123",  # or "userId"
         "message": "How many students are there?"
     }
     Expects: Authorization header (Bearer <token>)
@@ -671,18 +671,20 @@ def chat_endpoint():
                 "error": "Invalid request: No JSON data provided"
             }), 400
         print(f"[DEBUG] Data keys: {list(data.keys())}")
-        if 'session_id' not in data or 'message' not in data:
+        # Support both 'session_id' and 'userId' for compatibility
+        session_id_key = 'session_id' if 'session_id' in data else 'userId' if 'userId' in data else None
+        if not session_id_key or 'message' not in data:
             print("[DEBUG] Missing required fields - returning 400")
             return jsonify({
-                "error": "Missing required fields: session_id and message"
+                "error": "Missing required fields: session_id (or userId) and message"
             }), 400
-        session_id = str(data['session_id']).strip()
+        session_id = str(data[session_id_key]).strip()
         message = str(data['message']).strip()
-        print(f"[DEBUG] Processed session_id: '{session_id}', message length: {len(message)}")
+        print(f"[DEBUG] Processed session_id: '{session_id}' (from {session_id_key}), message length: {len(message)}")
         if not session_id or not message:
             print("[DEBUG] Empty session_id or message after strip - returning 400")
             return jsonify({
-                "error": "session_id and message cannot be empty"
+                "error": "session_id (or userId) and message cannot be empty"
             }), 400
         if len(message) > 2000:
             print("[DEBUG] Message too long - returning 400")
@@ -720,7 +722,7 @@ def new_chat():
     Create/reset chat session
     Request body:
     {
-        "session_id": "user123"
+        "session_id": "user123"  # or "userId"
     }
     Expects: Authorization header (Bearer <token>)
     Response:
@@ -740,14 +742,16 @@ def new_chat():
             return jsonify({
                 "error": "Invalid request: No JSON data provided"
             }), 400
-        if 'session_id' not in data:
+        # Support both 'session_id' and 'userId' for compatibility
+        session_id_key = 'session_id' if 'session_id' in data else 'userId' if 'userId' in data else None
+        if not session_id_key:
             return jsonify({
-                "error": "Missing required field: session_id"
+                "error": "Missing required field: session_id (or userId)"
             }), 400
-        session_id = str(data['session_id']).strip()
+        session_id = str(data[session_id_key]).strip()
         if not session_id:
             return jsonify({
-                "error": "session_id cannot be empty"
+                "error": "session_id (or userId) cannot be empty"
             }), 400
         # Extract token from header
         token = request.headers.get('Authorization', '').replace('Bearer ', '')
