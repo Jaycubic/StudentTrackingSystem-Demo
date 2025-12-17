@@ -44,7 +44,7 @@ try:
 except Exception as e:
     print(f"[Warning] Vector Store init: {e}")
 
-# In-memory session storage (now includes token per session)
+# In-memory session storage
 chat_sessions = {}
 
 # Simple response cache (TTL: 60 seconds for live data)
@@ -81,7 +81,7 @@ Guidelines:
 - When dates/CVUE are not specified, use recent/current data or all
 - Be professional, helpful, and concise
 - Explain what the numbers mean, not just display them
-- If a tool returns an error like 'Your access to data has expired', politely inform the user they need to log in again and suggest alternatives like general info
+- If a tool returns an error, explain it to the user and suggest alternatives
 - Tools like getNightoutLogs support date ranges (startDate, endDate in YYYY-MM-DD)
 - For tracking by date, use getTrackingByLastPunchDate with date
 - Library capacity or similar not applicable here; focus on STS data
@@ -358,18 +358,17 @@ tools = [
     }
 ]
 
-def call_sts_api(endpoint: str, params: dict = None, token: str = None):
+def call_sts_api(endpoint: str, params: dict = None):
     """
-    Execute HTTP request to STS backend API with caching and token auth
+    Execute HTTP request to STS backend API with caching
     Args:
         endpoint: API endpoint path (e.g., '/students/total-count')
         params: Query parameters dictionary
-        token: Authorization token (Bearer <token>)
     Returns:
         JSON response from API or error dict
     """
     BASE_URL = "http://localhost:6060/api"
-    # Create cache key (exclude token for security)
+    # Create cache key
     cache_key = f"{endpoint}:{json.dumps(params, sort_keys=True) if params else ''}"
     # Check cache
     if cache_key in response_cache:
@@ -380,12 +379,11 @@ def call_sts_api(endpoint: str, params: dict = None, token: str = None):
     try:
         url = BASE_URL + endpoint
         print(f"[API Call] {url} with params: {params}")
-        # Headers with token (no internal bypass)
+        # Add internal service header to bypass authentication
         headers = {
+            'X-Internal-Service': 'chatbot',
             'Content-Type': 'application/json'
         }
-        if token:
-            headers['Authorization'] = token
         response = requests.get(url, params=params, headers=headers, timeout=5)
         response.raise_for_status()
         data = response.json()
@@ -402,9 +400,7 @@ def call_sts_api(endpoint: str, params: dict = None, token: str = None):
         print(f"[API Error] Connection failed to {endpoint}")
         return {"error": error_msg}
     except requests.exceptions.HTTPError as e:
-        if e.response.status_code == 401:
-            error_msg = "Your access to data has expired. Please log in again."
-        elif e.response.status_code == 404:
+        if e.response.status_code == 404:
             error_msg = f"STS data not found for this request."
         elif e.response.status_code == 500:
             error_msg = "STS API server error. Please try again later."
@@ -434,57 +430,44 @@ def search_vector_db(query: str):
         print(f"[Vector Error] {e}")
         return {"error": str(e)}
 
-def create_chat_session(session_id: str, token: str = None):
+def create_chat_session(session_id: str):
     """
     Initialize new chat session with system prompt
     Args:
         session_id: Unique identifier for the session
-        token: Authorization token for the session
     Returns:
-        Dict of conversation contents
+        List of conversation contents
     """
     current_date = datetime.now().strftime("%Y-%m-%d")
     system_prompt = SYSTEM_PROMPT.format(current_date=current_date)
-    chat_sessions[session_id] = {
-        "history": [
-            {"role": "system", "content": system_prompt},
-            {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?"}
-        ],
-        "token": token  # Store token per session (in-memory only)
-    }
+    chat_sessions[session_id] = [
+        {"role": "system", "content": system_prompt},
+        {"role": "assistant", "content": "Understood. I'm STSAssistant, ready to help you with student tracking and demographics data. What would you like to know?"}
+    ]
     print(f"[Session] Created new session: {session_id}")
     return chat_sessions[session_id]
 
-def get_or_create_session(session_id: str, token: str = None):
+def get_or_create_session(session_id: str):
     """
     Get existing session or create new one
     Args:
         session_id: Session identifier
-        token: Authorization token (updates if provided)
     Returns:
-        Session dict
+        Conversation history
     """
     if session_id not in chat_sessions:
-        return create_chat_session(session_id, token)
-    # Update token if provided (e.g., refreshed)
-    if token:
-        chat_sessions[session_id]["token"] = token
+        return create_chat_session(session_id)
     return chat_sessions[session_id]
 
-def execute_function_call(function_name: str, function_args: dict, session_id: str):
+def execute_function_call(function_name: str, function_args: dict):
     """
     Execute a function call by mapping to API endpoint or local function
     Args:
         function_name: Name of the function to call
         function_args: Arguments for the function
-        session_id: For token lookup
     Returns:
         API response data or local result
     """
-    session = chat_sessions.get(session_id, {})
-    token = session.get("token")
-    if not token:
-        return {"error": "No valid session token. Please start a new session."}
     try:
         # Clean up arguments - remove None values
         params = {k: v for k, v in function_args.items() if v is not None}
@@ -495,7 +478,7 @@ def execute_function_call(function_name: str, function_args: dict, session_id: s
                     datetime.strptime(params[date_key], '%Y-%m-%d')
                 except ValueError:
                     return {"error": f"Invalid date format for {date_key}. Use YYYY-MM-DD."}
-        # Handle local vector search (no token needed)
+        # Handle local vector search
         if function_name == "search_vector_db":
             query = params.get('query')
             if not query:
@@ -507,15 +490,15 @@ def execute_function_call(function_name: str, function_args: dict, session_id: s
             if not cvue:
                 return {"error": "CVUE required for getStudentByCVUE"}
             endpoint = f"/students/{cvue}"
-            return call_sts_api(endpoint, None, token)
+            return call_sts_api(endpoint, None)
         # Handle standard API calls
         endpoint = FUNCTION_TO_ENDPOINT.get(function_name)
         if not endpoint:
             error_msg = f"Unknown function: {function_name}"
             print(f"[Error] {error_msg}")
             return {"error": error_msg}
-        # Call the API with token
-        result = call_sts_api(endpoint, params, token)
+        # Call the API
+        result = call_sts_api(endpoint, params)
         # Check if API returned error
         if isinstance(result, dict) and "error" in result:
             print(f"[Function Error] {function_name} failed: {result['error']}")
@@ -525,7 +508,7 @@ def execute_function_call(function_name: str, function_args: dict, session_id: s
         print(f"[Error] {error_msg}")
         return {"error": error_msg}
 
-def chat(session_id: str, user_message: str, token: str = None):
+def chat(session_id: str, user_message: str):
     """
     Process user message with automatic function calling
     Flow:
@@ -537,15 +520,13 @@ def chat(session_id: str, user_message: str, token: str = None):
     Args:
         session_id: Unique session identifier
         user_message: User's message/question
-        token: Authorization token (updates session)
     Returns:
         Assistant's text response
     """
     print(f"\n[Chat] Session: {session_id}")
     print(f"[Chat] User: {user_message}")
-    # Get conversation history and update token
-    session = get_or_create_session(session_id, token)
-    history = session["history"]
+    # Get conversation history
+    history = get_or_create_session(session_id)
     # Add user message
     history.append({"role": "user", "content": user_message})
     # Iterative function calling loop
@@ -554,7 +535,7 @@ def chat(session_id: str, user_message: str, token: str = None):
         print(f"[Iteration {iteration + 1}] Calling Groq...")
         try:
             response = client.chat.completions.create(
-                model="qwen/qwen3-32b",  # Fixed to valid Groq model
+                model="qwen/qwen3-32b",
                 messages=history,
                 tools=tools,
                 tool_choice="auto",
@@ -589,8 +570,8 @@ def chat(session_id: str, user_message: str, token: str = None):
                     function_name = tool_call.function.name
                     function_args = json.loads(tool_call.function.arguments)
                     print(f"[Function Call] {function_name}({function_args})")
-                    # Execute the function with session_id for token
-                    result = execute_function_call(function_name, function_args, session_id)
+                    # Execute the function
+                    result = execute_function_call(function_name, function_args)
                     # Add tool response to history
                     history.append({
                         "role": "tool",
@@ -636,7 +617,6 @@ def chat_endpoint():
         "session_id": "user123",
         "message": "How many students are there?"
     }
-    Expects: Authorization header (Bearer <token>)
     Response:
     {
         "response": "There are 1500 students...",
@@ -663,10 +643,8 @@ def chat_endpoint():
             return jsonify({
                 "error": "Message too long. Please limit to 2000 characters."
             }), 400
-        # Extract token from header
-        token = request.headers.get('Authorization', '').replace('Bearer ', '')
-        # Process the chat with token
-        response_text = chat(session_id, message, token)
+        # Process the chat
+        response_text = chat(session_id, message)
         if not response_text or not response_text.strip():
             print(f"[Error] Empty response generated for message: {message[:50]}")
             return jsonify({
@@ -695,7 +673,6 @@ def new_chat():
     {
         "session_id": "user123"
     }
-    Expects: Authorization header (Bearer <token>)
     Response:
     {
         "status": "success",
@@ -718,10 +695,8 @@ def new_chat():
             return jsonify({
                 "error": "session_id cannot be empty"
             }), 400
-        # Extract token from header
-        token = request.headers.get('Authorization', '').replace('Bearer ', '')
-        # Create/replace session with token
-        create_chat_session(session_id, token)
+        # Create/replace session
+        create_chat_session(session_id)
         return jsonify({
             "success": True,
             "message": "New session created",
