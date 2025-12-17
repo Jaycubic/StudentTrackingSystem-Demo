@@ -573,7 +573,7 @@ def chat(session_id: str, user_message: str, token: str = None):
                 tools=tools,
                 model="qwen/qwen3-32b", # Fixed to valid Groq model
                 tool_choice="auto",
-                temperature=0.3, # Lower = faster, more focused responses
+                temperature=0.4, # Lower = faster, more focused responses
                 max_completion_tokens=384,
                 stream=False
             )
@@ -657,28 +657,41 @@ def chat_endpoint():
         "session_id": "user123"
     }
     """
+    print(f"[DEBUG] /chat endpoint called")
+    print(f"[DEBUG] Content-Type: {request.content_type}")
+    print(f"[DEBUG] Raw data length: {len(request.data) if request.data else 0}")
+    print(f"[DEBUG] Raw data: {request.data}")
+    print(f"[DEBUG] Headers: {dict(request.headers)}")
     try:
         data = request.json
+        print(f"[DEBUG] Parsed JSON data: {data}")
         if not data:
+            print("[DEBUG] No JSON data parsed - returning 400")
             return jsonify({
                 "error": "Invalid request: No JSON data provided"
             }), 400
+        print(f"[DEBUG] Data keys: {list(data.keys())}")
         if 'session_id' not in data or 'message' not in data:
+            print("[DEBUG] Missing required fields - returning 400")
             return jsonify({
                 "error": "Missing required fields: session_id and message"
             }), 400
         session_id = str(data['session_id']).strip()
         message = str(data['message']).strip()
+        print(f"[DEBUG] Processed session_id: '{session_id}', message length: {len(message)}")
         if not session_id or not message:
+            print("[DEBUG] Empty session_id or message after strip - returning 400")
             return jsonify({
                 "error": "session_id and message cannot be empty"
             }), 400
         if len(message) > 2000:
+            print("[DEBUG] Message too long - returning 400")
             return jsonify({
                 "error": "Message too long. Please limit to 2000 characters."
             }), 400
         # Extract token from header
         token = request.headers.get('Authorization', '').replace('Bearer ', '')
+        print(f"[DEBUG] Extracted token: {'present' if token else 'missing'}")
         # Process the chat with token
         response_text = chat(session_id, message, token)
         if not response_text or not response_text.strip():
@@ -686,17 +699,18 @@ def chat_endpoint():
             return jsonify({
                 "error": "Failed to generate response. Please try rephrasing your question."
             }), 500
+        print("[DEBUG] Chat processed successfully")
         return jsonify({
             "response": response_text,
             "session_id": session_id
         })
     except ValueError as e:
-        print(f"[Error] Invalid input: {str(e)}")
+        print(f"[Error] Invalid input (ValueError): {str(e)}")
         return jsonify({
             "error": "Invalid input data"
         }), 400
     except Exception as e:
-        print(f"[Error] Chat endpoint: {str(e)}")
+        print(f"[Error] Chat endpoint exception: {str(e)}")
         return jsonify({
             "error": "An unexpected error occurred. Please try again."
         }), 500
@@ -716,8 +730,12 @@ def new_chat():
         "session_id": "user123"
     }
     """
+    print(f"[DEBUG] /chat/new endpoint called")
+    print(f"[DEBUG] Content-Type: {request.content_type}")
+    print(f"[DEBUG] Raw data: {request.data}")
     try:
         data = request.json
+        print(f"[DEBUG] Parsed data for new: {data}")
         if not data:
             return jsonify({
                 "error": "Invalid request: No JSON data provided"
@@ -733,6 +751,7 @@ def new_chat():
             }), 400
         # Extract token from header
         token = request.headers.get('Authorization', '').replace('Bearer ', '')
+        print(f"[DEBUG] Token for new session: {'present' if token else 'missing'}")
         # Create/replace session with token
         create_chat_session(session_id, token)
         return jsonify({
