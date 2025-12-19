@@ -1,0 +1,151 @@
+{
+    "trainingGround": [
+        {
+            "user_query": "Pull tracking info of the student with student id 240951",
+            "intent": "Single student lookup by CVUE",
+            "tool_call": {
+                "name": "getStudentByCVUE",
+                "args": {
+                    "cvue": "240951"
+                }
+            },
+            "expected_output": "Student profile: Name, Batch, Gender, Last Punch Date, IN-OUT status, etc. If error (e.g., not found), say 'Student not found. Try another ID.'",
+            "chunk_strategy": "Single response (short profile, <300 tokens)",
+            "handle_error": "If API 500, respond: 'Issue retrieving data. Please try again or check ID format.'"
+        },
+        {
+            "user_query": "How many students are IN in the campus",
+            "intent": "Overall IN/OUT count",
+            "tool_call": {
+                "name": "getInOutCount",
+                "args": {}
+            },
+            "expected_output": "Breakdown: In punches: X, Out punches: Y. Insight: Z% are currently on campus.",
+            "chunk_strategy": "Single response (short stats)",
+            "handle_error": "Fallback: 'Unable to fetch real-time data. Last known: ~1200 students.'"
+        },
+        {
+            "user_query": "How many students are in UGLE2025",
+            "intent": "Batch total count",
+            "tool_call": {
+                "name": "getTotalStudents",
+                "args": {
+                    "batch": "UGLE2025"
+                }
+            },
+            "expected_output": "Total in UGLE2025: 693. Suggest: 'Want gender or IN/OUT breakdown?'",
+            "chunk_strategy": "Single response",
+            "handle_error": "If no batch, list available batches via getBatches."
+        },
+        {
+            "user_query": "How many students are IN campus for batch UGLE2025",
+            "intent": "Batch-specific IN count (multi-tool)",
+            "tool_call": [
+                {
+                    "name": "getTotalStudents",
+                    "args": {
+                        "batch": "UGLE2025"
+                    }
+                },
+                {
+                    "name": "getInOutBatchCount",
+                    "args": {}
+                }
+            ],
+            "expected_output": "In UGLE2025: X out of 693 total. (Parse batch data to extract IN for UGLE2025). If large, summarize.",
+            "chunk_strategy": "Single response; if tool data large, truncate to batch-specific only",
+            "handle_error": "Decompose: First get total, then IN/OUT."
+        },
+        {
+            "user_query": "List all students in UGLE2025",
+            "intent": "Large list query (risky for tokens)",
+            "tool_call": {
+                "name": "getStudentInfo",
+                "args": {
+                    "batch": "UGLE2025",
+                    "page": 1,
+                    "limit": 10
+                }
+            },
+            "expected_output": "Found 693 students. Showing first 10: [list names]. Refine by gender/RC? Or next page?",
+            "chunk_strategy": "Paginate: Respond with page 1, offer 'More?' User replies 'next' to fetch page 2.",
+            "handle_error": "If truncated: 'Large dataset. Filtered to 10 samples. Total: 693.'"
+        },
+        {
+            "user_query": "Nightout logs for batch UGLE2025 with failed emails",
+            "intent": "Filtered nightout logs",
+            "tool_call": {
+                "name": "getNightoutLogs",
+                "args": {
+                    "batch": "UGLE2025",
+                    "emailStatus": "failed",
+                    "page": 1,
+                    "limit": 20
+                }
+            },
+            "expected_output": "X failed nightouts in UGLE2025. Table: Student | Date | Reason. Insights: Common issues?",
+            "chunk_strategy": "If >20 items, chunk by 10: 'Part 1/2: [list]. Reply \"continue\" for more.'",
+            "handle_error": "If no data: 'No failed emails found. Try 'success' or date range?'"
+        },
+        {
+            "user_query": "Compare IN/OUT for all batches",
+            "intent": "Multi-batch analysis (complex)",
+            "tool_call": [
+                {
+                    "name": "getBatches",
+                    "args": {}
+                },
+                {
+                    "name": "getInOutBatchCount",
+                    "args": {}
+                }
+            ],
+            "expected_output": "Summary table: Batch | IN | OUT | % On Campus. Top 3 batches with most IN.",
+            "chunk_strategy": "Break into steps: 1. List batches. 2. Fetch counts. Respond summary only (no full dump). If >10 batches, group by year.",
+            "handle_error": "If overflow: 'Too many batches (N). Focus on UGLE2025?'"
+        },
+        {
+            "user_query": "Try again",
+            "intent": "Retry last query",
+            "tool_call": "Re-use last tool call from history",
+            "expected_output": "Retrying [last query]. [New result].",
+            "chunk_strategy": "Single; check session history for context",
+            "handle_error": "If no history: 'What would you like to retry?'"
+        },
+        {
+            "user_query": "Employee details for code ABC123",
+            "intent": "Single employee lookup",
+            "tool_call": {
+                "name": "getEmployeeByCode",
+                "args": {
+                    "code": "ABC123"
+                }
+            },
+            "expected_output": "Employee: Name, Batch, Email, etc.",
+            "chunk_strategy": "Single response",
+            "handle_error": "If not found: 'Employee not found. List all? (paginated)'"
+        },
+        {
+            "user_query": "Fuzzy search for student 'John'",
+            "intent": "Name search with vector fallback",
+            "tool_call": [
+                {
+                    "name": "search_vector_db",
+                    "args": {
+                        "query": "John"
+                    }
+                },
+                {
+                    "name": "getStudentInfo",
+                    "args": {
+                        "name": "John"
+                    }
+                }
+            ],
+            "expected_output": "Possible matches: 1. John Doe (CVUE 123). Details: ... 2. John Smith...",
+            "chunk_strategy": "Limit to top 3 matches",
+            "handle_error": "If no vector: 'No fuzzy matches. Try exact name or CVUE.'"
+        }
+    ],
+    "usage_notes": "Load this JSON into SYSTEM_PROMPT as few-shot examples. For each user query, map to similar intent/tool. Always check for truncation flags in tool results and inform user."
+}

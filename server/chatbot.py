@@ -45,8 +45,66 @@ chat_sessions = {}
 # Simple response cache (TTL: 60 seconds for live data)
 response_cache = {}
 CACHE_TTL = 60 # seconds
-# Conversation history limit
-MAX_HISTORY_MESSAGES = 3
+# Token Management Configuration
+MAX_CONTEXT_TOKENS = 6000  # Reserve 2k for output (Assuming 8k total limit)
+MAX_OUTPUT_TOKENS = 1024
+# Token Utilities (Integrated from token_utils.py)
+def estimate_tokens(text: str) -> int:
+    if not text:
+        return 0
+    return len(str(text)) // 4
+def truncate_payload(data, max_tokens=1500):
+    """
+    Analyzes API response data. If it exceeds max_tokens, 
+    summarizes it to prevent LLM context overflow.
+    """
+    data_str = json.dumps(data)
+    current_tokens = estimate_tokens(data_str)
+    
+    # If data fits, return as is
+    if current_tokens < max_tokens:
+        return data_str
+
+    # Strategy: Summarize Lists
+    if isinstance(data, list):
+        item_count = len(data)
+        if item_count > 0:
+            # Keep first 3 items as examples
+            sample = data[:3]
+            summary = {
+                "status": "partial_data_shown",
+                "total_items_found": item_count,
+                "note": f"Data truncated. {item_count} items found. Showing first 3 as context.",
+                "examples": sample
+            }
+            return json.dumps(summary)
+    
+    # Strategy: Summarize Dictionaries (if massive)
+    if isinstance(data, dict):
+        # If it's a huge dict, keep keys and summary
+        return json.dumps({
+            "status": "data_too_large",
+            "keys_available": list(data.keys()),
+            "note": "Response too large for chat context. Ask user to refine search."
+        })
+
+    # Fallback: Hard String Cutoff
+    limit_chars = max_tokens * 4
+    return data_str[:limit_chars] + "... [TRUNCATED]"
+# Load Training Ground Examples
+def load_training_examples():
+    try:
+        with open('trainingGround.json', 'r') as f:
+            tg = json.load(f)
+            examples = tg['trainingGround'][:5]  # Limit to 5 for prompt size
+            examples_text = "\n".join([
+                f"Q: {ex['user_query']}\nTool: {json.dumps(ex['tool_call'])}\nOutput: {ex['expected_output']}\nChunk: {ex['chunk_strategy']}\n"
+                for ex in examples
+            ])
+            return examples_text
+    except FileNotFoundError:
+        print("[Warning] trainingGround.json not found. Skipping few-shot examples.")
+        return ""
 # System prompt for the assistant
 SYSTEM_PROMPT = """
 You are STSAssistant, an AI assistant for FLAME University Student Tracking System (STS).
@@ -85,6 +143,15 @@ Guidelines:
 - Library capacity or similar not applicable here; focus on STS data
 If the user asks for data for a specific date/CVUE/name/code, pass that to the relevant tools.
 Current date: {current_date}
+
+### DATA HANDLING INSTRUCTIONS
+1. **Summarize, Don't Dump:** If a tool returns a list of students, do NOT list every single name unless explicitly asked. Give a summary (e.g., "I found 50 students. 20 are Male, 30 are Female.").
+2. **Missing Data:** If a tool returns "partial_data_shown" or a truncated list, inform the user: "I found a large number of records. Here are the first few..."
+3. **Step-by-Step:** If a user asks for complex data (e.g., "Check tracking for all batches"), do not try to do it all at once. Ask the user to clarify which batch they want to start with.
+
+Few-shot examples:
+{examples_text}
+Always map user intent to tools like above.
 """
 # Function to endpoint mapping (for fixed endpoints)
 FUNCTION_TO_ENDPOINT = {
@@ -463,7 +530,7 @@ def call_sts_api(endpoint: str, params: dict = None, token: str = None):
     Returns:
         JSON response from API or error dict
     """
-    BASE_URL = "http://localhost:5002"  # New direct DB API
+    BASE_URL = "http://localhost:5002" # New direct DB API
     # Create cache key
     cache_key = f"{endpoint}:{json.dumps(params, sort_keys=True) if params else ''}"
     # Check cache
@@ -531,7 +598,8 @@ def create_chat_session(session_id: str, token: str = None):
         Dict of conversation contents
     """
     current_date = datetime.now().strftime("%Y-%m-%d")
-    system_prompt = SYSTEM_PROMPT.format(current_date=current_date)
+    examples_text = load_training_examples()
+    system_prompt = SYSTEM_PROMPT.format(current_date=current_date, examples_text=examples_text)
     chat_sessions[session_id] = {
         "history": [
             {"role": "system", "content": system_prompt},
@@ -589,35 +657,38 @@ def execute_function_call(function_name: str, function_args: dict, session_id: s
             if not cvue:
                 return {"error": "CVUE required for getStudentByCVUE"}
             endpoint = f"/students/{cvue}"
-            return call_sts_api(endpoint, None)
+            raw_result = call_sts_api(endpoint, None)
         # Handle employee by code
-        if function_name == "getEmployeeByCode":
+        elif function_name == "getEmployeeByCode":
             code = params.get('code')
             if not code:
                 return {"error": "Code required for getEmployeeByCode"}
             endpoint = "/employees/by-code"
-            return call_sts_api(endpoint, {'code': code})
+            raw_result = call_sts_api(endpoint, {'code': code})
         # Handle employees list
-        if function_name == "getEmployees":
+        elif function_name == "getEmployees":
             endpoint = "/employees"
-            return call_sts_api(endpoint, params)
+            raw_result = call_sts_api(endpoint, params)
         # Handle standard API calls
-        endpoint = FUNCTION_TO_ENDPOINT.get(function_name)
-        if not endpoint:
-            error_msg = f"Unknown function: {function_name}"
-            print(f"[Error] {error_msg}")
-            return {"error": error_msg}
-        # Call the API without token
-        result = call_sts_api(endpoint, params)
+        else:
+            endpoint = FUNCTION_TO_ENDPOINT.get(function_name)
+            if not endpoint:
+                error_msg = f"Unknown function: {function_name}"
+                print(f"[Error] {error_msg}")
+                return {"error": error_msg}
+            # Call the API without token
+            raw_result = call_sts_api(endpoint, params)
+        # CRITICAL FIX: SANITIZE DATA WITH TRUNCATION
+        clean_result = truncate_payload(raw_result, max_tokens=2000)
         # Check if API returned error
-        if isinstance(result, dict) and "error" in result:
-            print(f"[Function Error] {function_name} failed: {result['error']}")
-        return result
+        if isinstance(raw_result, dict) and "error" in raw_result:
+            print(f"[Function Error] {function_name} failed: {raw_result['error']}")
+        return json.loads(clean_result) if isinstance(clean_result, str) else clean_result
     except Exception as e:
         error_msg = f"Error executing {function_name}: {str(e)}"
         print(f"[Error] {error_msg}")
         return {"error": error_msg}
-def call_groq_with_retry(messages, tools, max_retries=3, **kwargs):
+def call_groq_with_retry(messages, tools=None, max_retries=3, **kwargs):
     """
     Wrapper for Groq API call with rate-limit aware retries.
     Detects rate limit errors, extracts wait time from error message, and retries.
@@ -645,10 +716,11 @@ def chat(session_id: str, user_message: str, token: str = None):
     Process user message with automatic function calling
     Flow:
     1. Add user message to session history
-    2. Call Groq with tools available
-    3. If Groq requests function call → execute → add results → call Groq again
-    4. Repeat until Groq returns text response
-    5. Return final response
+    2. Token-aware history management
+    3. Call Groq with tools available
+    4. If Groq requests function call → execute (with truncation) → add results → call Groq again
+    5. Repeat until Groq returns text response
+    6. Return final response
     Args:
         session_id: Unique session identifier
         user_message: User's message/question
@@ -663,22 +735,27 @@ def chat(session_id: str, user_message: str, token: str = None):
     history = session["history"]
     # Add user message
     history.append({"role": "user", "content": user_message})
+    # HISTORY MANAGEMENT (The Fix for Context Overflow)
+    # Calculate total tokens in current history
+    total_tokens = sum(estimate_tokens(msg.get('content', '')) for msg in history)
+    
+    # While exceeding limit, remove oldest messages (but keep System Prompt at index 0)
+    while total_tokens > MAX_CONTEXT_TOKENS and len(history) > 2:
+        removed_msg = history.pop(1) # Pop index 1 (msg after system)
+        total_tokens -= estimate_tokens(removed_msg.get('content', ''))
+        print(f"[Token Guard] Pruned history. Current tokens: {total_tokens}")
     # Iterative function calling loop
     max_iterations = 5 # Reduced for faster responses
     for iteration in range(max_iterations):
-        # Trim history before every Groq call
-        if len(history) > MAX_HISTORY_MESSAGES:
-            history[:] = [history[0]] + history[-(MAX_HISTORY_MESSAGES - 1):]
-            print(f"[Trim] History trimmed to {len(history)} messages")
         print(f"[Iteration {iteration + 1}] Calling Groq...")
         try:
             response = call_groq_with_retry(
                 messages=history,
                 tools=tools,
-                model="qwen/qwen3-32b", # Fixed to valid Groq model
+                model="llama3-70b-8192", # Updated model per spec
                 tool_choice="auto",
                 temperature=0.4, # Lower = faster, more focused responses
-                max_completion_tokens=384,
+                max_tokens=MAX_OUTPUT_TOKENS, # Updated to config
                 stream=False
             )
             # Check if response has choices
@@ -703,7 +780,7 @@ def chat(session_id: str, user_message: str, token: str = None):
                         } for tc in message.tool_calls
                     ]
                 })
-                # Execute each tool call
+                # Execute each tool call (truncation handled inside execute_function_call)
                 for tool_call in message.tool_calls:
                     function_name = tool_call.function.name
                     function_args = json.loads(tool_call.function.arguments)
@@ -717,7 +794,7 @@ def chat(session_id: str, user_message: str, token: str = None):
                         "name": function_name,
                         "content": json.dumps(result)
                     })
-                    print(f"[Function Result] Returned {len(str(result))} bytes")
+                    print(f"[Function Result] Returned {len(str(result))} bytes (post-truncation)")
                 # Continue loop - Groq will process the result
             else:
                 # Groq returned text response - we're done
@@ -803,8 +880,8 @@ def chat_endpoint():
         if not response_text or not response_text.strip():
             print(f"[Error] Empty response generated for message: {message[:50]}")
             return jsonify({
-                "error": "Failed to generate response. Please try rephrasing your question."
-            }), 500
+                "response": "I encountered an error processing that much data. Please try narrowing your search (e.g., ask for a specific batch or student name)."
+            })
         print("[DEBUG] Chat processed successfully")
         return jsonify({
             "response": response_text,
@@ -818,8 +895,8 @@ def chat_endpoint():
     except Exception as e:
         print(f"[Error] Chat endpoint exception: {str(e)}")
         return jsonify({
-            "error": "An unexpected error occurred. Please try again."
-        }), 500
+            "response": "I encountered an error processing that much data. Please try narrowing your search (e.g., ask for a specific batch or student name)."
+        })
 @app.route('/chat/new', methods=['POST'])
 def new_chat():
     """
