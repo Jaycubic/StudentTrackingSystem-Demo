@@ -171,7 +171,7 @@ const ChatbotModal = ({ userId = null }) => {
           transition={{ duration: 0.2 }}
         >
           <IconButton
-            size="xl"
+            size="2xl"
             aria-label="Toggle Chatbot"
             bg="white"
             color="gray.600"
@@ -184,8 +184,8 @@ const ChatbotModal = ({ userId = null }) => {
                 as="img"
                 src={ChatBotGif}
                 alt="Chatbot"
-                w={12}
-                h={12}
+                w={16}
+                h={16}
                 borderRadius="full"
                 objectFit="cover"
               />
