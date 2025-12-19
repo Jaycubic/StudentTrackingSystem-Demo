@@ -155,7 +155,6 @@ const ChatbotModal = ({ userId = null }) => {
         bottom="20px"
         right="20px"
         zIndex={1000}
-        onClick={onOpen}
         cursor="pointer"
       >
         <motion.div
@@ -165,22 +164,27 @@ const ChatbotModal = ({ userId = null }) => {
         >
           <IconButton
             size="lg"
-            aria-label="Open Chatbot"
+            aria-label={isOpen ? "Close Chatbot" : "Open Chatbot"}
             bg="white"
             color="gray.600"
             borderRadius="full"
             boxShadow="lg"
             _hover={{ bg: 'gray.50' }}
+            onClick={isOpen ? onClose : onOpen}
             icon={
-              <Box
-                as="img"
-                src={ChatBotGif}
-                alt="Chatbot"
-                w={8}
-                h={8}
-                borderRadius="full"
-                objectFit="cover"
-              />
+              isOpen ? (
+                <CloseIcon boxSize={6} />
+              ) : (
+                <Box
+                  as="img"
+                  src={ChatBotGif}
+                  alt="Chatbot"
+                  w={10}
+                  h={10}
+                  borderRadius="full"
+                  objectFit="cover"
+                />
+              )
             }
           />
         </motion.div>
