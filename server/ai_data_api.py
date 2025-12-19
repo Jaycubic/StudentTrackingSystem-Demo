@@ -123,7 +123,7 @@ def get_total_students():
         params = []
         if search:
             where_clauses.append(
-                "(StudentName LIKE %s OR EmailID LIKE %s OR StudentCvueNo LIKE %s OR `RC Name` LIKE %s OR HousingBlock LIKE %s OR Status LIKE %s OR `IN-OUT` LIKE %s)"
+                "(`Student Name` LIKE %s OR `Email ID` LIKE %s OR `Student Cvue No.` LIKE %s OR `RC Name` LIKE %s OR `Housing Block` LIKE %s OR Status LIKE %s OR `IN-OUT` LIKE %s)"
             )
             search_param = f"%{search}%"
             params.extend([search_param] * 7)
@@ -161,10 +161,10 @@ def get_total_students():
         if from_date or to_date:
             date_conditions = []
             if from_date:
-                date_conditions.append("LastPunchDate >= %s")
+                date_conditions.append("`Last Punch Date` >= %s")
                 params.append(f"{from_date} 00:00:00")
             if to_date:
-                date_conditions.append("LastPunchDate <= %s")
+                date_conditions.append("`Last Punch Date` <= %s")
                 params.append(f"{to_date} 23:59:59")
             where_clauses.append(" AND ".join(date_conditions))
         if rc_name:
@@ -183,10 +183,10 @@ def get_total_students():
                 params.extend(rc_names)
         if no_of_days:
             if no_of_days in ['1', '2', '3']:
-                where_clauses.append("NoOfDays = %s")
+                where_clauses.append("`No.of Days` = %s")
                 params.append(float(no_of_days))
             elif no_of_days == '>3':
-                where_clauses.append("NoOfDays > %s")
+                where_clauses.append("`No.of Days` > %s")
                 params.append(3.0)
         where_str = " WHERE " + " AND ".join(where_clauses) if where_clauses else ""
         query = f"SELECT COUNT(*) as total FROM studentdata{where_str}"
@@ -456,7 +456,7 @@ def get_parents_info():
         params = []
         if search:
             where_clauses.append(
-                "(StudentName LIKE %s OR EmailID LIKE %s OR StudentCvueNo LIKE %s OR FatherName LIKE %s OR MotherName LIKE %s OR `RC Name` LIKE %s)"
+                "(`Student Name` LIKE %s OR `Email ID` LIKE %s OR `Student Cvue No.` LIKE %s OR FatherName LIKE %s OR MotherName LIKE %s OR `RC Name` LIKE %s)"
             )
             search_param = f"%{search}%"
             params.extend([search_param] * 6)
@@ -465,8 +465,8 @@ def get_parents_info():
             params.append(rc_name)
         where_str = " WHERE " + " AND ".join(where_clauses) if where_clauses else ""
         query = f"""
-        SELECT id, StudentName, EmailID, StudentCvueNo, FatherName, FatherEmailID, FatherMobileNo,
-               MotherName, MotherEmailID, MotherMobileNo, `RC Name`
+        SELECT id, `Student Name` AS StudentName, `Email ID` AS EmailID, `Student Cvue No.` AS StudentCvueNo, FatherName, `Father Email ID` AS FatherEmailID, `Father Mobile No.` AS FatherMobileNo,
+               MotherName, `Mother Email ID` AS MotherEmailID, `Mother Mobile No.` AS MotherMobileNo, `RC Name`
         FROM studentdata{where_str}
         LIMIT %s OFFSET %s
         """
@@ -525,18 +525,18 @@ def get_student_info():
         params = []
         # Robust single student lookup
         if cvue:
-            where_clauses.append("StudentCvueNo = %s")
+            where_clauses.append("`Student Cvue No.` = %s")
             params.append(int(cvue))
             limit = 1 # Single result
             offset = 0
         elif name:
-            where_clauses.append("StudentName LIKE %s")
+            where_clauses.append("`Student Name` LIKE %s")
             params.append(f"%{name}%")
             limit = 5 # Top 5 matches
             offset = 0
         if search:
             where_clauses.append(
-                "(StudentName LIKE %s OR EmailID LIKE %s OR Batch LIKE %s OR Gender LIKE %s OR HomeTown LIKE %s OR House LIKE %s OR StudentCvueNo LIKE %s OR `RC Name` LIKE %s)"
+                "(`Student Name` LIKE %s OR `Email ID` LIKE %s OR Batch LIKE %s OR Gender LIKE %s OR HomeTown LIKE %s OR House LIKE %s OR `Student Cvue No.` LIKE %s OR `RC Name` LIKE %s)"
             )
             search_param = f"%{search}%"
             params.extend([search_param] * 8)
@@ -585,8 +585,8 @@ def get_student_info():
                 params.extend(rc_names)
         where_str = " WHERE " + " AND ".join(where_clauses) if where_clauses else ""
         query = f"""
-        SELECT id, StudentName, EmailID, Batch, Gender, DOB, ContactNo, HomeTown, House, Photo, StudentCvueNo,
-               FatherName, FatherEmailID, FatherMobileNo, MotherName, MotherEmailID, MotherMobileNo, BloodGroup, `RC Name`
+        SELECT id, `Student Name` AS StudentName, `Email ID` AS EmailID, Batch, Gender, DOB, ContactNo, HomeTown, House, Photo, `Student Cvue No.` AS StudentCvueNo,
+               FatherName, `Father Email ID` AS FatherEmailID, `Father Mobile No.` AS FatherMobileNo, MotherName, `Mother Email ID` AS MotherEmailID, `Mother Mobile No.` AS MotherMobileNo, `RC Name`
         FROM studentdata{where_str}
         ORDER BY {sort_field} {sort_dir}
         LIMIT %s OFFSET %s
@@ -619,7 +619,7 @@ def get_housing_details():
         params = []
         if search:
             where_clauses.append(
-                "(StudentName LIKE %s OR EmailID LIKE %s OR StudentCvueNo LIKE %s OR `RC Name` LIKE %s OR HousingBlock LIKE %s OR HouseCategory LIKE %s OR `IN-OUT` LIKE %s OR House LIKE %s)"
+                "(`Student Name` LIKE %s OR `Email ID` LIKE %s OR `Student Cvue No.` LIKE %s OR `RC Name` LIKE %s OR `Housing Block` LIKE %s OR `House Category` LIKE %s OR `IN-OUT` LIKE %s OR House LIKE %s)"
             )
             search_param = f"%{search}%"
             params.extend([search_param] * 8)
@@ -631,14 +631,14 @@ def get_housing_details():
             params.append(inout)
         if no_of_days:
             if no_of_days in ['1', '2', '3']:
-                where_clauses.append("NoOfDays = %s")
+                where_clauses.append("`No.of Days` = %s")
                 params.append(float(no_of_days))
             elif no_of_days == '>3':
-                where_clauses.append("NoOfDays > %s")
+                where_clauses.append("`No.of Days` > %s")
                 params.append(3.0)
         where_str = " WHERE " + " AND ".join(where_clauses) if where_clauses else ""
         query = f"""
-        SELECT id, StudentName, EmailID, StudentCvueNo, `RC Name`, House, HousingBlock, HouseCategory, NoOfDays, `IN-OUT`
+        SELECT id, `Student Name` AS StudentName, `Email ID` AS EmailID, `Student Cvue No.` AS StudentCvueNo, `RC Name`, House, `Housing Block` AS HousingBlock, `House Category` AS HouseCategory, `No.of Days` AS NoOfDays, `IN-OUT`
         FROM studentdata{where_str}
         LIMIT %s OFFSET %s
         """
@@ -669,7 +669,7 @@ def get_tracking_info():
         params = []
         if search:
             where_clauses.append(
-                "(StudentName LIKE %s OR StudentCvueNo LIKE %s OR EmailID LIKE %s OR `IN-OUT` LIKE %s OR DeviceName LIKE %s OR `RC Name` LIKE %s)"
+                "(`Student Name` LIKE %s OR `Student Cvue No.` LIKE %s OR `Email ID` LIKE %s OR `IN-OUT` LIKE %s OR `Device Name` LIKE %s OR `RC Name` LIKE %s)"
             )
             search_param = f"%{search}%"
             params.extend([search_param] * 6)
@@ -681,7 +681,7 @@ def get_tracking_info():
             params.append(rc_name)
         where_str = " WHERE " + " AND ".join(where_clauses) if where_clauses else ""
         query = f"""
-        SELECT id, StudentName, StudentCvueNo, EmailID, `IN-OUT`, NoOfDays, DeviceName, LastPunchDate, DeviceId, `RC Name`
+        SELECT id, `Student Name` AS StudentName, `Student Cvue No.` AS StudentCvueNo, `Email ID` AS EmailID, `IN-OUT`, `No.of Days` AS NoOfDays, `Device Name` AS DeviceName, `Last Punch Date` AS LastPunchDate, DeviceId, `RC Name`
         FROM studentdata{where_str}
         LIMIT %s OFFSET %s
         """
@@ -696,36 +696,44 @@ def get_tracking_info():
 @app.route('/students/tracking-by-date', methods=['GET'])
 def get_tracking_by_last_punch_date():
     """Get tracking info filtered by last punch date - cached per params"""
-    date = request.args.get('date')
-    if not date:
-        return jsonify({"error": "Date is required"}), 400
+    from_date = request.args.get('fromDate')
+    to_date = request.args.get('toDate')
+    if not from_date and not to_date:
+        return jsonify({"error": "At least one date (fromDate or toDate) is required"}), 400
     try:
         page = int(request.args.get('page', 1))
         search = request.args.get('search', '')
         inout = request.args.get('inout', '')
         limit = 100
         offset = (page - 1) * limit
-        cached_key = f"trackingByDate:page:{page}:search:{search}:inout:{inout}:date:{date}"
+        cached_key = f"trackingByDate:page:{page}:search:{search}:inout:{inout}:from:{from_date}:to:{to_date}"
         cached_data = get_cache(cached_key)
         if cached_data:
-            print(f"[Cache Hit] tracking-by-date {date}")
+            print(f"[Cache Hit] tracking-by-date {from_date}-{to_date}")
             return jsonify(cached_data)
         where_clauses = []
         params = []
         if search:
             where_clauses.append(
-                "(StudentName LIKE %s OR StudentCvueNo LIKE %s OR EmailID LIKE %s OR `IN-OUT` LIKE %s OR DeviceName LIKE %s)"
+                "(`Student Name` LIKE %s OR `Student Cvue No.` LIKE %s OR `Email ID` LIKE %s OR `IN-OUT` LIKE %s OR `Device Name` LIKE %s)"
             )
             search_param = f"%{search}%"
             params.extend([search_param] * 5)
         if inout:
             where_clauses.append("`IN-OUT` = %s")
             params.append(inout)
-        where_clauses.append("DATE(LastPunchDate) = %s")
-        params.append(date)
-        where_str = " WHERE " + " AND ".join(where_clauses)
+        date_conditions = []
+        if from_date:
+            date_conditions.append("`Last Punch Date` >= %s")
+            params.append(f"{from_date} 00:00:00")
+        if to_date:
+            date_conditions.append("`Last Punch Date` <= %s")
+            params.append(f"{to_date} 23:59:59")
+        if date_conditions:
+            where_clauses.append(" AND ".join(date_conditions))
+        where_str = " WHERE " + " AND ".join(where_clauses) if where_clauses else ""
         query = f"""
-        SELECT id, StudentName, StudentCvueNo, EmailID, `IN-OUT`, NoOfDays, DeviceName, LastPunchDate, DeviceId
+        SELECT id, `Student Name` AS StudentName, `Student Cvue No.` AS StudentCvueNo, `Email ID` AS EmailID, `IN-OUT`, `No.of Days` AS NoOfDays, `Device Name` AS DeviceName, `Last Punch Date` AS LastPunchDate, DeviceId
         FROM studentdata{where_str}
         LIMIT %s OFFSET %s
         """
@@ -749,7 +757,7 @@ def get_student_by_cvue(cvue):
                 return jsonify(cached_data), 404
             return jsonify(cached_data)
         query = """
-        SELECT * FROM studentdata WHERE StudentCvueNo = %s
+        SELECT * FROM studentdata WHERE `Student Cvue No.` = %s
         """
         results = execute_query(query, [int(cvue)])
         if "error" in results:
@@ -832,7 +840,7 @@ def get_nightout_logs():
           `RC Name` AS `rcName`,
           `IN-OUT` AS `inOut`,
           `Device Name` AS `deviceName`,
-          `DeviceId` AS `deviceId`,
+          DeviceId AS `deviceId`,
           `Last Punch Date` AS `lastPunchDate`,
           `Father Email ID` AS `fatherEmailId`,
           `Mother Email ID` AS `motherEmailId`,
