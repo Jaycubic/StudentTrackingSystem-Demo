@@ -24,7 +24,7 @@ const proxyToPython = async (pythonEndpoint, body, req) => {
         'Authorization': token,  // Forward token to Python
         'Content-Type': 'application/json'
       },
-      timeout: 10000  // 10s timeout
+      timeout: 60000  // 10s timeout
     });
     return response.data;
   } catch (error) {

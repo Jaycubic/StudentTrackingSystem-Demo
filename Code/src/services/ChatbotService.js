@@ -15,7 +15,7 @@ class ChatbotService {
   async sendMessage(message, userId) {
     const headers = this.getAuthHeaders();
     try {
-      const response = await axios.post(`${API_URL}/message`, { message, userId }, { headers });
+      const response = await axios.post(`${API_URL}/message`, { message, userId }, { headers, timeout: 90000 });
       return response.data;
     } catch (error) {
       console.error('Error sending message to chatbot:', error.response?.data || error.message);

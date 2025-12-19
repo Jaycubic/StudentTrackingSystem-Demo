@@ -545,7 +545,7 @@ def call_sts_api(endpoint: str, params: dict = None, token: str = None):
         print(f"[API Call] {url} with params: {params}")
         # No auth headers
         headers = {'Content-Type': 'application/json'}
-        response = requests.get(url, params=params, headers=headers, timeout=10)
+        response = requests.get(url, params=params, headers=headers, timeout=30)
         response.raise_for_status()
         data = response.json()
         print(f"[API Response] Success: {len(str(data))} bytes")

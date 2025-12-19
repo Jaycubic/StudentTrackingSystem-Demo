@@ -178,7 +178,7 @@ async function getAIResponse(message, session_id) {
       message,
       session_id
     }, {
-      timeout: 10000  // 10s timeout
+      timeout: 60000  // 60s timeout
     });
     return response.data;
   } catch (error) {
