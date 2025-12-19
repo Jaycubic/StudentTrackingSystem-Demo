@@ -5,7 +5,6 @@ import {
   Box,
   IconButton,
   Input,
-  Button,
   Text,
   VStack,
   HStack,
@@ -15,6 +14,7 @@ import {
   useToast,
   Portal,
 } from '@chakra-ui/react';
+import { ChevronRightIcon, AddIcon, CloseIcon } from '@chakra-ui/icons';
 import MachineLearningIcon from '../assets/machine-learning.png'; // Adjust path as needed
 import { chatbotService } from '../services/ChatbotService';
 
@@ -120,6 +120,12 @@ const ChatbotModal = ({ userId = null }) => {
     }
   };
 
+  const renderMessageText = (text) => {
+    // Simple markdown for bold: **text** -> <strong>text</strong>
+    const html = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    return { __html: html };
+  };
+
   const COLORS = {
     primary: '#2563eb',
     secondary: '#10b981',
@@ -220,14 +226,13 @@ const ChatbotModal = ({ userId = null }) => {
                     <Text fontWeight="bold" color={textColor}>
                       FLAME STS Assistant
                     </Text>
-                    <Button
-                      size="sm"
+                    <IconButton
+                      aria-label="Close Chat"
+                      icon={<CloseIcon />}
+                      onClick={onClose}
                       variant="ghost"
-                      onClick={handleNewSession}
-                      colorScheme="gray"
-                    >
-                      New Chat
-                    </Button>
+                      size="sm"
+                    />
                   </HStack>
                   <VStack spacing={3} align="stretch" flex={1}>
                     {messages.length === 0 && !isLoading && (
@@ -255,7 +260,11 @@ const ChatbotModal = ({ userId = null }) => {
                             color={textColor}
                             boxShadow="sm"
                           >
-                            <Text fontSize="sm">{msg.message}</Text>
+                            <Text
+                              fontSize="sm"
+                              whiteSpace="pre-line"
+                              dangerouslySetInnerHTML={renderMessageText(msg.message)}
+                            />
                             {msg.intent && msg.sender === 'bot' && (
                               <Text fontSize="xs" color={useColorModeValue(COLORS.textSecondary, 'gray.400')} mt={1}>
                                 (Intent: {msg.intent})
@@ -280,7 +289,7 @@ const ChatbotModal = ({ userId = null }) => {
                         >
                           <HStack>
                             <Spinner size="sm" color={COLORS.primary} />
-                            <Text fontSize="sm">Typing...</Text>
+                            <Text fontSize="sm">STS Assistant is thinking...</Text>
                           </HStack>
                         </Box>
                       </HStack>
@@ -299,22 +308,20 @@ const ChatbotModal = ({ userId = null }) => {
                     isDisabled={isLoading}
                     flex={1}
                   />
-                  <Button
+                  <IconButton
+                    aria-label="New Chat"
+                    icon={<AddIcon />}
+                    onClick={handleNewSession}
+                    variant="ghost"
+                    colorScheme="gray"
+                  />
+                  <IconButton
+                    aria-label="Send Message"
+                    icon={<ChevronRightIcon />}
                     onClick={handleSendMessage}
                     isLoading={isLoading}
                     colorScheme="blue"
-                    px={6}
                     isDisabled={!inputMessage.trim() || isLoading}
-                    ml={2}
-                  >
-                    Send
-                  </Button>
-                  <IconButton
-                    aria-label="Close Chat"
-                    icon={<Text fontSize="xl">×</Text>}
-                    onClick={onClose}
-                    variant="ghost"
-                    ml={2}
                   />
                 </HStack>
               </Box>

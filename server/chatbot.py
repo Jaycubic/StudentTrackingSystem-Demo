@@ -47,7 +47,7 @@ response_cache = {}
 CACHE_TTL = 60 # seconds
 # Token Management Configuration
 MAX_CONTEXT_TOKENS = 6000  # Reserve 2k for output (Assuming 8k total limit)
-MAX_OUTPUT_TOKENS = 1024
+MAX_OUTPUT_TOKENS = 2048
 # Token Utilities (Integrated from token_utils.py)
 def estimate_tokens(text: str) -> int:
     if not text:
@@ -141,6 +141,7 @@ Guidelines:
 - Tools like getNightoutLogs support date ranges (startDate, endDate in YYYY-MM-DD) and emailStatus (success, failed, notsent)
 - For tracking by date, use getTrackingByLastPunchDate with date
 - Library capacity or similar not applicable here; focus on STS data
+- Keep responses under 1500 words; use bullet points and summaries for long data
 If the user asks for data for a specific date/CVUE/name/code, pass that to the relevant tools.
 Current date: {current_date}
 
@@ -544,7 +545,7 @@ def call_sts_api(endpoint: str, params: dict = None, token: str = None):
         print(f"[API Call] {url} with params: {params}")
         # No auth headers
         headers = {'Content-Type': 'application/json'}
-        response = requests.get(url, params=params, headers=headers, timeout=5)
+        response = requests.get(url, params=params, headers=headers, timeout=10)
         response.raise_for_status()
         data = response.json()
         print(f"[API Response] Success: {len(str(data))} bytes")
@@ -799,7 +800,7 @@ def chat(session_id: str, user_message: str, token: str = None):
             else:
                 # Groq returned text response - we're done
                 final_text = message.content
-                print(f"[Response] {final_text[:100]}...")
+                print(f"[Response] {final_text}")
                 # Add response to history
                 history.append({
                     "role": "assistant",
