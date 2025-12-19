@@ -15,7 +15,7 @@ import {
   Portal,
 } from '@chakra-ui/react';
 import { ChevronRightIcon, AddIcon, CloseIcon } from '@chakra-ui/icons';
-import MachineLearningIcon from '../assets/machine-learning.png'; // Adjust path as needed
+import ChatBotGif from '../assets/chat-bot.gif'; // Adjust path as needed
 import { chatbotService } from '../services/ChatbotService';
 
 const ChatbotModal = ({ userId = null }) => {
@@ -174,13 +174,12 @@ const ChatbotModal = ({ userId = null }) => {
             icon={
               <Box
                 as="img"
-                src={MachineLearningIcon}
+                src={ChatBotGif}
                 alt="Chatbot"
-                w={6}
-                h={6}
+                w={8}
+                h={8}
                 borderRadius="full"
                 objectFit="cover"
-                sx={{ filter: 'brightness(0) saturate(100%) invert(27%) sepia(51%) saturate(2878%) hue-rotate(346deg) brightness(104%) contrast(97%)' }} // Makes it gray/dark for white bg
               />
             }
           />
