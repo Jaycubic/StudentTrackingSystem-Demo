@@ -147,6 +147,14 @@ const ChatbotModal = ({ userId = null }) => {
   const botBubbleBg = useColorModeValue(COLORS.botBg, 'gray.600');
   const userBubbleBg = useColorModeValue(COLORS.userBg, COLORS.primary + '20');
 
+  const toggleModal = () => {
+    if (isOpen) {
+      onClose();
+    } else {
+      onOpen();
+    }
+  };
+
   return (
     <>
       {/* Fixed Chatbot Icon - Bottom Right */}
@@ -163,28 +171,24 @@ const ChatbotModal = ({ userId = null }) => {
           transition={{ duration: 0.2 }}
         >
           <IconButton
-            size="lg"
-            aria-label={isOpen ? "Close Chatbot" : "Open Chatbot"}
+            size="xl"
+            aria-label="Toggle Chatbot"
             bg="white"
             color="gray.600"
             borderRadius="full"
             boxShadow="lg"
             _hover={{ bg: 'gray.50' }}
-            onClick={isOpen ? onClose : onOpen}
+            onClick={toggleModal}
             icon={
-              isOpen ? (
-                <CloseIcon boxSize={6} />
-              ) : (
-                <Box
-                  as="img"
-                  src={ChatBotGif}
-                  alt="Chatbot"
-                  w={10}
-                  h={10}
-                  borderRadius="full"
-                  objectFit="cover"
-                />
-              )
+              <Box
+                as="img"
+                src={ChatBotGif}
+                alt="Chatbot"
+                w={12}
+                h={12}
+                borderRadius="full"
+                objectFit="cover"
+              />
             }
           />
         </motion.div>
