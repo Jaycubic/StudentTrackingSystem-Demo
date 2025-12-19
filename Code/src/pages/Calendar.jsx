@@ -50,8 +50,10 @@ import { counterService } from '../services/counterService';
 import UserForm from '../components/users/UserForm';
 import AssignCounterForm from './AssignCounterForm';
 import { format } from 'date-fns';
+import ChatbotModal from '../components/ChatbotModal';
 
 function Services() {
+  const user = JSON.parse(localStorage.getItem('user'));
   const [departments, setDepartments] = useState([]);
   const [locations, setLocations] = useState([]);
   const [organizations, setOrganizations] = useState([]);
@@ -379,11 +381,11 @@ function Services() {
 
   const renderTable = () => {
     const data = selectedModal === 'department' ? departments : selectedModal === 'location' ? locations : organizations;
-    const columns = selectedModal === 'department' ? 
+    const columns = selectedModal === 'department' ?
       ['ID', 'Name', 'Location', 'HOD Name', 'HOD Email', 'Created At', 'Actions'] :
       selectedModal === 'location' ?
-      ['ID', 'Name', 'Organization', 'Device ID', 'Created At', 'Actions'] :
-      ['ID', 'Name', 'Address', 'Phone Number', 'Email', 'Created At', 'Actions'];
+        ['ID', 'Name', 'Organization', 'Device ID', 'Created At', 'Actions'] :
+        ['ID', 'Name', 'Address', 'Phone Number', 'Email', 'Created At', 'Actions'];
 
     return (
       <Box maxH="300px" overflowY="auto">
@@ -603,227 +605,230 @@ function Services() {
   };
 
   return (
-    <Box p={8}>
-      <Card variant="outline" bg={bgColor} border="1px solid" borderColor="#304945" overflow="hidden">
-        <Box px={6} py={4}>
-          <Flex justify="space-between" align="center" mb={3}>
-            <Text fontSize="2xl" fontWeight="bold">Queue Services</Text>
-            <HStack spacing={3}>
-              <Button
-                bgGradient={buttonBg}
-                color="white"
-                _hover={{ bgGradient: buttonHoverBg }}
-                leftIcon={<MapPinIcon className="h-5 w-5" />}
-                onClick={() => openModal('location')}
-              >
-                Location
-              </Button>
-              <Button
-                bgGradient={buttonBg}
-                color="white"
-                _hover={{ bgGradient: buttonHoverBg }}
-                leftIcon={<BuildingOfficeIcon className="h-5 w-5" />}
-                onClick={() => openModal('organization')}
-              >
-                Organization
-              </Button>
-              <Button
-                bgGradient={buttonBg}
-                color="white"
-                _hover={{ bgGradient: buttonHoverBg }}
-                leftIcon={<UsersIcon className="h-5 w-5" />}
-                onClick={() => openModal('department')}
-              >
-                Department
-              </Button>
-              <Button
-                bgGradient={buttonBg}
-                color="white"
-                _hover={{ bgGradient: buttonHoverBg }}
-                leftIcon={<PlusIcon className="h-5 w-5" />}
-                onClick={onAssignOpen}
-              >
-                Assign Counter
-              </Button>
-            </HStack>
-          </Flex>
-          <Text color={textColor} fontSize="sm">
-            Manage locations, organizations, and departments
-          </Text>
-        </Box>
+    <>
+      <Box p={8}>
+        <Card variant="outline" bg={bgColor} border="1px solid" borderColor="#304945" overflow="hidden">
+          <Box px={6} py={4}>
+            <Flex justify="space-between" align="center" mb={3}>
+              <Text fontSize="2xl" fontWeight="bold">Queue Services</Text>
+              <HStack spacing={3}>
+                <Button
+                  bgGradient={buttonBg}
+                  color="white"
+                  _hover={{ bgGradient: buttonHoverBg }}
+                  leftIcon={<MapPinIcon className="h-5 w-5" />}
+                  onClick={() => openModal('location')}
+                >
+                  Location
+                </Button>
+                <Button
+                  bgGradient={buttonBg}
+                  color="white"
+                  _hover={{ bgGradient: buttonHoverBg }}
+                  leftIcon={<BuildingOfficeIcon className="h-5 w-5" />}
+                  onClick={() => openModal('organization')}
+                >
+                  Organization
+                </Button>
+                <Button
+                  bgGradient={buttonBg}
+                  color="white"
+                  _hover={{ bgGradient: buttonHoverBg }}
+                  leftIcon={<UsersIcon className="h-5 w-5" />}
+                  onClick={() => openModal('department')}
+                >
+                  Department
+                </Button>
+                <Button
+                  bgGradient={buttonBg}
+                  color="white"
+                  _hover={{ bgGradient: buttonHoverBg }}
+                  leftIcon={<PlusIcon className="h-5 w-5" />}
+                  onClick={onAssignOpen}
+                >
+                  Assign Counter
+                </Button>
+              </HStack>
+            </Flex>
+            <Text color={textColor} fontSize="sm">
+              Manage locations, organizations, and departments
+            </Text>
+          </Box>
 
-        <Box mt={2} ml={4}>
-          <InputGroup maxW="300px" mb={3}>
-            <InputLeftElement pointerEvents="none">
-              <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-            </InputLeftElement>
-            <Input
-              placeholder="Search by name..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-            />
-          </InputGroup>
-          <Text fontSize="xl" fontWeight="bold" mb={4}>Assigned Counters Members</Text>
-          <Box maxH="400px" overflowY="auto">
-            <Table>
-              <Thead position="sticky" top={0} zIndex={1}>
-                <Tr bg={gradientBg}>
-                  <Th color="white" borderColor="white">ID</Th>
-                  <Th color="white" borderColor="white">Name</Th>
-                  <Th color="white" borderColor="white">Department</Th>
-                  <Th color="white" borderColor="white">Counter</Th>
-                  <Th color="white" borderColor="white">Email</Th>
-                  <Th color="white" borderColor="white">Actions</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {filteredUsers.length === 0 ? (
-                  <Tr>
-                    <Td colSpan={6} textAlign="center" py={8} borderColor={borderColor}>
-                      No counters members found
-                    </Td>
+          <Box mt={2} ml={4}>
+            <InputGroup maxW="300px" mb={3}>
+              <InputLeftElement pointerEvents="none">
+                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+              </InputLeftElement>
+              <Input
+                placeholder="Search by name..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+              />
+            </InputGroup>
+            <Text fontSize="xl" fontWeight="bold" mb={4}>Assigned Counters Members</Text>
+            <Box maxH="400px" overflowY="auto">
+              <Table>
+                <Thead position="sticky" top={0} zIndex={1}>
+                  <Tr bg={gradientBg}>
+                    <Th color="white" borderColor="white">ID</Th>
+                    <Th color="white" borderColor="white">Name</Th>
+                    <Th color="white" borderColor="white">Department</Th>
+                    <Th color="white" borderColor="white">Counter</Th>
+                    <Th color="white" borderColor="white">Email</Th>
+                    <Th color="white" borderColor="white">Actions</Th>
                   </Tr>
-                ) : (
-                  paginatedUsers.map(user => (
-                    <Tr key={user.id}>
-                      <Td borderColor={borderColor}>{user.id}</Td>
-                      <Td borderColor={borderColor}>{user.username}</Td>
-                      <Td borderColor={borderColor}>{user.Department}</Td>
-                      <Td borderColor={borderColor}>{getCounterName(user.CounterId)}</Td>
-                      <Td borderColor={borderColor}>{user.email}</Td>
-                      <Td borderColor={borderColor}>
-                        <HStack spacing={2}>
-                          <IconButton
-                            icon={<PencilSquareIcon className="h-4 w-4" />}
-                            aria-label="Edit"
-                            onClick={() => handleEditUser(user)}
-                          />
-                          <IconButton
-                            icon={<TrashIcon className="h-4 w-4" />}
-                            aria-label="Delete"
-                            colorScheme="red"
-                            onClick={() => handleDeleteClick(user)}
-                          />
-                        </HStack>
+                </Thead>
+                <Tbody>
+                  {filteredUsers.length === 0 ? (
+                    <Tr>
+                      <Td colSpan={6} textAlign="center" py={8} borderColor={borderColor}>
+                        No counters members found
                       </Td>
                     </Tr>
-                  ))
-                )}
-              </Tbody>
-            </Table>
-          </Box>
-          <HStack justify="center" mt={4}>
-            <IconButton
-              icon={<ChevronLeftIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-              isDisabled={currentPage === 1}
-            />
-            <Text>Page {currentPage} of {totalPages}</Text>
-            <IconButton
-              icon={<ChevronRightIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-              isDisabled={currentPage === totalPages}
-            />
-          </HStack>
-        </Box>
-      </Card>
-
-      <Modal isOpen={isModalOpen} onClose={onModalClose}>
-        <ModalOverlay />
-        <ModalContent maxW="80vw">
-          <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
-            {selectedModal ? selectedModal.charAt(0).toUpperCase() + selectedModal.slice(1) : ''}
-          </ModalHeader>
-          <ModalCloseButton color="white" />
-          <ModalBody>
-            <HStack spacing={3} mb={4} justify="flex-end">
-              <Button leftIcon={<PlusIcon className="h-5 w-5" />} colorScheme="blue" onClick={() => handleAddOpen(selectedModal)}>
-                Add
-              </Button>
+                  ) : (
+                    paginatedUsers.map(user => (
+                      <Tr key={user.id}>
+                        <Td borderColor={borderColor}>{user.id}</Td>
+                        <Td borderColor={borderColor}>{user.username}</Td>
+                        <Td borderColor={borderColor}>{user.Department}</Td>
+                        <Td borderColor={borderColor}>{getCounterName(user.CounterId)}</Td>
+                        <Td borderColor={borderColor}>{user.email}</Td>
+                        <Td borderColor={borderColor}>
+                          <HStack spacing={2}>
+                            <IconButton
+                              icon={<PencilSquareIcon className="h-4 w-4" />}
+                              aria-label="Edit"
+                              onClick={() => handleEditUser(user)}
+                            />
+                            <IconButton
+                              icon={<TrashIcon className="h-4 w-4" />}
+                              aria-label="Delete"
+                              colorScheme="red"
+                              onClick={() => handleDeleteClick(user)}
+                            />
+                          </HStack>
+                        </Td>
+                      </Tr>
+                    ))
+                  )}
+                </Tbody>
+              </Table>
+            </Box>
+            <HStack justify="center" mt={4}>
+              <IconButton
+                icon={<ChevronLeftIcon className="h-5 w-5" />}
+                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                isDisabled={currentPage === 1}
+              />
+              <Text>Page {currentPage} of {totalPages}</Text>
+              <IconButton
+                icon={<ChevronRightIcon className="h-5 w-5" />}
+                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                isDisabled={currentPage === totalPages}
+              />
             </HStack>
-            {selectedModal && renderTable()}
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+          </Box>
+        </Card>
 
-      <Modal isOpen={isAssignOpen} onClose={onAssignClose} size="lg">
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Assign Counter</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <AssignCounterForm departments={departments} onSubmit={handleAssignSubmit} onCancel={onAssignClose} />
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-
-      <Modal isOpen={isUserFormOpen} onClose={onUserFormClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>{selectedUser ? 'Edit User' : 'Add New User'}</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <UserForm user={selectedUser} onSubmit={handleUserSubmit} onCancel={onUserFormClose} />
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-
-      <Modal isOpen={isDeleteOpen} onClose={closeDelete}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Delete User</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Box>
-              <Text mb={4}>Are you sure you want to delete {userToDelete?.username}? This cannot be undone.</Text>
-              <HStack spacing={3} justify="flex-end">
-                <Button variant="outline" onClick={closeDelete}>Cancel</Button>
-                <Button colorScheme="red" onClick={handleUserDeleteConfirm}>Delete</Button>
+        <Modal isOpen={isModalOpen} onClose={onModalClose}>
+          <ModalOverlay />
+          <ModalContent maxW="80vw">
+            <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
+              {selectedModal ? selectedModal.charAt(0).toUpperCase() + selectedModal.slice(1) : ''}
+            </ModalHeader>
+            <ModalCloseButton color="white" />
+            <ModalBody>
+              <HStack spacing={3} mb={4} justify="flex-end">
+                <Button leftIcon={<PlusIcon className="h-5 w-5" />} colorScheme="blue" onClick={() => handleAddOpen(selectedModal)}>
+                  Add
+                </Button>
               </HStack>
-            </Box>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+              {selectedModal && renderTable()}
+            </ModalBody>
+          </ModalContent>
+        </Modal>
 
-      <Modal isOpen={isAddFormOpen} onClose={onAddFormClose} size="lg">
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Add New {formType ? formType.charAt(0).toUpperCase() + formType.slice(1) : ''}</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            {renderAddForm()}
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+        <Modal isOpen={isAssignOpen} onClose={onAssignClose} size="lg">
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Assign Counter</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              <AssignCounterForm departments={departments} onSubmit={handleAssignSubmit} onCancel={onAssignClose} />
+            </ModalBody>
+          </ModalContent>
+        </Modal>
 
-      <Modal isOpen={isEditFormOpen} onClose={onEditFormClose} size="lg">
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Edit {formType ? formType.charAt(0).toUpperCase() + formType.slice(1) : ''}</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            {renderAddForm()}
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+        <Modal isOpen={isUserFormOpen} onClose={onUserFormClose}>
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>{selectedUser ? 'Edit User' : 'Add New User'}</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              <UserForm user={selectedUser} onSubmit={handleUserSubmit} onCancel={onUserFormClose} />
+            </ModalBody>
+          </ModalContent>
+        </Modal>
 
-      <Modal isOpen={isDeleteItemOpen} onClose={onDeleteItemClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Delete {selectedModal ? selectedModal.charAt(0).toUpperCase() + selectedModal.slice(1) : ''}</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Box>
-              <Text mb={4}>Are you sure you want to delete this {selectedModal}? This cannot be undone.</Text>
-              <HStack spacing={3} justify="flex-end">
-                <Button variant="outline" onClick={onDeleteItemClose}>Cancel</Button>
-                <Button colorScheme="red" onClick={handleDeleteConfirm}>Delete</Button>
-              </HStack>
-            </Box>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-    </Box>
+        <Modal isOpen={isDeleteOpen} onClose={closeDelete}>
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Delete User</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              <Box>
+                <Text mb={4}>Are you sure you want to delete {userToDelete?.username}? This cannot be undone.</Text>
+                <HStack spacing={3} justify="flex-end">
+                  <Button variant="outline" onClick={closeDelete}>Cancel</Button>
+                  <Button colorScheme="red" onClick={handleUserDeleteConfirm}>Delete</Button>
+                </HStack>
+              </Box>
+            </ModalBody>
+          </ModalContent>
+        </Modal>
+
+        <Modal isOpen={isAddFormOpen} onClose={onAddFormClose} size="lg">
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Add New {formType ? formType.charAt(0).toUpperCase() + formType.slice(1) : ''}</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              {renderAddForm()}
+            </ModalBody>
+          </ModalContent>
+        </Modal>
+
+        <Modal isOpen={isEditFormOpen} onClose={onEditFormClose} size="lg">
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Edit {formType ? formType.charAt(0).toUpperCase() + formType.slice(1) : ''}</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              {renderAddForm()}
+            </ModalBody>
+          </ModalContent>
+        </Modal>
+
+        <Modal isOpen={isDeleteItemOpen} onClose={onDeleteItemClose}>
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Delete {selectedModal ? selectedModal.charAt(0).toUpperCase() + selectedModal.slice(1) : ''}</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              <Box>
+                <Text mb={4}>Are you sure you want to delete this {selectedModal}? This cannot be undone.</Text>
+                <HStack spacing={3} justify="flex-end">
+                  <Button variant="outline" onClick={onDeleteItemClose}>Cancel</Button>
+                  <Button colorScheme="red" onClick={handleDeleteConfirm}>Delete</Button>
+                </HStack>
+              </Box>
+            </ModalBody>
+          </ModalContent>
+        </Modal>
+      </Box>
+      <ChatbotModal userId={user?.id} />
+    </>
   );
 }
 

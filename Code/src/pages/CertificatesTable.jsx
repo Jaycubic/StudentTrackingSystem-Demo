@@ -38,8 +38,11 @@ import {
   ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline';
 import certificatesService from '../services/certificatesService';
+import ChatbotModal from '../components/ChatbotModal';
+
 
 function CertificatesTable() {
+  const user = JSON.parse(localStorage.getItem('user'));
   const [certificates, setCertificates] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -288,194 +291,197 @@ function CertificatesTable() {
   const triggerFileInput = () => fileInputRef.current?.click();
 
   return (
-    <Box p={8}>
-      {isGenerating && (
-        <Modal isOpen={isGenerating} isCentered closeOnOverlayClick={false}>
-          <ModalOverlay bg="rgba(0, 0, 0, 0.6)" />
-          <ModalContent bg="transparent" boxShadow="none">
-            <ModalBody textAlign="center">
-              <Spinner size="xl" />
-              <Text mt={4}>Generating Certificates, please wait...</Text>
-            </ModalBody>
-          </ModalContent>
-        </Modal>
-      )}
-      <Card variant="outline" bg={bgColor} overflow="hidden">
-        <Box px={6} py={4}>
-          <Flex justify="space-between" align="center" mb={4}>
-            <Box>
-              <Text fontSize="2xl" fontWeight="bold" color="gray.700">
-                Deans Roll of Honour Certificates
-              </Text>
-              <Text color={textColor} fontSize="sm">
-                Manage certificate data and generate certificates
-              </Text>
-            </Box>
-            <HStack>
-              <Button
-                leftIcon={<ArrowUpTrayIcon className="h-5 w-5" />}
-                colorScheme="teal"
-                onClick={triggerFileInput}
-              >
-                Import
-              </Button>
-              <Button
-                colorScheme="blue"
-                onClick={handleGenerateCertificates}
-                isDisabled={selectedCertificates.length === 0}
-              >
-                Generate Certificates
-              </Button>
-              {pdfPath && (
-                <>
-                  <Button colorScheme="teal" onClick={handlePreviewPDF}>
-                    Preview
-                  </Button>
-                  <IconButton
-                    icon={<ArrowDownTrayIcon className="h-5 w-5" />}
-                    colorScheme="green"
-                    onClick={handleDownloadPDF}
-                    aria-label="Download PDF"
-                  />
-                </>
-              )}
-              <Button
-                colorScheme="green"
-                onClick={handleMarkComplete}
-                isDisabled={selectedCertificates.length === 0}
-              >
-                Mark Complete
-              </Button>
-            </HStack>
-          </Flex>
-
-          <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
-            <InputGroup maxW={{ md: '300px' }}>
-              <InputLeftElement pointerEvents="none">
-                <MagnifyingGlassIcon className="h-5 w-5" />
-              </InputLeftElement>
-              <Input
-                placeholder="Search student name..."
-                value={filters.search}
-                onChange={e => setFilters({ ...filters, search: e.target.value })}
-              />
-            </InputGroup>
-            <Select
-              placeholder="Filter by Degree"
-              value={filters.degree}
-              onChange={e => setFilters({ ...filters, degree: e.target.value })}
-              maxW={{ md: '300px' }}
-            >
-              {availableDegrees.map(degree => (
-                <option key={degree} value={degree}>{degree}</option>
-              ))}
-            </Select>
-          </Stack>
-
-          <Text color={textColor} fontSize="sm" mb={4}>
-            Showing {certificates.length} of {totalCount} certificates
-          </Text>
-
-          <Flex justify="space-between" mb={4}>
-            <Button
-              leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-              isDisabled={currentPage === 1}
-            >
-              Previous
-            </Button>
-            <Text>Page {currentPage} of {totalPages}</Text>
-            <Button
-              rightIcon={<ChevronRightIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-              isDisabled={currentPage === totalPages}
-            >
-              Next
-            </Button>
-          </Flex>
-
-          <Box overflowX="auto" maxHeight="calc(100vh - 300px)">
-            <Table>
-              <Thead position="sticky" top={0} zIndex={1}>
-                <Tr bg={gradientBg}>
-                  <Th color="white" borderColor="white">
-                    <HStack spacing={2}>
-                      <Checkbox
-                        isChecked={selectedCertificates.length === certificates.length && certificates.length > 0}
-                        onChange={handleSelectAll}
-                      />
-                      <Button size="xs" onClick={handleSelectAll} colorScheme="whiteAlpha">
-                        All
-                      </Button>
-                      <Button size="xs" onClick={handleSelectFirstFive} colorScheme="whiteAlpha">
-                        First 5
-                      </Button>
-                    </HStack>
-                  </Th>
-                  <Th color="white" borderColor="white">Rank</Th>
-                  <Th color="white" borderColor="white">Student Num</Th>
-                  <Th color="white" borderColor="white">Name</Th>
-                  <Th color="white" borderColor="white">Degree</Th>
-                  <Th color="white" borderColor="white">AcademicYear</Th>
-                  <Th color="white" borderColor="white">Semester</Th>
-                  <Th color="white" borderColor="white">Dean</Th>
-                  <Th color="white" borderColor="white">Gender</Th>
-                  <Th color="white" borderColor="white">Date</Th>
-                  <Th color="white" borderColor="white">Design</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {isLoading ? (
-                  <Tr>
-                    <Td colSpan={11} textAlign="center" py={8} borderColor={borderColor}>
-                      <Spinner size="sm" mr={2} /> Loading...
-                    </Td>
-                  </Tr>
-                ) : certificates.length === 0 ? (
-                  <Tr>
-                    <Td colSpan={11} textAlign="center" py={8} borderColor={borderColor}>
-                      No certificates found
-                    </Td>
-                  </Tr>
-                ) : (
-                  certificates.map(certificate => (
-                    <Tr
-                      key={certificate.id}
-                      _hover={{ bg: 'gray.50' }}
-                      bg={completedCertificates.includes(certificate.id) ? 'green.50' : 'inherit'}
-                    >
-                      <Td borderColor={borderColor}>
-                        <Checkbox
-                          isChecked={selectedCertificates.includes(certificate.id)}
-                          onChange={() => handleSelectCertificate(certificate.id)}
-                        />
-                      </Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Rank || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.StudentNum || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Name || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Degree || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.AcademicYear || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Semester || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Dean || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Gender || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Date || 'N/A'}</Text></Td>
-                      <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Design || 'N/A'}</Text></Td>
-                    </Tr>
-                  ))
+    <>
+      <Box p={8}>
+        {isGenerating && (
+          <Modal isOpen={isGenerating} isCentered closeOnOverlayClick={false}>
+            <ModalOverlay bg="rgba(0, 0, 0, 0.6)" />
+            <ModalContent bg="transparent" boxShadow="none">
+              <ModalBody textAlign="center">
+                <Spinner size="xl" />
+                <Text mt={4}>Generating Certificates, please wait...</Text>
+              </ModalBody>
+            </ModalContent>
+          </Modal>
+        )}
+        <Card variant="outline" bg={bgColor} overflow="hidden">
+          <Box px={6} py={4}>
+            <Flex justify="space-between" align="center" mb={4}>
+              <Box>
+                <Text fontSize="2xl" fontWeight="bold" color="gray.700">
+                  Deans Roll of Honour Certificates
+                </Text>
+                <Text color={textColor} fontSize="sm">
+                  Manage certificate data and generate certificates
+                </Text>
+              </Box>
+              <HStack>
+                <Button
+                  leftIcon={<ArrowUpTrayIcon className="h-5 w-5" />}
+                  colorScheme="teal"
+                  onClick={triggerFileInput}
+                >
+                  Import
+                </Button>
+                <Button
+                  colorScheme="blue"
+                  onClick={handleGenerateCertificates}
+                  isDisabled={selectedCertificates.length === 0}
+                >
+                  Generate Certificates
+                </Button>
+                {pdfPath && (
+                  <>
+                    <Button colorScheme="teal" onClick={handlePreviewPDF}>
+                      Preview
+                    </Button>
+                    <IconButton
+                      icon={<ArrowDownTrayIcon className="h-5 w-5" />}
+                      colorScheme="green"
+                      onClick={handleDownloadPDF}
+                      aria-label="Download PDF"
+                    />
+                  </>
                 )}
-              </Tbody>
-            </Table>
+                <Button
+                  colorScheme="green"
+                  onClick={handleMarkComplete}
+                  isDisabled={selectedCertificates.length === 0}
+                >
+                  Mark Complete
+                </Button>
+              </HStack>
+            </Flex>
+
+            <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
+              <InputGroup maxW={{ md: '300px' }}>
+                <InputLeftElement pointerEvents="none">
+                  <MagnifyingGlassIcon className="h-5 w-5" />
+                </InputLeftElement>
+                <Input
+                  placeholder="Search student name..."
+                  value={filters.search}
+                  onChange={e => setFilters({ ...filters, search: e.target.value })}
+                />
+              </InputGroup>
+              <Select
+                placeholder="Filter by Degree"
+                value={filters.degree}
+                onChange={e => setFilters({ ...filters, degree: e.target.value })}
+                maxW={{ md: '300px' }}
+              >
+                {availableDegrees.map(degree => (
+                  <option key={degree} value={degree}>{degree}</option>
+                ))}
+              </Select>
+            </Stack>
+
+            <Text color={textColor} fontSize="sm" mb={4}>
+              Showing {certificates.length} of {totalCount} certificates
+            </Text>
+
+            <Flex justify="space-between" mb={4}>
+              <Button
+                leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
+                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                isDisabled={currentPage === 1}
+              >
+                Previous
+              </Button>
+              <Text>Page {currentPage} of {totalPages}</Text>
+              <Button
+                rightIcon={<ChevronRightIcon className="h-5 w-5" />}
+                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                isDisabled={currentPage === totalPages}
+              >
+                Next
+              </Button>
+            </Flex>
+
+            <Box overflowX="auto" maxHeight="calc(100vh - 300px)">
+              <Table>
+                <Thead position="sticky" top={0} zIndex={1}>
+                  <Tr bg={gradientBg}>
+                    <Th color="white" borderColor="white">
+                      <HStack spacing={2}>
+                        <Checkbox
+                          isChecked={selectedCertificates.length === certificates.length && certificates.length > 0}
+                          onChange={handleSelectAll}
+                        />
+                        <Button size="xs" onClick={handleSelectAll} colorScheme="whiteAlpha">
+                          All
+                        </Button>
+                        <Button size="xs" onClick={handleSelectFirstFive} colorScheme="whiteAlpha">
+                          First 5
+                        </Button>
+                      </HStack>
+                    </Th>
+                    <Th color="white" borderColor="white">Rank</Th>
+                    <Th color="white" borderColor="white">Student Num</Th>
+                    <Th color="white" borderColor="white">Name</Th>
+                    <Th color="white" borderColor="white">Degree</Th>
+                    <Th color="white" borderColor="white">AcademicYear</Th>
+                    <Th color="white" borderColor="white">Semester</Th>
+                    <Th color="white" borderColor="white">Dean</Th>
+                    <Th color="white" borderColor="white">Gender</Th>
+                    <Th color="white" borderColor="white">Date</Th>
+                    <Th color="white" borderColor="white">Design</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {isLoading ? (
+                    <Tr>
+                      <Td colSpan={11} textAlign="center" py={8} borderColor={borderColor}>
+                        <Spinner size="sm" mr={2} /> Loading...
+                      </Td>
+                    </Tr>
+                  ) : certificates.length === 0 ? (
+                    <Tr>
+                      <Td colSpan={11} textAlign="center" py={8} borderColor={borderColor}>
+                        No certificates found
+                      </Td>
+                    </Tr>
+                  ) : (
+                    certificates.map(certificate => (
+                      <Tr
+                        key={certificate.id}
+                        _hover={{ bg: 'gray.50' }}
+                        bg={completedCertificates.includes(certificate.id) ? 'green.50' : 'inherit'}
+                      >
+                        <Td borderColor={borderColor}>
+                          <Checkbox
+                            isChecked={selectedCertificates.includes(certificate.id)}
+                            onChange={() => handleSelectCertificate(certificate.id)}
+                          />
+                        </Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Rank || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.StudentNum || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Name || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Degree || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.AcademicYear || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Semester || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Dean || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Gender || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Date || 'N/A'}</Text></Td>
+                        <Td borderColor={borderColor}><Text fontSize="sm" color={textColor}>{certificate.Design || 'N/A'}</Text></Td>
+                      </Tr>
+                    ))
+                  )}
+                </Tbody>
+              </Table>
+            </Box>
           </Box>
-        </Box>
-      </Card>
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileUpload}
-        accept=".xls,.xlsx,.csv"
-        style={{ display: 'none' }}
-      />
-    </Box>
+        </Card>
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileUpload}
+          accept=".xls,.xlsx,.csv"
+          style={{ display: 'none' }}
+        />
+      </Box>
+      <ChatbotModal userId={user?.id} />
+    </>
   );
 }
 

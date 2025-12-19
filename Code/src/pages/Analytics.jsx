@@ -45,8 +45,10 @@ import {
 import studentInfoService from '../services/studentInfoService';
 import idCardService from '../services/idCardService';
 import { format } from 'date-fns';
+import ChatbotModal from '../components/ChatbotModal';
 
 function StudentInfoTable() {
+  const user = JSON.parse(localStorage.getItem('user'));
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [batches, setBatches] = useState([]);
@@ -282,269 +284,272 @@ function StudentInfoTable() {
   };
 
   return (
-    <Box p={8}>
-      {isGenerating && (
-        <Modal isOpen={isGenerating} isCentered closeOnOverlayClick={false}>
-          <ModalOverlay bg="rgba(0, 0, 0, 0.6)" />
-          <ModalContent bg="transparent" boxShadow="none">
-            <ModalBody textAlign="center">
-              <Spinner size="xl" color="white" />
-              <Text color="white" mt={4}>Generating IDs, please wait...</Text>
-            </ModalBody>
-          </ModalContent>
-        </Modal>
-      )}
-      <Card variant="outline" bg={bgColor} overflow="hidden">
-        <Box px={6} py={4}>
-          <Flex justify="space-between" align="center" mb={4}>
-            <Box>
-              <Text fontSize="2xl" fontWeight="bold" color="gray.700">
-                Student Information
-              </Text>
-              <Text color={textColor} fontSize="sm">
-                Manage student records and generate ID cards
-              </Text>
-            </Box>
-            <HStack>
-              <Button
-                colorScheme="blue"
-                onClick={handleGeneratePDF}
-                isDisabled={selectedStudents.length === 0}
+    <>
+      <Box p={8}>
+        {isGenerating && (
+          <Modal isOpen={isGenerating} isCentered closeOnOverlayClick={false}>
+            <ModalOverlay bg="rgba(0, 0, 0, 0.6)" />
+            <ModalContent bg="transparent" boxShadow="none">
+              <ModalBody textAlign="center">
+                <Spinner size="xl" color="white" />
+                <Text color="white" mt={4}>Generating IDs, please wait...</Text>
+              </ModalBody>
+            </ModalContent>
+          </Modal>
+        )}
+        <Card variant="outline" bg={bgColor} overflow="hidden">
+          <Box px={6} py={4}>
+            <Flex justify="space-between" align="center" mb={4}>
+              <Box>
+                <Text fontSize="2xl" fontWeight="bold" color="gray.700">
+                  Student Information
+                </Text>
+                <Text color={textColor} fontSize="sm">
+                  Manage student records and generate ID cards
+                </Text>
+              </Box>
+              <HStack>
+                <Button
+                  colorScheme="blue"
+                  onClick={handleGeneratePDF}
+                  isDisabled={selectedStudents.length === 0}
+                >
+                  Generate PDF
+                </Button>
+                {pdfPath && (
+                  <>
+                    <Button colorScheme="teal" onClick={handlePreviewPDF}>
+                      Preview
+                    </Button>
+                    <IconButton
+                      icon={<ArrowDownTrayIcon className="h-5 w-5" />}
+                      colorScheme="green"
+                      onClick={handleDownloadPDF}
+                      aria-label="Download PDF"
+                    />
+                  </>
+                )}
+                <Button
+                  colorScheme="green"
+                  onClick={handleMarkComplete}
+                  isDisabled={selectedStudents.length === 0}
+                >
+                  Mark Complete
+                </Button>
+              </HStack>
+            </Flex>
+
+            <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
+              <InputGroup maxW={{ md: '300px' }}>
+                <InputLeftElement pointerEvents="none">
+                  <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
+                </InputLeftElement>
+                <Input
+                  placeholder="Search students..."
+                  value={filters.search}
+                  onChange={e => setFilters({ ...filters, search: e.target.value })}
+                />
+              </InputGroup>
+              <Select
+                placeholder="Filter by Batch"
+                value={filters.batch}
+                onChange={e => setFilters({ ...filters, batch: e.target.value })}
+                maxW={{ md: '200px' }}
               >
-                Generate PDF
-              </Button>
-              {pdfPath && (
-                <>
-                  <Button colorScheme="teal" onClick={handlePreviewPDF}>
-                    Preview
-                  </Button>
-                  <IconButton
-                    icon={<ArrowDownTrayIcon className="h-5 w-5" />}
-                    colorScheme="green"
-                    onClick={handleDownloadPDF}
-                    aria-label="Download PDF"
-                  />
-                </>
-              )}
-              <Button
-                colorScheme="green"
-                onClick={handleMarkComplete}
-                isDisabled={selectedStudents.length === 0}
+                {batches.map(batch => (
+                  <option key={batch} value={batch}>{batch}</option>
+                ))}
+              </Select>
+              <Select
+                placeholder="Filter by Gender"
+                value={filters.gender}
+                onChange={e => setFilters({ ...filters, gender: e.target.value })}
+                maxW={{ md: '200px' }}
               >
-                Mark Complete
-              </Button>
-            </HStack>
-          </Flex>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </Select>
+            </Stack>
 
-          <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
-            <InputGroup maxW={{ md: '300px' }}>
-              <InputLeftElement pointerEvents="none">
-                <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
-              </InputLeftElement>
-              <Input
-                placeholder="Search students..."
-                value={filters.search}
-                onChange={e => setFilters({ ...filters, search: e.target.value })}
-              />
-            </InputGroup>
-            <Select
-              placeholder="Filter by Batch"
-              value={filters.batch}
-              onChange={e => setFilters({ ...filters, batch: e.target.value })}
-              maxW={{ md: '200px' }}
-            >
-              {batches.map(batch => (
-                <option key={batch} value={batch}>{batch}</option>
-              ))}
-            </Select>
-            <Select
-              placeholder="Filter by Gender"
-              value={filters.gender}
-              onChange={e => setFilters({ ...filters, gender: e.target.value })}
-              maxW={{ md: '200px' }}
-            >
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </Select>
-          </Stack>
+            <Text color={textColor} fontSize="sm" mb={4}>
+              Showing {students.length} of {totalCount} students
+            </Text>
 
-          <Text color={textColor} fontSize="sm" mb={4}>
-            Showing {students.length} of {totalCount} students
-          </Text>
-
-          <Box overflowX="auto" maxHeight="calc(100vh - 300px)">
-            <Table>
-              <Thead position="sticky" top={0} zIndex={1}>
-                <Tr bg={gradientBg}>
-                  <Th color="white" borderColor="white">
-                    <HStack spacing={2}>
-                      <Checkbox
-                        isChecked={selectedStudents.length === students.length && students.length > 0}
-                        onChange={handleSelectAll}
-                      />
-                      <Button size="xs" onClick={handleSelectAll} colorScheme="whiteAlpha">
-                        All
-                      </Button>
-                      <Button size="xs" onClick={handleSelectFirstFive} colorScheme="whiteAlpha">
-                        First 5
-                      </Button>
-                    </HStack>
-                  </Th>
-                  <Th color="white" borderColor="white">Student ID</Th>
-                  <Th color="white" borderColor="white">Student Info</Th>
-                  <Th color="white" borderColor="white">Batch</Th>
-                  <Th color="white" borderColor="white">DOB</Th>
-                  <Th color="white" borderColor="white">Blood Group</Th>
-                  <Th color="white" borderColor="white">Actions</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {isLoading ? (
-                  <Tr>
-                    <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
-                      <Spinner size="sm" mr={2} /> Loading...
-                    </Td>
-                  </Tr>
-                ) : students.length === 0 ? (
-                  <Tr>
-                    <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
-                      No students found
-                    </Td>
-                  </Tr>
-                ) : (
-                  students.map(student => (
-                    <Tr
-                      key={student.StudentCvueNo || student.id}
-                      _hover={{ bg: 'gray.50' }}
-                      bg={completedStudents.includes(student.StudentCvueNo) ? 'green.50' : 'inherit'}
-                    >
-                      <Td borderColor={borderColor}>
+            <Box overflowX="auto" maxHeight="calc(100vh - 300px)">
+              <Table>
+                <Thead position="sticky" top={0} zIndex={1}>
+                  <Tr bg={gradientBg}>
+                    <Th color="white" borderColor="white">
+                      <HStack spacing={2}>
                         <Checkbox
-                          isChecked={selectedStudents.includes(student.StudentCvueNo)}
-                          onChange={() => handleSelectStudent(student.StudentCvueNo)}
-                          isDisabled={student.StudentCvueNo == null}
+                          isChecked={selectedStudents.length === students.length && students.length > 0}
+                          onChange={handleSelectAll}
                         />
-                      </Td>
-                      <Td borderColor={borderColor}>
-                        <Text fontFamily="mono" fontSize="sm" color={textColor}>
-                          {student.StudentCvueNo || 'N/A'}
-                        </Text>
-                      </Td>
-                      <Td borderColor={borderColor}>
-                        <VStack align="start" spacing={1}>
-                          <Text fontWeight="medium">{student.StudentName}</Text>
-                          <HStack spacing={2}>
-                            <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
-                            <Text>-</Text>
-                            <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
-                          </HStack>
-                        </VStack>
-                      </Td>
-                      <Td borderColor={borderColor}>
-                        <Text fontSize="sm" color={textColor}>{student.Batch || 'N/A'}</Text>
-                      </Td>
-                      <Td borderColor={borderColor}>
-                        <Text fontSize="sm" color={textColor}>{formatDate(student.DOB)}</Text>
-                      </Td>
-                      <Td borderColor={borderColor}>
-                        <Text fontSize="sm" color={textColor}>{student.BloodGroup || 'N/A'}</Text>
-                      </Td>
-                      <Td borderColor={borderColor}>
-                        <Tooltip label="View details" hasArrow>
-                          <IconButton
-                            icon={<UserIcon className="h-4 w-4" />}
-                            variant="ghost"
-                            colorScheme="green"
-                            size="sm"
-                            onClick={() => handleModalOpen(student)}
-                          />
-                        </Tooltip>
+                        <Button size="xs" onClick={handleSelectAll} colorScheme="whiteAlpha">
+                          All
+                        </Button>
+                        <Button size="xs" onClick={handleSelectFirstFive} colorScheme="whiteAlpha">
+                          First 5
+                        </Button>
+                      </HStack>
+                    </Th>
+                    <Th color="white" borderColor="white">Student ID</Th>
+                    <Th color="white" borderColor="white">Student Info</Th>
+                    <Th color="white" borderColor="white">Batch</Th>
+                    <Th color="white" borderColor="white">DOB</Th>
+                    <Th color="white" borderColor="white">Blood Group</Th>
+                    <Th color="white" borderColor="white">Actions</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {isLoading ? (
+                    <Tr>
+                      <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
+                        <Spinner size="sm" mr={2} /> Loading...
                       </Td>
                     </Tr>
-                  ))
-                )}
-              </Tbody>
-            </Table>
-          </Box>
-
-          <Flex justify="space-between" mt={4}>
-            <Button
-              leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-              isDisabled={currentPage === 1}
-            >
-              Previous
-            </Button>
-            <Text>Page {currentPage} of {totalPages}</Text>
-            <Button
-              rightIcon={<ChevronRightIcon className="h-5 w-5" />}
-              onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-              isDisabled={currentPage === totalPages}
-            >
-              Next
-            </Button>
-          </Flex>
-        </Box>
-      </Card>
-
-      {/* Student Details Modal */}
-      <Modal isOpen={isModalOpen} onClose={handleModalClose}>
-        <ModalOverlay />
-        <ModalContent maxWidth="450px">
-          <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
-            Student Details
-          </ModalHeader>
-          <ModalCloseButton color="white" />
-          <ModalBody>
-            {modalStudent && (
-              <Flex direction={{ base: 'column', md: 'row' }} align="center">
-                <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }} mt={{ md: 2 }}>
-                  {photoUrl && !photoError ? (
-                    <Image
-                      src={photoUrl}
-                      alt="Student Photo"
-                      boxSize="150px"
-                      objectFit="cover"
-                      borderRadius="md"
-                      onError={() => setPhotoError(true)}
-                    />
+                  ) : students.length === 0 ? (
+                    <Tr>
+                      <Td colSpan={7} textAlign="center" py={8} borderColor={borderColor}>
+                        No students found
+                      </Td>
+                    </Tr>
                   ) : (
-                    <Box boxSize="150px" display="flex" alignItems="center" justifyContent="center" bg="gray.100" borderRadius="md">
-                      <Icon as={UserIcon} w={16} h={16} color="gray.400" />
-                    </Box>
+                    students.map(student => (
+                      <Tr
+                        key={student.StudentCvueNo || student.id}
+                        _hover={{ bg: 'gray.50' }}
+                        bg={completedStudents.includes(student.StudentCvueNo) ? 'green.50' : 'inherit'}
+                      >
+                        <Td borderColor={borderColor}>
+                          <Checkbox
+                            isChecked={selectedStudents.includes(student.StudentCvueNo)}
+                            onChange={() => handleSelectStudent(student.StudentCvueNo)}
+                            isDisabled={student.StudentCvueNo == null}
+                          />
+                        </Td>
+                        <Td borderColor={borderColor}>
+                          <Text fontFamily="mono" fontSize="sm" color={textColor}>
+                            {student.StudentCvueNo || 'N/A'}
+                          </Text>
+                        </Td>
+                        <Td borderColor={borderColor}>
+                          <VStack align="start" spacing={1}>
+                            <Text fontWeight="medium">{student.StudentName}</Text>
+                            <HStack spacing={2}>
+                              <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
+                              <Text>-</Text>
+                              <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
+                            </HStack>
+                          </VStack>
+                        </Td>
+                        <Td borderColor={borderColor}>
+                          <Text fontSize="sm" color={textColor}>{student.Batch || 'N/A'}</Text>
+                        </Td>
+                        <Td borderColor={borderColor}>
+                          <Text fontSize="sm" color={textColor}>{formatDate(student.DOB)}</Text>
+                        </Td>
+                        <Td borderColor={borderColor}>
+                          <Text fontSize="sm" color={textColor}>{student.BloodGroup || 'N/A'}</Text>
+                        </Td>
+                        <Td borderColor={borderColor}>
+                          <Tooltip label="View details" hasArrow>
+                            <IconButton
+                              icon={<UserIcon className="h-4 w-4" />}
+                              variant="ghost"
+                              colorScheme="green"
+                              size="sm"
+                              onClick={() => handleModalOpen(student)}
+                            />
+                          </Tooltip>
+                        </Td>
+                      </Tr>
+                    ))
                   )}
-                  <IconButton
-                    icon={<CameraIcon className="h-4 w-4" />}
-                    onClick={triggerFileInput}
-                    aria-label="Upload photo"
-                    mt={2}
-                  />
-                  <Input
-                    type="file"
-                    accept=".jpg,.jpeg"
-                    ref={fileInputRef}
-                    onChange={handlePhotoUpload}
-                    style={{ display: 'none' }}
-                  />
-                </Box>
-                <VStack align="start" spacing={2}>
-                  <Text fontWeight="bold" color="teal.500">{modalStudent.StudentName}</Text>
-                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
-                  <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
-                  <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
-                  <Text color={textColor}>Blood Group: {modalStudent.BloodGroup || 'N/A'}</Text>
-                </VStack>
-              </Flex>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="outline" onClick={handleModalClose}>
-              Close
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-    </Box>
+                </Tbody>
+              </Table>
+            </Box>
+
+            <Flex justify="space-between" mt={4}>
+              <Button
+                leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
+                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                isDisabled={currentPage === 1}
+              >
+                Previous
+              </Button>
+              <Text>Page {currentPage} of {totalPages}</Text>
+              <Button
+                rightIcon={<ChevronRightIcon className="h-5 w-5" />}
+                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                isDisabled={currentPage === totalPages}
+              >
+                Next
+              </Button>
+            </Flex>
+          </Box>
+        </Card>
+
+        {/* Student Details Modal */}
+        <Modal isOpen={isModalOpen} onClose={handleModalClose}>
+          <ModalOverlay />
+          <ModalContent maxWidth="450px">
+            <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
+              Student Details
+            </ModalHeader>
+            <ModalCloseButton color="white" />
+            <ModalBody>
+              {modalStudent && (
+                <Flex direction={{ base: 'column', md: 'row' }} align="center">
+                  <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }} mt={{ md: 2 }}>
+                    {photoUrl && !photoError ? (
+                      <Image
+                        src={photoUrl}
+                        alt="Student Photo"
+                        boxSize="150px"
+                        objectFit="cover"
+                        borderRadius="md"
+                        onError={() => setPhotoError(true)}
+                      />
+                    ) : (
+                      <Box boxSize="150px" display="flex" alignItems="center" justifyContent="center" bg="gray.100" borderRadius="md">
+                        <Icon as={UserIcon} w={16} h={16} color="gray.400" />
+                      </Box>
+                    )}
+                    <IconButton
+                      icon={<CameraIcon className="h-4 w-4" />}
+                      onClick={triggerFileInput}
+                      aria-label="Upload photo"
+                      mt={2}
+                    />
+                    <Input
+                      type="file"
+                      accept=".jpg,.jpeg"
+                      ref={fileInputRef}
+                      onChange={handlePhotoUpload}
+                      style={{ display: 'none' }}
+                    />
+                  </Box>
+                  <VStack align="start" spacing={2}>
+                    <Text fontWeight="bold" color="teal.500">{modalStudent.StudentName}</Text>
+                    <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
+                    <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
+                    <Text color={textColor}>Batch: {modalStudent.Batch}</Text>
+                    <Text color={textColor}>Blood Group: {modalStudent.BloodGroup || 'N/A'}</Text>
+                  </VStack>
+                </Flex>
+              )}
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="outline" onClick={handleModalClose}>
+                Close
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+      </Box>
+      <ChatbotModal userId={user?.id} />
+    </>
   );
 }
 

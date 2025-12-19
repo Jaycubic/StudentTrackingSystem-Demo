@@ -22,6 +22,7 @@ import {
 import { nightoutService } from '../services/nightoutService';
 import { autoSwitchService } from '../services/autoSwitchService';
 import { io } from 'socket.io-client';
+import ChatbotModal from '../components/ChatbotModal';
 
 const API_WS = process.env.REACT_APP_WS_BASE || 'https://studenttracking.in:5173';
 const PAGE_LIMIT = 20;
@@ -48,6 +49,7 @@ function fmtDateShort(d) {
 
 
 export default function NightoutTable() {
+  const user = JSON.parse(localStorage.getItem('user'));
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -101,12 +103,12 @@ export default function NightoutTable() {
         prevRows.map(row =>
           row.id === payload.id
             ? {
-                ...row,
-                emailSuccess: payload.success ? 1 : 0,
-                emailSentAt: payload.success
-                  ? payload.sentAt
-                  : (row.emailSentAt || dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss'))
-              }
+              ...row,
+              emailSuccess: payload.success ? 1 : 0,
+              emailSentAt: payload.success
+                ? payload.sentAt
+                : (row.emailSentAt || dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm:ss'))
+            }
             : row
         )
       );
@@ -143,7 +145,7 @@ export default function NightoutTable() {
     });
 
     return () => {
-      try { socketRef.current.disconnect(); } catch (e) {}
+      try { socketRef.current.disconnect(); } catch (e) { }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sending]);
@@ -226,186 +228,190 @@ export default function NightoutTable() {
   }
 
   return (
-    <Box p={8}>
-      <Card bg={cardBg} boxShadow="sm" borderRadius="lg" overflow="hidden">
-        <Box px={6} py={4}>
-          <Flex justify="space-between" align="center" mb={4}>
-            <Box>
-              <Text fontSize="2xl" fontWeight="bold" color="gray.700">Night-out Logs</Text>
-              <Text color="gray.500" fontSize="sm">Flagged students whose return date is past and are currently OUT / NO PUNCH</Text>
-            </Box>
-            <HStack spacing={3}>
-              <Tooltip label="Send selected emails to parents/students" placement="top">
-                <IconButton
-                  colorScheme="green"
-                  aria-label="Send Emails"
-                  icon={<EnvelopeIcon className="h-5 w-5" />}
-                  onClick={handleSendEmails}
-                  isDisabled={selected.length === 0 || sending}
-                  isLoading={sending}
-                />
-              </Tooltip>
-              <Tooltip label="Download email logs as Excel" placement="top">
-                <IconButton
-                  colorScheme="blue"
-                  aria-label="Download Email Logs"
-                  icon={<ArrowDownTrayIcon className="h-5 w-5" />}
-                  onClick={handleDownloadEmailLogs}
-                />
-              </Tooltip>
-              <VStack align="center" spacing={1}>
-                <Text fontSize="xs" color="gray.500">Email Assistant</Text>
-                <Switch isChecked={switchStatus} onChange={handleToggleSwitch} />
-              </VStack>
+    <>
+      <Box p={8}>
+        <Card bg={cardBg} boxShadow="sm" borderRadius="lg" overflow="hidden">
+          <Box px={6} py={4}>
+            <Flex justify="space-between" align="center" mb={4}>
+              <Box>
+                <Text fontSize="2xl" fontWeight="bold" color="gray.700">Night-out Logs</Text>
+                <Text color="gray.500" fontSize="sm">Flagged students whose return date is past and are currently OUT / NO PUNCH</Text>
+              </Box>
+              <HStack spacing={3}>
+                <Tooltip label="Send selected emails to parents/students" placement="top">
+                  <IconButton
+                    colorScheme="green"
+                    aria-label="Send Emails"
+                    icon={<EnvelopeIcon className="h-5 w-5" />}
+                    onClick={handleSendEmails}
+                    isDisabled={selected.length === 0 || sending}
+                    isLoading={sending}
+                  />
+                </Tooltip>
+                <Tooltip label="Download email logs as Excel" placement="top">
+                  <IconButton
+                    colorScheme="blue"
+                    aria-label="Download Email Logs"
+                    icon={<ArrowDownTrayIcon className="h-5 w-5" />}
+                    onClick={handleDownloadEmailLogs}
+                  />
+                </Tooltip>
+                <VStack align="center" spacing={1}>
+                  <Text fontSize="xs" color="gray.500">Email Assistant</Text>
+                  <Switch isChecked={switchStatus} onChange={handleToggleSwitch} />
+                </VStack>
+              </HStack>
+            </Flex>
+
+            <HStack spacing={4} mb={4}>
+              <Input
+                placeholder="Search by name / cvue / batch / email"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+                maxW="420px"
+              />
+              <Select placeholder="Filter by Batch" value={batchFilter} onChange={e => { setBatchFilter(e.target.value); setPage(1); }} maxW="240px">
+                <option value=''>All</option>
+                {batches.map(b => <option key={b} value={b}>{b}</option>)}
+              </Select>
+              <Select placeholder="Filter by Email Status" value={emailStatus} onChange={e => { setEmailStatus(e.target.value); setPage(1); }} maxW="180px">
+                <option value=''>All</option>
+                <option value='success'>Successful</option>
+                <option value='failed'>Failed</option>
+                <option value='notsent'>Not Sent</option>
+              </Select>
+              <Select placeholder="Filter by RC" value={rcFilter} onChange={e => { setRcFilter(e.target.value); setPage(1); }} maxW="240px">
+                <option value=''>All</option>
+                {rcs.map(rc => <option key={rc} value={rc}>{rc}</option>)}
+              </Select>
+
+              {/* Keep small control buttons (no separate Search button) */}
+              <Button onClick={handleSelectAll} size="sm">All</Button>
+              <Button onClick={handleSelectFirstFive} size="sm">First 5</Button>
             </HStack>
-          </Flex>
 
-          <HStack spacing={4} mb={4}>
-            <Input
-              placeholder="Search by name / cvue / batch / email"
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }}
-              maxW="420px"
-            />
-            <Select placeholder="Filter by Batch" value={batchFilter} onChange={e => { setBatchFilter(e.target.value); setPage(1); }} maxW="240px">
-              <option value=''>All</option>
-              {batches.map(b => <option key={b} value={b}>{b}</option>)}
-            </Select>
-            <Select placeholder="Filter by Email Status" value={emailStatus} onChange={e => { setEmailStatus(e.target.value); setPage(1); }} maxW="180px">
-              <option value=''>All</option>
-              <option value='success'>Successful</option>
-              <option value='failed'>Failed</option>
-              <option value='notsent'>Not Sent</option>
-            </Select>
-            <Select placeholder="Filter by RC" value={rcFilter} onChange={e => { setRcFilter(e.target.value); setPage(1); }} maxW="240px">
-              <option value=''>All</option>
-              {rcs.map(rc => <option key={rc} value={rc}>{rc}</option>)}
-            </Select>
-
-            {/* Keep small control buttons (no separate Search button) */}
-            <Button onClick={handleSelectAll} size="sm">All</Button>
-            <Button onClick={handleSelectFirstFive} size="sm">First 5</Button>
-          </HStack>
-
-          <Box overflowX="auto" maxHeight="calc(100vh - 320px)">
-            <Table>
-              <Thead position="sticky" top={0} zIndex={1}>
-                <Tr bg={gradientBg}>
-                  <Th color="white" borderColor="white">
-                    <HStack spacing={2}>
-                      <Checkbox
-                        isChecked={selected.length === rows.length && rows.length > 0}
-                        onChange={handleSelectAll}
-                        color="white"
-                      />
-                    </HStack>
-                  </Th>
-                  <Th color="white" borderColor="white">CVUE</Th>
-                  <Th color="white" borderColor="white">Student Info</Th>
-                  <Th color="white" borderColor="white">Batch</Th>
-                  <Th color="white" borderColor="white">RC Name</Th>
-                  <Th color="white" borderColor="white">Parent Email Ids</Th>
-                  <Th color="white" borderColor="white">Last Punch Date</Th>
-                  <Th color="white" borderColor="white">IN-OUT</Th>
-                  <Th color="white" borderColor="white">Email Status</Th>
-                </Tr>
-              </Thead>
-
-              <Tbody>
-                {loading ? (
-                  <Tr>
-                    <Td colSpan={9} textAlign="center" py={8}>
-                      <Spinner size="sm" mr={2} /> Loading...
-                    </Td>
+            <Box overflowX="auto" maxHeight="calc(100vh - 320px)">
+              <Table>
+                <Thead position="sticky" top={0} zIndex={1}>
+                  <Tr bg={gradientBg}>
+                    <Th color="white" borderColor="white">
+                      <HStack spacing={2}>
+                        <Checkbox
+                          isChecked={selected.length === rows.length && rows.length > 0}
+                          onChange={handleSelectAll}
+                          color="white"
+                        />
+                      </HStack>
+                    </Th>
+                    <Th color="white" borderColor="white">CVUE</Th>
+                    <Th color="white" borderColor="white">Student Info</Th>
+                    <Th color="white" borderColor="white">Batch</Th>
+                    <Th color="white" borderColor="white">RC Name</Th>
+                    <Th color="white" borderColor="white">Parent Email Ids</Th>
+                    <Th color="white" borderColor="white">Last Punch Date</Th>
+                    <Th color="white" borderColor="white">IN-OUT</Th>
+                    <Th color="white" borderColor="white">Email Status</Th>
                   </Tr>
-                ) : rows.length === 0 ? (
-                  <Tr>
-                    <Td colSpan={9} textAlign="center" py={8}>No records</Td>
-                  </Tr>
-                ) : rows.map(row => (
-                  <Tr key={row.id} _hover={{ bg: 'gray.50' }}>
-                    <Td>
-                      <Checkbox isChecked={selected.includes(row.id)} onChange={() => toggleSelect(row.id)} />
-                    </Td>
+                </Thead>
 
-                    <Td>
-                      <Text fontFamily="mono" fontSize="sm">{row.cvue || 'N/A'}</Text>
-                    </Td>
+                <Tbody>
+                  {loading ? (
+                    <Tr>
+                      <Td colSpan={9} textAlign="center" py={8}>
+                        <Spinner size="sm" mr={2} /> Loading...
+                      </Td>
+                    </Tr>
+                  ) : rows.length === 0 ? (
+                    <Tr>
+                      <Td colSpan={9} textAlign="center" py={8}>No records</Td>
+                    </Tr>
+                  ) : rows.map(row => (
+                    <Tr key={row.id} _hover={{ bg: 'gray.50' }}>
+                      <Td>
+                        <Checkbox isChecked={selected.includes(row.id)} onChange={() => toggleSelect(row.id)} />
+                      </Td>
 
-                    <Td>
-                      <VStack align="start" spacing={1}>
-                        <Text fontWeight="medium">{row.studentName || 'N/A'}</Text>
-                        <HStack spacing={2}>
-                          <Text fontSize="sm" color="gray.500">{row.gender || 'N/A'}</Text>
-                          <Text fontSize="sm" color="gray.400">•</Text>
-                          <Text fontSize="sm" color="gray.500">{row.emailId || ''}</Text>
-                        </HStack>
-                      </VStack>
-                    </Td>
+                      <Td>
+                        <Text fontFamily="mono" fontSize="sm">{row.cvue || 'N/A'}</Text>
+                      </Td>
 
-                    <Td><Text fontSize="sm" color="gray.700">{row.batch || 'N/A'}</Text></Td>
-                    <Td><Text fontSize="sm" color="gray.700">{row.rcName || 'N/A'}</Text></Td>
-                    <Td>
-                      <VStack align="start" spacing={1}>
-                        {row.fatherEmailId && <Text fontSize="sm" color="gray.700">Father: {row.fatherEmailId}</Text>}
-                        {row.motherEmailId && <Text fontSize="sm" color="gray.700">Mother: {row.motherEmailId}</Text>}
-                        {!row.fatherEmailId && !row.motherEmailId && <Text fontSize="sm" color="gray.700">N/A</Text>}
-                      </VStack>
-                    </Td>
-                    <Td><Text fontSize="sm">{fmtDateShort(row.lastPunchDate)}</Text></Td>
-                    <Td bg="red.100"><Text fontSize="sm" color="red.800">{row.inOut || '-'}</Text></Td>
-                    <Td>
-                      <VStack align="center" spacing={1}>
-                        <Text fontSize="xs" color="gray.600">{row.emailSentAt ? fmtDateShort(row.emailSentAt) : 'Not sent'}</Text>
-                        <Box w="10px" h="10px" borderRadius="full" bg={row.emailSuccess === 1 ? 'green.500' : row.emailSuccess === 0 ? 'red.500' : 'gray.300'} />
-                      </VStack>
-                    </Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </Box>
+                      <Td>
+                        <VStack align="start" spacing={1}>
+                          <Text fontWeight="medium">{row.studentName || 'N/A'}</Text>
+                          <HStack spacing={2}>
+                            <Text fontSize="sm" color="gray.500">{row.gender || 'N/A'}</Text>
+                            <Text fontSize="sm" color="gray.400">•</Text>
+                            <Text fontSize="sm" color="gray.500">{row.emailId || ''}</Text>
+                          </HStack>
+                        </VStack>
+                      </Td>
 
-          <Flex justify="space-between" align="center" mt={4}>
-            <Button
-              leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              isDisabled={page === 1}
-            >
-              Previous
-            </Button>
-
-            <Text>Page {page} of {totalPages}</Text>
-
-            <Button
-              rightIcon={<ChevronRightIcon className="h-5 w-5" />}
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              isDisabled={page === totalPages}
-            >
-              Next
-            </Button>
-          </Flex>
-        </Box>
-      </Card>
-
-      {/* Progress modal */}
-      <Modal isOpen={sending} onClose={() => {}}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Sending emails</ModalHeader>
-          <ModalBody>
-            <Text mb={2}>Sent: {progress.sent} / {progress.total}</Text>
-            <Box maxH="200px" overflowY="auto">
-              {progress.results.slice(-20).reverse().map((r, i) => (
-                <Text key={i} fontSize="sm">{r.id} — {r.success ? 'OK' : `ERR: ${r.error}`}</Text>
-              ))}
+                      <Td><Text fontSize="sm" color="gray.700">{row.batch || 'N/A'}</Text></Td>
+                      <Td><Text fontSize="sm" color="gray.700">{row.rcName || 'N/A'}</Text></Td>
+                      <Td>
+                        <VStack align="start" spacing={1}>
+                          {row.fatherEmailId && <Text fontSize="sm" color="gray.700">Father: {row.fatherEmailId}</Text>}
+                          {row.motherEmailId && <Text fontSize="sm" color="gray.700">Mother: {row.motherEmailId}</Text>}
+                          {!row.fatherEmailId && !row.motherEmailId && <Text fontSize="sm" color="gray.700">N/A</Text>}
+                        </VStack>
+                      </Td>
+                      <Td><Text fontSize="sm">{fmtDateShort(row.lastPunchDate)}</Text></Td>
+                      <Td bg="red.100"><Text fontSize="sm" color="red.800">{row.inOut || '-'}</Text></Td>
+                      <Td>
+                        <VStack align="center" spacing={1}>
+                          <Text fontSize="xs" color="gray.600">{row.emailSentAt ? fmtDateShort(row.emailSentAt) : 'Not sent'}</Text>
+                          <Box w="10px" h="10px" borderRadius="full" bg={row.emailSuccess === 1 ? 'green.500' : row.emailSuccess === 0 ? 'red.500' : 'gray.300'} />
+                        </VStack>
+                      </Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </Table>
             </Box>
-          </ModalBody>
-          <ModalFooter>
-            <Button onClick={() => setSending(false)} disabled={progress.sent < progress.total}>Close</Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-    </Box>
+
+            <Flex justify="space-between" align="center" mt={4}>
+              <Button
+                leftIcon={<ChevronLeftIcon className="h-5 w-5" />}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                isDisabled={page === 1}
+              >
+                Previous
+              </Button>
+
+              <Text>Page {page} of {totalPages}</Text>
+
+              <Button
+                rightIcon={<ChevronRightIcon className="h-5 w-5" />}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                isDisabled={page === totalPages}
+              >
+                Next
+              </Button>
+            </Flex>
+          </Box>
+        </Card>
+
+        {/* Progress modal */}
+        <Modal isOpen={sending} onClose={() => { }}>
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Sending emails</ModalHeader>
+            <ModalBody>
+              <Text mb={2}>Sent: {progress.sent} / {progress.total}</Text>
+              <Box maxH="200px" overflowY="auto">
+                {progress.results.slice(-20).reverse().map((r, i) => (
+                  <Text key={i} fontSize="sm">{r.id} — {r.success ? 'OK' : `ERR: ${r.error}`}</Text>
+                ))}
+              </Box>
+            </ModalBody>
+            <ModalFooter>
+              <Button onClick={() => setSending(false)} disabled={progress.sent < progress.total}>Close</Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+
+      </Box >
+      <ChatbotModal userId={user?.id} />
+    </>
   );
 }
