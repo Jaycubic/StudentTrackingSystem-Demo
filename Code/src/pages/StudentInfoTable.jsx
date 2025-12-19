@@ -60,6 +60,7 @@ import {
 import { TableVirtuoso } from 'react-virtuoso';
 import studentInfoService from '../services/studentInfoService';
 import { format } from 'date-fns';
+import ChatbotModal from '../components/ChatbotModal';
 
 // Shimmer Animation
 const Shimmer = () => (
@@ -103,6 +104,7 @@ const SkeletonMobileCard = () => (
 );
 
 function StudentInfoTable() {
+  const user = JSON.parse(localStorage.getItem('user'));
   const [students, setStudents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -483,363 +485,366 @@ function StudentInfoTable() {
   }
 
   return (
-    <Box p={8}>
-      <style jsx>{`
-        @keyframes shimmer {
-          0% { transform: translateX(-150%); }
-          100% { transform: translateX(150%); }
-        }
-      `}</style>
+    <>
+      <Box p={8}>
+        <style jsx>{`
+          @keyframes shimmer {
+            0% { transform: translateX(-150%); }
+            100% { transform: translateX(150%); }
+          }
+        `}</style>
 
-      <Card variant="outline" bg={bgColor} overflow="hidden">
-        <Box px={6} py={4}>
-          {/* Header */}
-          <Flex justify="space-between" align="center" mb={4}>
-            <Box>
-              <Text fontSize="2xl" fontWeight="bold" color={titleColor}>
-                Student Information
-              </Text>
-              <Text color={textColor} fontSize="sm">
-                Manage student records and information
-              </Text>
-            </Box>
+        <Card variant="outline" bg={bgColor} overflow="hidden">
+          <Box px={6} py={4}>
+            {/* Header */}
+            <Flex justify="space-between" align="center" mb={4}>
+              <Box>
+                <Text fontSize="2xl" fontWeight="bold" color={titleColor}>
+                  Student Information
+                </Text>
+                <Text color={textColor} fontSize="sm">
+                  Manage student records and information
+                </Text>
+              </Box>
 
-            <ButtonGroup isAttached>
-              <IconButton
-                icon={<ChevronLeftIcon className="h-5 w-5" />}
-                onClick={goToPreviousPage}
-                isDisabled={currentPage === 1}
-                aria-label="Previous page"
-              />
-              <Button minWidth="100px">
-                Page {currentPage} of {totalPages}
-              </Button>
-              <IconButton
-                icon={<ChevronRightIcon className="h-5 w-5" />}
-                onClick={goToNextPage}
-                isDisabled={currentPage === totalPages}
-                aria-label="Next page"
-              />
-            </ButtonGroup>
-          </Flex>
-
-          {/* Controls */}
-          <Flex justify="space-between" align="center" mb={4}>
-            <HStack spacing={2}>
-              <InputGroup maxW="300px">
-                <InputLeftElement pointerEvents="none">
-                  <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
-                </InputLeftElement>
-                <Input
-                  placeholder="Search students..."
-                  value={searchInput}
-                  onChange={e => setSearchInput(e.target.value)}
+              <ButtonGroup isAttached>
+                <IconButton
+                  icon={<ChevronLeftIcon className="h-5 w-5" />}
+                  onClick={goToPreviousPage}
+                  isDisabled={currentPage === 1}
+                  aria-label="Previous page"
                 />
-                {(!isLoading && searchInput !== globalFilters.search) && <InputRightElement><Spinner size="sm" /></InputRightElement>}
-              </InputGroup>
-              {hasFilters && !isLoading && (
-                <Tooltip label="Clear all filters" hasArrow>
-                  <IconButton
-                    icon={<XMarkIcon className="h-5 w-5" />}
-                    variant="ghost"
-                    onClick={() => setColumnFilters(initialColumnFilters)}
-                    aria-label="Clear all filters"
+                <Button minWidth="100px">
+                  Page {currentPage} of {totalPages}
+                </Button>
+                <IconButton
+                  icon={<ChevronRightIcon className="h-5 w-5" />}
+                  onClick={goToNextPage}
+                  isDisabled={currentPage === totalPages}
+                  aria-label="Next page"
+                />
+              </ButtonGroup>
+            </Flex>
+
+            {/* Controls */}
+            <Flex justify="space-between" align="center" mb={4}>
+              <HStack spacing={2}>
+                <InputGroup maxW="300px">
+                  <InputLeftElement pointerEvents="none">
+                    <MagnifyingGlassIcon className="h-5 w-5 text-gray.400" />
+                  </InputLeftElement>
+                  <Input
+                    placeholder="Search students..."
+                    value={searchInput}
+                    onChange={e => setSearchInput(e.target.value)}
                   />
-                </Tooltip>
-              )}
-            </HStack>
-          </Flex>
-
-          <Text color={textColor} fontSize="sm" mb={4}>
-            Showing {students.length} of {totalCount} students
-          </Text>
-        </Box>
-
-        {/* Students Table */}
-        <Box>
-          {displayMode === 'desktop' ? (
-            <Box overflowX="auto">
-              <TableVirtuoso
-                data={students}
-                style={{ height: 'calc(100vh - 300px)' }}
-                components={{
-                  Table: ({ style, ...props }) => <Table {...props} style={{ ...style }} />,
-                  TableHead: Thead,
-                  TableRow: ({ item: record, ...props }) => <Tr {...props} _hover={{ bg: hoverBg }} />,
-                  TableBody: React.forwardRef(({ ...props }, ref) => <Tbody {...props} ref={ref} />),
-                  EmptyPlaceholder: () => (
-                    <Tr>
-                      <Td colSpan={8} textAlign="center" py={8} borderColor={borderColor}>
-                        No students found
-                      </Td>
-                    </Tr>
-                  ),
-                }}
-                fixedHeaderContent={() => (
-                  <Tr bg={gradientBg}>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Text color="white">Student ID</Text>
-                    </Th>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Flex justify="space-between" align="center">
-                        <Text color="white">Student Info</Text>
-                        {renderFilterPopover('gender')}
-                      </Flex>
-                    </Th>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Flex justify="space-between" align="center">
-                        <Text color="white">Batch</Text>
-                        {renderFilterPopover('batch')}
-                      </Flex>
-                    </Th>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Flex justify="space-between" align="center">
-                        <Text color="white">RC Name</Text>
-                        {renderFilterPopover('rcName')}
-                      </Flex>
-                    </Th>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Text color="white">House</Text>
-                    </Th>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Text color="white">Home Town</Text>
-                    </Th>
-                    <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
-                      <Text color="white">Contact No</Text>
-                    </Th>
-                    <Th color="white" borderBottom="1px solid white">Actions</Th>
-                  </Tr>
+                  {(!isLoading && searchInput !== globalFilters.search) && <InputRightElement><Spinner size="sm" /></InputRightElement>}
+                </InputGroup>
+                {hasFilters && !isLoading && (
+                  <Tooltip label="Clear all filters" hasArrow>
+                    <IconButton
+                      icon={<XMarkIcon className="h-5 w-5" />}
+                      variant="ghost"
+                      onClick={() => setColumnFilters(initialColumnFilters)}
+                      aria-label="Clear all filters"
+                    />
+                  </Tooltip>
                 )}
-                itemContent={(index, student) => (
-                  <>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <Text fontSize="sm" color={textColor} fontFamily="mono">
-                        {student.StudentCvueNo || 'N/A'}
-                      </Text>
-                    </Td>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <VStack align="start" spacing={1}>
-                        <Text fontWeight="medium" fontSize="sm" color={textColor}>{student.StudentName}</Text>
-                        <HStack spacing={2}>
-                          <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
-                          <Text fontSize="sm" color={textColor}>-</Text>
-                          <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
-                        </HStack>
-                        <Text fontSize="sm" color={textColor}>
-                          {formatDate(student.DOB)}
+              </HStack>
+            </Flex>
+
+            <Text color={textColor} fontSize="sm" mb={4}>
+              Showing {students.length} of {totalCount} students
+            </Text>
+          </Box>
+
+          {/* Students Table */}
+          <Box>
+            {displayMode === 'desktop' ? (
+              <Box overflowX="auto">
+                <TableVirtuoso
+                  data={students}
+                  style={{ height: 'calc(100vh - 300px)' }}
+                  components={{
+                    Table: ({ style, ...props }) => <Table {...props} style={{ ...style }} />,
+                    TableHead: Thead,
+                    TableRow: ({ item: record, ...props }) => <Tr {...props} _hover={{ bg: hoverBg }} />,
+                    TableBody: React.forwardRef(({ ...props }, ref) => <Tbody {...props} ref={ref} />),
+                    EmptyPlaceholder: () => (
+                      <Tr>
+                        <Td colSpan={8} textAlign="center" py={8} borderColor={borderColor}>
+                          No students found
+                        </Td>
+                      </Tr>
+                    ),
+                  }}
+                  fixedHeaderContent={() => (
+                    <Tr bg={gradientBg}>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Text color="white">Student ID</Text>
+                      </Th>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Flex justify="space-between" align="center">
+                          <Text color="white">Student Info</Text>
+                          {renderFilterPopover('gender')}
+                        </Flex>
+                      </Th>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Flex justify="space-between" align="center">
+                          <Text color="white">Batch</Text>
+                          {renderFilterPopover('batch')}
+                        </Flex>
+                      </Th>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Flex justify="space-between" align="center">
+                          <Text color="white">RC Name</Text>
+                          {renderFilterPopover('rcName')}
+                        </Flex>
+                      </Th>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Text color="white">House</Text>
+                      </Th>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Text color="white">Home Town</Text>
+                      </Th>
+                      <Th color="white" borderRight="1px solid white" borderBottom="1px solid white">
+                        <Text color="white">Contact No</Text>
+                      </Th>
+                      <Th color="white" borderBottom="1px solid white">Actions</Th>
+                    </Tr>
+                  )}
+                  itemContent={(index, student) => (
+                    <>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <Text fontSize="sm" color={textColor} fontFamily="mono">
+                          {student.StudentCvueNo || 'N/A'}
                         </Text>
-                      </VStack>
-                    </Td>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <Text fontSize="sm" color={textColor}>
-                        {student.Batch || 'N/A'}
-                      </Text>
-                    </Td>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <Text fontSize="sm" color={textColor}>
-                        {student.RCName || 'N/A'}
-                      </Text>
-                    </Td>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <Text fontSize="sm" color={textColor}>
-                        {student.House || 'N/A'}
-                      </Text>
-                    </Td>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <Text fontSize="sm" color={textColor}>
-                        {student.HomeTown || 'N/A'}
-                      </Text>
-                    </Td>
-                    <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
-                      <Text fontSize="sm" color={textColor}>
-                        {student.ContactNo || 'N/A'}
-                      </Text>
-                    </Td>
-                    <Td borderColor={borderColor}>
-                      <HStack spacing={2}>
-                        <Tooltip label="Edit student" hasArrow>
+                      </Td>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <VStack align="start" spacing={1}>
+                          <Text fontWeight="medium" fontSize="sm" color={textColor}>{student.StudentName}</Text>
+                          <HStack spacing={2}>
+                            <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
+                            <Text fontSize="sm" color={textColor}>-</Text>
+                            <Text fontSize="sm" color={textColor}>{student.EmailID}</Text>
+                          </HStack>
+                          <Text fontSize="sm" color={textColor}>
+                            {formatDate(student.DOB)}
+                          </Text>
+                        </VStack>
+                      </Td>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>
+                          {student.Batch || 'N/A'}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>
+                          {student.RCName || 'N/A'}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>
+                          {student.House || 'N/A'}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>
+                          {student.HomeTown || 'N/A'}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderColor} borderRight="1px solid" borderRightColor={borderColor}>
+                        <Text fontSize="sm" color={textColor}>
+                          {student.ContactNo || 'N/A'}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderColor}>
+                        <HStack spacing={2}>
+                          <Tooltip label="Edit student" hasArrow>
+                            <IconButton
+                              icon={<PencilSquareIcon className="h-4 w-4" />}
+                              variant="ghost"
+                              colorScheme="blue"
+                              size="sm"
+                              onClick={() => handleEditClick(student)}
+                            />
+                          </Tooltip>
+                          <Tooltip label="View details" hasArrow>
+                            <IconButton
+                              icon={<UserIcon className="h-4 w-4" />}
+                              variant="ghost"
+                              colorScheme="green"
+                              size="sm"
+                              onClick={() => handleModalOpen(student)}
+                            />
+                          </Tooltip>
+                        </HStack>
+                      </Td>
+                    </>
+                  )}
+                />
+              </Box>
+            ) : (
+              <Stack spacing={4} px={4} py={2}>
+                {students.length === 0 ? (
+                  <Text color={textColor}>No students found</Text>
+                ) : (
+                  students.map(student => (
+                    <Card key={student.id} bg={bgColor} w="100%" p={4}>
+                      <Stack direction="column" align="start" spacing={2}>
+                        <Text fontSize="sm" color={textColor}>ID: {student.StudentCvueNo || 'N/A'}</Text>
+                        <VStack align="start" spacing={1}>
+                          <Text fontSize="sm" fontWeight="medium" color={textColor}>{student.StudentName}</Text>
+                          <HStack spacing={2}>
+                            <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
+                            <Text fontSize="sm" color={textColor}>-</Text>
+                            <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
+                          </HStack>
+                          <Text fontSize="sm" color={textColor}>
+                            {formatDate(student.DOB)}
+                          </Text>
+                        </VStack>
+                        <Text fontSize="sm" color={textColor}>Batch: {student.Batch || 'N/A'}</Text>
+                        <Text fontSize="sm" color={textColor}>RC Name: {student.RCName || 'N/A'}</Text>
+                        <Text fontSize="sm" color={textColor}>House: {student.House || 'N/A'}</Text>
+                        <Text fontSize="sm" color={textColor}>Home Town: {student.HomeTown || 'N/A'}</Text>
+                        <Text fontSize="sm" color={textColor}>Contact: {student.ContactNo || 'N/A'}</Text>
+                        <HStack spacing={2}>
                           <IconButton
                             icon={<PencilSquareIcon className="h-4 w-4" />}
-                            variant="ghost"
+                            variant="outline"
                             colorScheme="blue"
                             size="sm"
                             onClick={() => handleEditClick(student)}
                           />
-                        </Tooltip>
-                        <Tooltip label="View details" hasArrow>
                           <IconButton
                             icon={<UserIcon className="h-4 w-4" />}
-                            variant="ghost"
+                            variant="outline"
                             colorScheme="green"
                             size="sm"
                             onClick={() => handleModalOpen(student)}
                           />
-                        </Tooltip>
-                      </HStack>
-                    </Td>
-                  </>
-                )}
-              />
-            </Box>
-          ) : (
-            <Stack spacing={4} px={4} py={2}>
-              {students.length === 0 ? (
-                <Text color={textColor}>No students found</Text>
-              ) : (
-                students.map(student => (
-                  <Card key={student.id} bg={bgColor} w="100%" p={4}>
-                    <Stack direction="column" align="start" spacing={2}>
-                      <Text fontSize="sm" color={textColor}>ID: {student.StudentCvueNo || 'N/A'}</Text>
-                      <VStack align="start" spacing={1}>
-                        <Text fontSize="sm" fontWeight="medium" color={textColor}>{student.StudentName}</Text>
-                        <HStack spacing={2}>
-                          <Text fontSize="sm" color="teal.500">{student.Gender || 'N/A'}</Text>
-                          <Text fontSize="sm" color={textColor}>-</Text>
-                          <Text fontSize="sm" color={textColor}>{student.EmailID || 'N/A'}</Text>
                         </HStack>
-                        <Text fontSize="sm" color={textColor}>
-                          {formatDate(student.DOB)}
-                        </Text>
-                      </VStack>
-                      <Text fontSize="sm" color={textColor}>Batch: {student.Batch || 'N/A'}</Text>
-                      <Text fontSize="sm" color={textColor}>RC Name: {student.RCName || 'N/A'}</Text>
-                      <Text fontSize="sm" color={textColor}>House: {student.House || 'N/A'}</Text>
-                      <Text fontSize="sm" color={textColor}>Home Town: {student.HomeTown || 'N/A'}</Text>
-                      <Text fontSize="sm" color={textColor}>Contact: {student.ContactNo || 'N/A'}</Text>
-                      <HStack spacing={2}>
-                        <IconButton
-                          icon={<PencilSquareIcon className="h-4 w-4" />}
-                          variant="outline"
-                          colorScheme="blue"
-                          size="sm"
-                          onClick={() => handleEditClick(student)}
-                        />
-                        <IconButton
-                          icon={<UserIcon className="h-4 w-4" />}
-                          variant="outline"
-                          colorScheme="green"
-                          size="sm"
-                          onClick={() => handleModalOpen(student)}
-                        />
-                      </HStack>
-                    </Stack>
-                  </Card>
-                ))
-              )}
-            </Stack>
-          )}
-        </Box>
-      </Card>
-
-      {/* Edit Modal */}
-      <Modal isOpen={isOpen} onClose={onClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Edit Student Information</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            {selectedStudent && (
-              <VStack spacing={4}>
-                <Text fontWeight="bold">{selectedStudent.StudentName}</Text>
-
-                <FormControl>
-                  <FormLabel>Home Town</FormLabel>
-                  <Input
-                    value={editForm.HomeTown}
-                    onChange={e => setEditForm({ ...editForm, HomeTown: e.target.value })}
-                    placeholder="Enter home town"
-                  />
-                </FormControl>
-
-                <FormControl>
-                  <FormLabel>Contact Number</FormLabel>
-                  <Input
-                    value={editForm.ContactNo}
-                    onChange={e => setEditForm({ ...editForm, ContactNo: e.target.value })}
-                    placeholder="Enter contact number"
-                  />
-                </FormControl>
-              </VStack>
+                      </Stack>
+                    </Card>
+                  ))
+                )}
+              </Stack>
             )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="outline" mr={3} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button colorScheme="blue" onClick={handleSubmit}>
-              Save Changes
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+          </Box>
+        </Card>
 
-      {/* Student Details Modal */}
-      <Modal isOpen={isModalOpen} onClose={handleModalClose}>
-        <ModalOverlay />
-        <ModalContent maxWidth="500px">
-          <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
-            Student Details
-          </ModalHeader>
-          <ModalCloseButton color="white" />
-          <ModalBody>
-            {modalStudent && (
-              <Flex direction={{ base: 'column', md: 'row' }} align="center">
-                <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }} mt={{ md: 2 }}>
-                  {photoUrl && !photoError ? (
-                    <Image
-                      src={photoUrl}
-                      alt="Student Photo"
-                      boxSize="150px"
-                      objectFit="cover"
-                      borderRadius="md"
-                      onError={() => setPhotoError(true)}
+        {/* Edit Modal */}
+        <Modal isOpen={isOpen} onClose={onClose}>
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Edit Student Information</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody>
+              {selectedStudent && (
+                <VStack spacing={4}>
+                  <Text fontWeight="bold">{selectedStudent.StudentName}</Text>
+
+                  <FormControl>
+                    <FormLabel>Home Town</FormLabel>
+                    <Input
+                      value={editForm.HomeTown}
+                      onChange={e => setEditForm({ ...editForm, HomeTown: e.target.value })}
+                      placeholder="Enter home town"
                     />
-                  ) : (
-                    <Box boxSize="150px" display="flex" alignItems="center" justifyContent="center" bg="gray.100" borderRadius="md">
-                      <Icon as={UserIcon} w={16} h={16} color="gray.400" />
-                    </Box>
-                  )}
-                  <IconButton
-                    icon={<CameraIcon className="h-4 w-4" />}
-                    onClick={triggerFileInput}
-                    aria-label="Upload photo"
-                    mt={2}
-                  />
-                  <Input
-                    type="file"
-                    accept=".jpg,.jpeg"
-                    ref={fileInputRef}
-                    onChange={handlePhotoUpload}
-                    style={{ display: 'none' }}
-                  />
-                </Box>
-                <VStack align="start" spacing={3}>
-                  <Text fontWeight="bold" fontSize="lg" color="teal.500">{modalStudent.StudentName || 'N/A'}</Text>
-                  <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
-                  <Text color={textColor}>Email: {modalStudent.EmailID || 'N/A'}</Text>
-                  <Text color={textColor}>Contact: {modalStudent.ContactNo || 'N/A'}</Text>
-                  <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
-                  <Text color={textColor}>Batch: {modalStudent.Batch || 'N/A'}</Text>
-                  <Text fontWeight="semibold" mt={4} color="gray.700">Father's Details</Text>
-                  <Text color={textColor}>Name: {modalStudent.FatherName || 'N/A'}</Text>
-                  <Text color={textColor}>Email: {modalStudent.FatherEmailID || 'N/A'}</Text>
-                  <Text color={textColor}>Mobile: {modalStudent.FatherMobileNo || 'N/A'}</Text>
-                  <Text fontWeight="semibold" mt={4} color="gray.700">Mother's Details</Text>
-                  <Text color={textColor}>Name: {modalStudent.MotherName || 'N/A'}</Text>
-                  <Text color={textColor}>Email: {modalStudent.MotherEmailID || 'N/A'}</Text>
-                  <Text color={textColor}>Mobile: {modalStudent.MotherMobileNo || 'N/A'}</Text>
+                  </FormControl>
+
+                  <FormControl>
+                    <FormLabel>Contact Number</FormLabel>
+                    <Input
+                      value={editForm.ContactNo}
+                      onChange={e => setEditForm({ ...editForm, ContactNo: e.target.value })}
+                      placeholder="Enter contact number"
+                    />
+                  </FormControl>
                 </VStack>
-              </Flex>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="outline" onClick={handleModalClose}>
-              Close
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-    </Box>
+              )}
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="outline" mr={3} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button colorScheme="blue" onClick={handleSubmit}>
+                Save Changes
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+
+        {/* Student Details Modal */}
+        <Modal isOpen={isModalOpen} onClose={handleModalClose}>
+          <ModalOverlay />
+          <ModalContent maxWidth="500px">
+            <ModalHeader bg={gradientBg} color="white" borderTopRadius="md">
+              Student Details
+            </ModalHeader>
+            <ModalCloseButton color="white" />
+            <ModalBody>
+              {modalStudent && (
+                <Flex direction={{ base: 'column', md: 'row' }} align="center">
+                  <Box flexShrink={0} mb={{ base: 4, md: 0 }} mr={{ md: 4 }} mt={{ md: 2 }}>
+                    {photoUrl && !photoError ? (
+                      <Image
+                        src={photoUrl}
+                        alt="Student Photo"
+                        boxSize="150px"
+                        objectFit="cover"
+                        borderRadius="md"
+                        onError={() => setPhotoError(true)}
+                      />
+                    ) : (
+                      <Box boxSize="150px" display="flex" alignItems="center" justifyContent="center" bg="gray.100" borderRadius="md">
+                        <Icon as={UserIcon} w={16} h={16} color="gray.400" />
+                      </Box>
+                    )}
+                    <IconButton
+                      icon={<CameraIcon className="h-4 w-4" />}
+                      onClick={triggerFileInput}
+                      aria-label="Upload photo"
+                      mt={2}
+                    />
+                    <Input
+                      type="file"
+                      accept=".jpg,.jpeg"
+                      ref={fileInputRef}
+                      onChange={handlePhotoUpload}
+                      style={{ display: 'none' }}
+                    />
+                  </Box>
+                  <VStack align="start" spacing={3}>
+                    <Text fontWeight="bold" fontSize="lg" color="teal.500">{modalStudent.StudentName || 'N/A'}</Text>
+                    <Text color={textColor}>Student ID: {modalStudent.StudentCvueNo || 'N/A'}</Text>
+                    <Text color={textColor}>Email: {modalStudent.EmailID || 'N/A'}</Text>
+                    <Text color={textColor}>Contact: {modalStudent.ContactNo || 'N/A'}</Text>
+                    <Text color={textColor}>DOB: {formatDate(modalStudent.DOB)}</Text>
+                    <Text color={textColor}>Batch: {modalStudent.Batch || 'N/A'}</Text>
+                    <Text fontWeight="semibold" mt={4} color="gray.700">Father's Details</Text>
+                    <Text color={textColor}>Name: {modalStudent.FatherName || 'N/A'}</Text>
+                    <Text color={textColor}>Email: {modalStudent.FatherEmailID || 'N/A'}</Text>
+                    <Text color={textColor}>Mobile: {modalStudent.FatherMobileNo || 'N/A'}</Text>
+                    <Text fontWeight="semibold" mt={4} color="gray.700">Mother's Details</Text>
+                    <Text color={textColor}>Name: {modalStudent.MotherName || 'N/A'}</Text>
+                    <Text color={textColor}>Email: {modalStudent.MotherEmailID || 'N/A'}</Text>
+                    <Text color={textColor}>Mobile: {modalStudent.MotherMobileNo || 'N/A'}</Text>
+                  </VStack>
+                </Flex>
+              )}
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="outline" onClick={handleModalClose}>
+                Close
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+      </Box>
+      <ChatbotModal userId={user?.id} />
+    </>
   );
 }
 
