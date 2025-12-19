@@ -752,7 +752,7 @@ def chat(session_id: str, user_message: str, token: str = None):
             response = call_groq_with_retry(
                 messages=history,
                 tools=tools,
-                model="llama3-70b-8192", # Updated model per spec
+                model="qwen/qwen3-32b", # Updated model per spec
                 tool_choice="auto",
                 temperature=0.4, # Lower = faster, more focused responses
                 max_tokens=MAX_OUTPUT_TOKENS, # Updated to config
