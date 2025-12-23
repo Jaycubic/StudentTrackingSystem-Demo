@@ -19,12 +19,12 @@ const cacheGenderBatchData = require("./service/cronGenderBatch");
 const startCityRCCron = require("./service/cronCityRC");
 const startStudentDetailsCron = require("./service/cronStudentDetails");
 const { startNightoutCron } = require('./service/cronNightout');
-const { startNightoutBackupCron } = require('./service/cronNightoutBackup');
-const { startNightoutReportCleanup } = require('./service/cronNightoutReportCleanup');
+//const { startNightoutBackupCron } = require('./service/cronNightoutBackup');
+//const { startNightoutReportCleanup } = require('./service/cronNightoutReportCleanup');
 const startFlagCron = require('./service/cronFlag'); 
-const { startNightoutVerifierCron } = require('./service/cronNightoutVerifier');
-const { startNightoutDeduplicator } = require('./service/cronNightoutDeduplicator');
-const { startEmailLogDeduplicator } = require('./service/cronEmailLogDeduplicator');
+//const { startNightoutVerifierCron } = require('./service/cronNightoutVerifier');
+//const { startNightoutDeduplicator } = require('./service/cronNightoutDeduplicator');
+//const { startEmailLogDeduplicator } = require('./service/cronEmailLogDeduplicator');
 
 // Import syncAttendance service
 //const syncAttendance = require("./service/syncAttendance");
@@ -150,14 +150,14 @@ const startServer = async () => {
     // Start other cron jobs
     startCityRCCron(io);
     startStudentDetailsCron(io);
-    startNightoutCron();
-    startNightoutBackupCron();
-    startNightoutReportCleanup();
+    //startNightoutCron();
+    //startNightoutBackupCron();
+    //startNightoutReportCleanup();
     startFlagCron(); 
-    startNightoutVerifierCron();
-    startNightoutDeduplicator();
-    startEmailLogDeduplicator();
-    startEmailLogDeduplicator().catch(e => console.error('Failed to start EmailLog deduplicator:', e));
+    //startNightoutVerifierCron();
+    //startNightoutDeduplicator();
+    //startEmailLogDeduplicator();
+    //startEmailLogDeduplicator().catch(e => console.error('Failed to start EmailLog deduplicator:', e));
 
     // Cleanup old PDFs at midnight every day
     const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
