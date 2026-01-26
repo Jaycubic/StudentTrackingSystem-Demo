@@ -83,7 +83,7 @@ SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
 EMAIL_USER = os.getenv("EMAIL_USER")
 EMAIL_PASS = os.getenv("EMAIL_PASS")
-ALERT_TO = os.getenv("ALERT_TO", "report@flame.edu.in")
+ALERT_TO = os.getenv("ALERT_TO", "student.awards@flame.edu.in")
 
 # behavior tuning
 ALLOWED_LAG_SECONDS = int(os.getenv("ALLOWED_LAG_SECONDS", 48 * 60 * 60))  # 48 hours
