@@ -1,47 +1,36 @@
 const pino = require('pino');
 
 // Create the logger instance
-// For maximum performance in production, we use structured JSON logging to stdout with { sync: false }
-// In development, we can use pino-pretty for readability.
+// The user requested "nice colors and proper arrangement", so we default to pino-pretty.
+// We use the 'transport' option which runs pino-pretty in a worker thread, minimizing impact on the main event loop.
+// To force JSON logging (e.g. for external ingestion), set LOG_JSON=true in .env
 
-let logger;
+const usePretty = process.env.LOG_JSON !== 'true';
 
-if (process.env.NODE_ENV === 'production') {
-  logger = pino({
-    level: process.env.LOG_LEVEL || 'info',
-    timestamp: pino.stdTimeFunctions.isoTime,
-    formatters: {
-      level: (label) => {
-        return { level: label.toUpperCase() };
-      },
+const logger = pino({
+  level: process.env.LOG_LEVEL || 'info',
+  timestamp: pino.stdTimeFunctions.isoTime,
+  transport: usePretty
+    ? {
+        target: 'pino-pretty',
+        options: {
+          colorize: true,
+          translateTime: 'SYS:standard', // e.g. 2026-02-07 19:00:00
+          ignore: 'pid,hostname', // cleaner output
+          singleLine: false, // set to true if you want compact logs
+        },
+      }
+    : undefined, // undefined means default JSON output
+  formatters: {
+    level: (label) => {
+      return { level: label.toUpperCase() };
     },
-  }, pino.destination({ sync: false }));
-} else {
-  // Development: Use pino-pretty
-  // Note: For absolute best performance even in dev, pipe stdout to pino-pretty executable instead of using it in-process.
-  // But for convenience here, we'll keep it as a transport target or stream.
-  logger = pino({
-    level: process.env.LOG_LEVEL || 'info',
-    timestamp: pino.stdTimeFunctions.isoTime,
-    transport: {
-      target: 'pino-pretty',
-      options: {
-        colorize: true,
-        translateTime: 'SYS:standard',
-        ignore: 'pid,hostname',
-      },
-    },
-    formatters: {
-      level: (label) => {
-        return { level: label.toUpperCase() };
-      },
-    },
-  });
-}
+  },
+});
 
-// Asynchronously flush every 10 seconds to ensure logs aren't lost if the app crashes hard
-// (Only relevant for pino.destination({ sync: false }))
-if (process.env.NODE_ENV === 'production') {
+// If using basic JSON logging (not pretty), we can use async flushing for performance.
+// If using transport (pretty), buffering is handled by the transport worker.
+if (!usePretty && process.env.NODE_ENV === 'production') {
   setInterval(() => {
     logger.flush();
   }, 10000).unref();
