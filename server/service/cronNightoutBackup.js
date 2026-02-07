@@ -4,12 +4,13 @@ const cron = require('node-cron');
 const sequelize = require('../config/database');
 const NightoutLog = require('../models/NightoutLog'); // existing model (source)
 const NightoutLogBackup = require('../models/NightoutLogBackup'); // new model
+const logger = require('../utils/logger');
 
 const CRON_EXPR = process.env.NIGHTOUT_BACKUP_CRON_EXPR || '0 23 * * *'; // 23:00 daily
 const CRON_TZ = process.env.NODE_CRON_TZ || 'Asia/Kolkata';
 
 async function migrateNightoutLogs() {
-  console.log('cronNightoutBackup: migration started at', new Date().toISOString());
+  logger.info('cronNightoutBackup: migration started at', new Date().toISOString());
   try {
     // We do an insert of rows that are not already present in backup
     // uniqueness check: (CVUE Student Number + Last Punch Date)
@@ -39,9 +40,9 @@ async function migrateNightoutLogs() {
       await sequelize.query('DELETE FROM `NightoutLogs`', { transaction: tx });
     });
 
-    console.log('cronNightoutBackup: migration completed successfully at', new Date().toISOString());
+    logger.info('cronNightoutBackup: migration completed successfully at', new Date().toISOString());
   } catch (err) {
-    console.error('cronNightoutBackup: migration failed', err);
+    logger.error('cronNightoutBackup: migration failed', err);
     throw err;
   }
 }
@@ -49,21 +50,21 @@ async function migrateNightoutLogs() {
 let scheduledTask = null;
 function startNightoutBackupCron(scheduleExpr = CRON_EXPR) {
   if (scheduledTask) {
-    console.log('cronNightoutBackup: cron already started');
+    logger.info('cronNightoutBackup: cron already started');
     return scheduledTask;
   }
 
-  console.log(`cronNightoutBackup: scheduling nightly migration '${scheduleExpr}' timezone='${CRON_TZ}'`);
+  logger.info(`cronNightoutBackup: scheduling nightly migration '${scheduleExpr}' timezone='${CRON_TZ}'`);
   scheduledTask = cron.schedule(scheduleExpr, async () => {
     try {
       await migrateNightoutLogs();
     } catch (err) {
-      console.error('cronNightoutBackup: scheduled run error', err);
+      logger.error('cronNightoutBackup: scheduled run error', err);
     }
   }, { timezone: CRON_TZ });
 
   // run immediately once on startup if you want — comment out if not desired
-  // migrateNightoutLogs().catch(e => console.error('cronNightoutBackup: initial run error', e));
+  // migrateNightoutLogs().catch(e => logger.error('cronNightoutBackup: initial run error', e));
 
   return scheduledTask;
 }

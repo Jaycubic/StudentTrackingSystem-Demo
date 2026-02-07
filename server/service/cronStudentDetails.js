@@ -4,18 +4,19 @@ const sequelize = require('../config/database');
 const StudentData = require('../models/StudentData');
 const redis = require('redis');
 require('dotenv').config();
+const logger = require('../utils/logger');
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect();
 
 async function cacheStudentDetails(io) {
   try {
-    console.log('Caching student details...');
+    logger.info('Caching student details...');
 
     // Pagination settings
     const PAGE_SIZE = 100;
@@ -28,7 +29,7 @@ async function cacheStudentDetails(io) {
     const totalCount = { total: parseInt(totalCountResult.count) };
     await redisClient.setEx('totalStudentCount', 600, JSON.stringify(totalCount));
     io.emit('totalStudentCountUpdated', totalCount);
-    console.log('Cached totalStudentCount:', totalCount);
+    logger.info('Cached totalStudentCount:', totalCount);
 
     // Gender Batch Count
     const genderBatchCounts = await sequelize.query(
@@ -58,7 +59,7 @@ async function cacheStudentDetails(io) {
     const genderBatchData = { data: genderBatchResult, grandTotal: genderBatchGrandTotal };
     await redisClient.setEx('genderBatchCount', 600, JSON.stringify(genderBatchData));
     io.emit('genderBatchCountUpdated', genderBatchData);
-    console.log('Cached genderBatchCount:', { dataCount: genderBatchResult.length });
+    logger.info('Cached genderBatchCount:', { dataCount: genderBatchResult.length });
 
     // City Count (Full)
     const cityCounts = await sequelize.query(
@@ -75,7 +76,7 @@ async function cacheStudentDetails(io) {
     }));
     await redisClient.setEx('cityCount', 600, JSON.stringify(formattedCityCounts));
     io.emit('cityCountUpdated', formattedCityCounts);
-    console.log('Cached cityCount:', { count: formattedCityCounts.length });
+    logger.info('Cached cityCount:', { count: formattedCityCounts.length });
 
     // City with Highest Count
     const [highestCity] = await sequelize.query(
@@ -92,7 +93,7 @@ async function cacheStudentDetails(io) {
       : { homeTown: 'None', count: 0 };
     await redisClient.setEx('cityWithHighestCount', 600, JSON.stringify(highestCityData));
     io.emit('cityWithHighestCountUpdated', highestCityData);
-    console.log('Cached cityWithHighestCount:', highestCityData);
+    logger.info('Cached cityWithHighestCount:', highestCityData);
 
     // RC Count (Full)
     const rcCounts = await sequelize.query(
@@ -109,7 +110,7 @@ async function cacheStudentDetails(io) {
     }));
     await redisClient.setEx('rcCount', 600, JSON.stringify(formattedRCCounts));
     io.emit('rcCountUpdated', formattedRCCounts);
-    console.log('Cached rcCount:', { count: formattedRCCounts.length });
+    logger.info('Cached rcCount:', { count: formattedRCCounts.length });
 
     // RC Filled Count
     const [rcFilledResult] = await sequelize.query(
@@ -121,7 +122,7 @@ async function cacheStudentDetails(io) {
     const rcFilledCount = { total: parseInt(rcFilledResult.count) };
     await redisClient.setEx('rcFilledCount', 600, JSON.stringify(rcFilledCount));
     io.emit('rcFilledCountUpdated', rcFilledCount);
-    console.log('Cached rcFilledCount:', rcFilledCount);
+    logger.info('Cached rcFilledCount:', rcFilledCount);
 
     // IN-OUT Count
     const inOutCounts = await sequelize.query(
@@ -137,7 +138,7 @@ async function cacheStudentDetails(io) {
     }));
     await redisClient.setEx('inOutCount', 600, JSON.stringify(formattedInOutCounts));
     io.emit('inOutCountUpdated', formattedInOutCounts);
-    console.log('Cached inOutCount:', { count: formattedInOutCounts.length });
+    logger.info('Cached inOutCount:', { count: formattedInOutCounts.length });
 
     // IN-OUT Batch Count
     const inOutBatchCounts = await sequelize.query(
@@ -167,7 +168,7 @@ async function cacheStudentDetails(io) {
     const inOutBatchData = { data: inOutBatchResult, grandTotal: inOutBatchGrandTotal };
     await redisClient.setEx('inOutBatchCount', 600, JSON.stringify(inOutBatchData));
     io.emit('inOutBatchCountUpdated', inOutBatchData);
-    console.log('Cached inOutBatchCount:', { dataCount: inOutBatchResult.length });
+    logger.info('Cached inOutBatchCount:', { dataCount: inOutBatchResult.length });
 
     // Paginated Caching for Large Datasets
     const totalRows = totalCount.total;
@@ -200,7 +201,7 @@ async function cacheStudentDetails(io) {
         JSON.stringify(housingDetails)
       );
       io.emit('housingDetailsUpdated', { page, data: housingDetails });
-      console.log(`Cached housingDetails page ${page}:`, { count: housingDetails.length });
+      logger.info(`Cached housingDetails page ${page}:`, { count: housingDetails.length });
 
       // Parents Info
       const parentsInfo = await StudentData.findAll({
@@ -225,7 +226,7 @@ async function cacheStudentDetails(io) {
         JSON.stringify(parentsInfo)
       );
       io.emit('parentsInfoUpdated', { page, data: parentsInfo });
-      console.log(`Cached parentsInfo page ${page}:`, { count: parentsInfo.length });
+      logger.info(`Cached parentsInfo page ${page}:`, { count: parentsInfo.length });
 
       // Student Info
       const studentInfo = await StudentData.findAll({
@@ -251,7 +252,7 @@ async function cacheStudentDetails(io) {
         JSON.stringify(studentInfo)
       );
       io.emit('studentInfoUpdated', { page, data: studentInfo });
-      console.log(`Cached studentInfo page ${page}:`, { count: studentInfo.length });
+      logger.info(`Cached studentInfo page ${page}:`, { count: studentInfo.length });
 
       // Tracking Info
       const trackingInfo = await StudentData.findAll({
@@ -275,7 +276,7 @@ async function cacheStudentDetails(io) {
         JSON.stringify(trackingInfo)
       );
       io.emit('trackingInfoUpdated', { page, data: trackingInfo });
-      console.log(`Cached trackingInfo page ${page}:`, { count: trackingInfo.length });
+      logger.info(`Cached trackingInfo page ${page}:`, { count: trackingInfo.length });
 
       // All Students
       const allStudents = await StudentData.findAll({
@@ -289,20 +290,20 @@ async function cacheStudentDetails(io) {
         JSON.stringify(allStudents)
       );
       io.emit('allStudentsUpdated', { page, data: allStudents });
-      console.log(`Cached allStudents page ${page}:`, { count: allStudents.length });
+      logger.info(`Cached allStudents page ${page}:`, { count: allStudents.length });
     }
 
     // Store total pages for pagination
     await redisClient.setEx('totalPages', 600, JSON.stringify(totalPages));
-    console.log('Cached totalPages:', totalPages);
+    logger.info('Cached totalPages:', totalPages);
 
   } catch (error) {
-    console.error('Error in cacheStudentDetails:', error);
+    logger.error('Error in cacheStudentDetails:', error);
   }
 }
 
 function startCronJob(io) {
-  console.log('Cron job started: Caching student details every 5 minutes.');
+  logger.info('Cron job started: Caching student details every 5 minutes.');
   cron.schedule('*/5 * * * *', () => cacheStudentDetails(io));
   cacheStudentDetails(io); // Run immediately on start
 }

@@ -2,6 +2,7 @@
 require('dotenv').config();
 const cron = require('node-cron');
 const sequelize = require('../config/database');
+const logger = require('../utils/logger');
 
 // Default cron expression: every 1 minute during 02:00 - 06:59 (Asia/Kolkata)
 const CRON_EXPR = process.env.NIGHTOUT_REPORT_CLEANUP_CRON_EXPR || '*/1 2-6 * * *';
@@ -30,7 +31,7 @@ async function cleanupOldNightoutReports() {
   // Condition: parsed date is <= (today - 2 days) => will delete records that are two days old or older
   const condition = `(${parsedDateExpr}) <= ${cutoffSql}`;
 
-  console.log(`[cronNightoutReportCleanup] checking deletions at ${new Date().toISOString()} with condition: return_date <= (today - 2 days)`);
+  logger.info(`[cronNightoutReportCleanup] checking deletions at ${new Date().toISOString()} with condition: return_date <= (today - 2 days)`);
 
   try {
     await sequelize.transaction(async (tx) => {
@@ -39,7 +40,7 @@ async function cleanupOldNightoutReports() {
       const [updateResult] = await sequelize.query(updateSql, { transaction: tx });
       const updatedCnt = updateResult ? (updateResult.affectedRows || 0) : 0;
       if (updatedCnt > 0) {
-        console.log(`[cronNightoutReportCleanup] Updated ${updatedCnt} records with NULL Return Date to use Departure Date.`);
+        logger.info(`[cronNightoutReportCleanup] Updated ${updatedCnt} records with NULL Return Date to use Departure Date.`);
       }
 
       // Then, count how many will be deleted
@@ -50,11 +51,11 @@ async function cleanupOldNightoutReports() {
       const cnt = (countResult && countResult[0] && countResult[0].cnt) ? parseInt(countResult[0].cnt, 10) : 0;
 
       if (!cnt || cnt === 0) {
-        console.log(`[cronNightoutReportCleanup] No rows to delete (no records with return_date <= (today - 2 days)).`);
+        logger.info(`[cronNightoutReportCleanup] No rows to delete (no records with return_date <= (today - 2 days)).`);
         return;
       }
 
-      console.log(`[cronNightoutReportCleanup] will delete ${cnt} rows with return_date <= (today - 2 days) — archiving then removing`);
+      logger.info(`[cronNightoutReportCleanup] will delete ${cnt} rows with return_date <= (today - 2 days) — archiving then removing`);
 
       const insertSql = `
         INSERT INTO \`nightout_report_archive\` (
@@ -74,27 +75,27 @@ async function cleanupOldNightoutReports() {
       const deleteSql = `DELETE FROM \`nightout_report\` WHERE ${condition};`;
       await sequelize.query(deleteSql, { transaction: tx });
 
-      console.log(`[cronNightoutReportCleanup] archived and deleted ${cnt} rows where return_date <= (today - 2 days) (transaction committed).`);
+      logger.info(`[cronNightoutReportCleanup] archived and deleted ${cnt} rows where return_date <= (today - 2 days) (transaction committed).`);
     });
 
   } catch (err) {
-    console.error('[cronNightoutReportCleanup] error during cleanup', err);
+    logger.error('[cronNightoutReportCleanup] error during cleanup', err);
   }
 }
 
 let scheduledTask = null;
 function startNightoutReportCleanup(scheduleExpr = CRON_EXPR) {
   if (scheduledTask) {
-    console.log('cronNightoutReportCleanup: already started');
+    logger.info('cronNightoutReportCleanup: already started');
     return scheduledTask;
   }
 
-  console.log(`cronNightoutReportCleanup: scheduling cleanup '${scheduleExpr}' timezone='${CRON_TZ}' (deleting where return_date <= (today - 2 days)).`);
+  logger.info(`cronNightoutReportCleanup: scheduling cleanup '${scheduleExpr}' timezone='${CRON_TZ}' (deleting where return_date <= (today - 2 days)).`);
   scheduledTask = cron.schedule(scheduleExpr, async () => {
     try {
       await cleanupOldNightoutReports();
     } catch (err) {
-      console.error('cronNightoutReportCleanup: scheduled run error', err);
+      logger.error('cronNightoutReportCleanup: scheduled run error', err);
     }
   }, { timezone: CRON_TZ });
 

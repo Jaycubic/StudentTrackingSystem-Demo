@@ -4,17 +4,18 @@ require('dotenv').config();
 const { Op } = require('sequelize');
 const EmailLog = require('../models/EmailLog');
 const sequelize = require('../config/database');
+const logger = require('../utils/logger');
 
 let deduplicatorRunning = false;
 
 async function startEmailLogDeduplicator() {
   if (deduplicatorRunning) return;
   deduplicatorRunning = true;
-  console.log('cronEmailLogDeduplicator: starting deduplicator monitor (poll every 5s)');
+  logger.info('cronEmailLogDeduplicator: starting deduplicator monitor (poll every 5s)');
 
   async function pollOnce() {
     if (await EmailLog.count() === 0) {
-      console.log('cronEmailLogDeduplicator: no records in EmailLogs, resting');
+      logger.info('cronEmailLogDeduplicator: no records in EmailLogs, resting');
       return;
     }
     try {
@@ -31,17 +32,17 @@ async function startEmailLogDeduplicator() {
       });
 
       if (duplicates.length === 0) {
-        console.log('cronEmailLogDeduplicator: no duplicates found, resting');
+        logger.info('cronEmailLogDeduplicator: no duplicates found, resting');
         return;
       }
 
-      console.log(`cronEmailLogDeduplicator: found ${duplicates.length} CVUE+sent_at groups with duplicates`);
+      logger.info(`cronEmailLogDeduplicator: found ${duplicates.length} CVUE+sent_at groups with duplicates`);
 
       for (const dup of duplicates) {
         const cvue = dup.cvue;
         const sentAt = dup.sentAt;
         const count = dup.count;
-        console.log(`cronEmailLogDeduplicator: processing duplicates for cvue ${cvue} sentAt ${sentAt} (count: ${count})`);
+        logger.info(`cronEmailLogDeduplicator: processing duplicates for cvue ${cvue} sentAt ${sentAt} (count: ${count})`);
 
         // Fetch all records for this CVUE + sentAt, ordered by id DESC to keep the highest id
         const records = await EmailLog.findAll({
@@ -61,11 +62,11 @@ async function startEmailLogDeduplicator() {
             }
           });
 
-          console.log(`cronEmailLogDeduplicator: removed ${toDelete.length} duplicates for cvue ${cvue} sentAt ${sentAt}, kept id ${toKeep.id}`);
+          logger.info(`cronEmailLogDeduplicator: removed ${toDelete.length} duplicates for cvue ${cvue} sentAt ${sentAt}, kept id ${toKeep.id}`);
         }
       }
     } catch (err) {
-      console.error('cronEmailLogDeduplicator: poll error', err);
+      logger.error('cronEmailLogDeduplicator: poll error', err);
     }
   }
 
@@ -74,7 +75,7 @@ async function startEmailLogDeduplicator() {
 
   // Schedule repeated polling every 5 seconds
   setInterval(() => {
-    pollOnce().catch(e => console.error('cronEmailLogDeduplicator: scheduled poll failed', e));
+    pollOnce().catch(e => logger.error('cronEmailLogDeduplicator: scheduled poll failed', e));
   }, 5000);
 }
 
@@ -87,13 +88,13 @@ module.exports = {
 if (require.main === module) {
   // Global error logging to ensure errors are printed
   process.on('uncaughtException', (err) => {
-    console.error('cronEmailLogDeduplicator: uncaughtException', err);
+    logger.error('cronEmailLogDeduplicator: uncaughtException', err);
   });
   process.on('unhandledRejection', (reason) => {
-    console.error('cronEmailLogDeduplicator: unhandledRejection', reason);
+    logger.error('cronEmailLogDeduplicator: unhandledRejection', reason);
   });
 
-  console.log('cronEmailLogDeduplicator: running as script — starting deduplicator');
+  logger.info('cronEmailLogDeduplicator: running as script — starting deduplicator');
   // Start the deduplicator (runs immediately and then polls)
-  startEmailLogDeduplicator().catch(e => console.error('cronEmailLogDeduplicator: failed to start', e));
+  startEmailLogDeduplicator().catch(e => logger.error('cronEmailLogDeduplicator: failed to start', e));
 }

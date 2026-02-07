@@ -5,18 +5,19 @@ const StudentData = require('../models/StudentData');
 const FlaggedStudent = require('../models/FlaggedStudent');
 const redis = require('redis');
 require('dotenv').config();
+const logger = require('../utils/logger');
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect();
 
 async function flagStudents() {
   try {
-    console.log('Flagging students...');
+    logger.info('Flagging students...');
 
     // Pagination settings
     const PAGE_SIZE = 100;
@@ -50,7 +51,7 @@ async function flagStudents() {
           // Update existing unresolved flag
           latestFlagged.noOfDays = student.NoOfDays;
           await latestFlagged.save();
-          console.log(`Updated flagged student: ${student.StudentCvueNo} with days: ${student.NoOfDays}`);
+          logger.info(`Updated flagged student: ${student.StudentCvueNo} with days: ${student.NoOfDays}`);
         } else {
           // Insert new flag
           await FlaggedStudent.create({
@@ -62,7 +63,7 @@ async function flagStudents() {
             comment: null,
             status: 1,
           });
-          console.log(`Inserted new flagged student: ${student.StudentCvueNo}`);
+          logger.info(`Inserted new flagged student: ${student.StudentCvueNo}`);
         }
       }
 
@@ -74,15 +75,15 @@ async function flagStudents() {
 
     // Reset cursor after full scan
     await redisClient.del(CURSOR_KEY);
-    console.log('Flagging completed and cursor reset.');
+    logger.info('Flagging completed and cursor reset.');
 
   } catch (error) {
-    console.error('Error in flagStudents:', error);
+    logger.error('Error in flagStudents:', error);
   }
 }
 
 function startFlagCron() {
-  console.log('Flag cron started: Running immediately and scheduling for midnight IST.');
+  logger.info('Flag cron started: Running immediately and scheduling for midnight IST.');
   flagStudents(); // Run immediately on start/restart
   cron.schedule('0 0 * * *', () => flagStudents(), {
     scheduled: true,

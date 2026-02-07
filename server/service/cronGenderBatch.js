@@ -1,13 +1,14 @@
 const { QueryTypes } = require("sequelize");
 const sequelize = require("../config/database");
 const redis = require("redis");
+const logger = require('../utils/logger');
 require("dotenv").config();
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
-redisClient.on("error", (err) => console.error("Redis Client Error:", err));
+redisClient.on("error", (err) => logger.error("Redis Client Error:", err));
 redisClient.connect();
 
 async function cacheGenderBatchData() {
@@ -54,10 +55,10 @@ async function cacheGenderBatchData() {
 
     const genderBatchData = { data: result, grandTotal };
     await redisClient.setEx("genderBatchCount", 600, JSON.stringify(genderBatchData));
-    console.log("Cached genderBatchCount:", { dataCount: result.length, grandTotal });
+    logger.info("Cached genderBatchCount:", { dataCount: result.length, grandTotal });
     return { totalStudentCount: totalCount, genderBatchCount: genderBatchData };
   } catch (error) {
-    console.error("Error in cacheGenderBatchData:", error);
+    logger.error("Error in cacheGenderBatchData:", error);
   }
 }
 

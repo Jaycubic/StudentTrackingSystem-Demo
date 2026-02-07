@@ -1,15 +1,17 @@
+// service/cronCityRC.js
 const cron = require('node-cron');
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const redis = require('redis');
 require('dotenv').config();
+const logger = require('../utils/logger');
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect();
 
 async function cacheCityRCData() {
@@ -25,7 +27,7 @@ async function cacheCityRCData() {
     );
 
     if (!cityCounts.length) {
-      console.warn('No data for getCityCount. Check for NULL values in HomeTown.');
+      logger.warn('No data for getCityCount. Check for NULL values in HomeTown.');
     }
 
     const formattedCityCounts = cityCounts.map((item) => ({
@@ -33,7 +35,7 @@ async function cacheCityRCData() {
       count: parseInt(item.count),
     }));
     await redisClient.setEx('cityCount', 600, JSON.stringify(formattedCityCounts));
-    console.log('Cached cityCount:', { count: formattedCityCounts.length });
+    logger.info('Cached cityCount:', { count: formattedCityCounts.length });
 
     // City with highest count
     const [city] = await sequelize.query(
@@ -50,7 +52,7 @@ async function cacheCityRCData() {
       ? { homeTown: city.HomeTown || 'Unknown', count: parseInt(city.count) }
       : { homeTown: 'None', count: 0 };
     await redisClient.setEx('cityWithHighestCount', 600, JSON.stringify(highestCity));
-    console.log('Cached cityWithHighestCount:', highestCity);
+    logger.info('Cached cityWithHighestCount:', highestCity);
 
     // RC count (without pagination for cache)
     const rcCounts = await sequelize.query(
@@ -63,7 +65,7 @@ async function cacheCityRCData() {
     );
 
     if (!rcCounts.length) {
-      console.warn('No data for getRCCount. Check for NULL values in RC Name.');
+      logger.warn('No data for getRCCount. Check for NULL values in RC Name.');
     }
 
     const formattedRCCounts = rcCounts.map((item) => ({
@@ -71,7 +73,7 @@ async function cacheCityRCData() {
       count: parseInt(item.count),
     }));
     await redisClient.setEx('rcCount', 600, JSON.stringify(formattedRCCounts));
-    console.log('Cached rcCount:', { count: formattedRCCounts.length });
+    logger.info('Cached rcCount:', { count: formattedRCCounts.length });
 
     // RC filled count
     const [rcFilledResult] = await sequelize.query(
@@ -82,14 +84,14 @@ async function cacheCityRCData() {
     );
     const rcFilledCount = { total: parseInt(rcFilledResult.count) };
     await redisClient.setEx('rcFilledCount', 600, JSON.stringify(rcFilledCount));
-    console.log('Cached rcFilledCount:', rcFilledCount);
+    logger.info('Cached rcFilledCount:', rcFilledCount);
   } catch (error) {
-    console.error('Error in cacheCityRCData:', error);
+    logger.error('Error in cacheCityRCData:', error);
   }
 }
 
 function startCronJob() {
-  console.log('Cron job started: Caching city and RC data every 5 minutes.');
+  logger.info('Cron job started: Caching city and RC data every 5 minutes.');
   cron.schedule('*/5 * * * *', cacheCityRCData);
   cacheCityRCData(); // Run immediately on start
 }

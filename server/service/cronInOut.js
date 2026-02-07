@@ -3,13 +3,14 @@ const sequelize = require('../config/database');
 const redis = require('redis');
 const { spawn } = require('child_process');
 require('dotenv').config();
+const logger = require('../utils/logger');
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect();
 
 async function cacheInOutData() {
@@ -24,7 +25,7 @@ async function cacheInOutData() {
     );
 
     if (!inOutCounts.length) {
-      console.warn('No data for getInOutCount. Check for NULL values in IN-OUT.');
+      logger.warn('No data for getInOutCount. Check for NULL values in IN-OUT.');
     }
 
     const statusCounts = {
@@ -44,7 +45,7 @@ async function cacheInOutData() {
       count,
     }));
     await redisClient.setEx('inOutCount', 600, JSON.stringify(formattedInOutCounts));
-    console.log('Cached inOutCount:', { count: formattedInOutCounts.length });
+    logger.info('Cached inOutCount:', { count: formattedInOutCounts.length });
 
     // IN-OUT batch count
     const rawCounts = await sequelize.query(
@@ -57,7 +58,7 @@ async function cacheInOutData() {
     );
 
     if (!rawCounts.length) {
-      console.warn('No data for getInOutBatchCount. Check for NULL values in Batch or IN-OUT.');
+      logger.warn('No data for getInOutBatchCount. Check for NULL values in Batch or IN-OUT.');
     }
 
     const batches = [...new Set(rawCounts.map((item) => item.Batch))];
@@ -89,11 +90,11 @@ async function cacheInOutData() {
 
     const inOutBatchData = { data: result, grandTotal };
     await redisClient.setEx('inOutBatchCount', 600, JSON.stringify(inOutBatchData));
-    console.log('Cached inOutBatchCount:', { dataCount: result.length, grandTotal });
+    logger.info('Cached inOutBatchCount:', { dataCount: result.length, grandTotal });
 
     return { inOutCount: formattedInOutCounts, inOutBatchCount: inOutBatchData };
   } catch (error) {
-    console.error('Error in cacheInOutData:', error);
+    logger.error('Error in cacheInOutData:', error);
   }
 }
 

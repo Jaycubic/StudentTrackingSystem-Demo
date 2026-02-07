@@ -9,6 +9,7 @@ const StudentData = require('../models/StudentData');
 const NightoutLog = require('../models/NightoutLog');
 const sequelize = require('../config/database');
 const { getIo } = require('../socket'); // safe to call; will throw if socket not init
+const logger = require('../utils/logger');
 const dayjs = (() => {
   try { return require('dayjs'); } catch (e) { return null; }
 })();
@@ -49,7 +50,7 @@ function previousDayDate(reference = null) {
       const nowIst = dayjs().tz(DEFAULT_CRON_TZ);
       return nowIst.subtract(1, 'day').startOf('day').toDate();
     } catch (e) {
-      console.warn('cronNightoutVerifier: previousDayDate dayjs.tz failed, falling back to server-local calc', e);
+      logger.warn('cronNightoutVerifier: previousDayDate dayjs.tz failed, falling back to server-local calc', e);
       const now = new Date();
       return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     }
@@ -176,7 +177,7 @@ async function verifyNightoutLogsForDay() {
     });
 
     if (!Array.isArray(candidates) || candidates.length === 0) {
-      console.log(`cronNightoutVerifier: No candidates to verify for ${targetDateStr}`);
+      logger.info(`cronNightoutVerifier: No candidates to verify for ${targetDateStr}`);
       return;
     }
 
@@ -185,13 +186,13 @@ async function verifyNightoutLogsForDay() {
       try {
         const cvue = nlog.cvueStudentNumber || nlog['CVUE Student Number'] || null;
         if (!cvue) {
-          console.warn(`cronNightoutVerifier: Skipping log ${nlog.id} with missing CVUE`);
+          logger.warn(`cronNightoutVerifier: Skipping log ${nlog.id} with missing CVUE`);
           continue;
         }
 
         const student = await StudentData.findOne({ where: { StudentCvueNo: cvue }, raw: true });
         if (!student) {
-          console.warn(`cronNightoutVerifier: No student found for CVUE ${cvue}, skipping log ${nlog.id}`);
+          logger.warn(`cronNightoutVerifier: No student found for CVUE ${cvue}, skipping log ${nlog.id}`);
           continue;
         }
 
@@ -200,7 +201,7 @@ async function verifyNightoutLogsForDay() {
 
         const currentLastPunch = student.LastPunchDate || student['Last Punch Date'] || null;
         if (!currentLastPunch) {
-          console.warn(`cronNightoutVerifier: No LastPunchDate for CVUE ${cvue}, skipping log ${nlog.id}`);
+          logger.warn(`cronNightoutVerifier: No LastPunchDate for CVUE ${cvue}, skipping log ${nlog.id}`);
           continue;
         }
 
@@ -227,24 +228,24 @@ async function verifyNightoutLogsForDay() {
           }
 
           removedCount++;
-          console.log(`cronNightoutVerifier: Removed false positive log ${nlog.id} for CVUE ${cvue} (late IN punch at ${currentLastPunch} in window ${lateWindowStart.toISOString()} to ${nextStartDate.toISOString()})`);
+          logger.info(`cronNightoutVerifier: Removed false positive log ${nlog.id} for CVUE ${cvue} (late IN punch at ${currentLastPunch} in window ${lateWindowStart.toISOString()} to ${nextStartDate.toISOString()})`);
         } else {
           // Conditions 2 & 3: KEEP the log (punch after midnight or earlier in day or not IN)
-          console.log(`cronNightoutVerifier: Kept log ${nlog.id} for CVUE ${cvue} (punch at ${currentLastPunch} outside late window or status not IN: ${normalizedCurrent})`);
+          logger.info(`cronNightoutVerifier: Kept log ${nlog.id} for CVUE ${cvue} (punch at ${currentLastPunch} outside late window or status not IN: ${normalizedCurrent})`);
         }
       } catch (inner) {
-        console.error(`cronNightoutVerifier: Error processing log ${nlog.id}`, inner);
+        logger.error(`cronNightoutVerifier: Error processing log ${nlog.id}`, inner);
       }
     }
 
-    console.log(`cronNightoutVerifier: Verification complete for ${targetDateStr}. Removed ${removedCount} false positives out of ${candidates.length} candidates.`);
+    logger.info(`cronNightoutVerifier: Verification complete for ${targetDateStr}. Removed ${removedCount} false positives out of ${candidates.length} candidates.`);
   } catch (err) {
-    console.error('cronNightoutVerifier: Job error', err);
+    logger.error('cronNightoutVerifier: Job error', err);
   }
 }
 
 function startNightoutVerifierCron(scheduleExpr = VERIFIER_SCHEDULE_EXPR) {
-  console.log(`cronNightoutVerifier: scheduling verifier job every minute from 00:00-00:09 with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
+  logger.info(`cronNightoutVerifier: scheduling verifier job every minute from 00:00-00:09 with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
   // Schedule repeating job every minute from 00:00 to 00:09
   cron.schedule(scheduleExpr, async () => {
@@ -267,15 +268,15 @@ module.exports = {
 if (require.main === module) {
   // Global error logging to ensure errors are printed
   process.on('uncaughtException', (err) => {
-    console.error('cronNightoutVerifier: uncaughtException', err);
+    logger.error('cronNightoutVerifier: uncaughtException', err);
   });
   process.on('unhandledRejection', (reason) => {
-    console.error('cronNightoutVerifier: unhandledRejection', reason);
+    logger.error('cronNightoutVerifier: unhandledRejection', reason);
   });
 
   // We pass the schedule expression here as well so running directly also uses 00:00-00:09.
   const scheduleExpr = VERIFIER_SCHEDULE_EXPR;
-  console.log(`cronNightoutVerifier: running as script — starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
+  logger.info(`cronNightoutVerifier: running as script — starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
 
   // Start the cron (this will run the job immediately if within schedule, but for testing, call runNow)
   startNightoutVerifierCron(scheduleExpr);

@@ -10,6 +10,7 @@ const StudentData = require('../models/StudentData');
 const NightoutLog = require('../models/NightoutLog');
 const sequelize = require('../config/database');
 const { getIo } = require('../socket'); // safe to call; will throw if socket not init
+const logger = require('../utils/logger');
 const dayjs = (() => {
   try { return require('dayjs'); } catch (e) { return null; }
 })();
@@ -32,8 +33,8 @@ const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.en
 const REDIS_PASS = process.env.REDIS_PASSWORD || undefined;
 const REDIS_PROCESSED_SET = 'nightout:processed';
 const redisClient = redis.createClient({ url: REDIS_URL, password: REDIS_PASS || undefined });
-redisClient.on('error', (err) => console.error('cronNightout: Redis error', err));
-redisClient.connect().catch((e) => console.warn('cronNightout: Failed to connect to redis at startup', e));
+redisClient.on('error', (err) => logger.error('cronNightout: Redis error', err));
+redisClient.connect().catch((e) => logger.warn('cronNightout: Failed to connect to redis at startup', e));
 const UPDATE_WINDOW_MINUTES = parseInt(process.env.NIGHTOUT_UPDATE_WINDOW_MINUTES || '10', 10);
 const UPDATE_POLL_SECONDS = parseInt(process.env.NIGHTOUT_UPDATE_POLL_SECONDS || '30', 10);
 // Batching size for scanning StudentData table to ensure we iterate all matching rows
@@ -76,7 +77,7 @@ function previousDayDate(reference = null) {
       const nowIst = dayjs().tz(DEFAULT_CRON_TZ);
       return nowIst.subtract(1, 'day').startOf('day').toDate();
     } catch (e) {
-      console.warn('cronNightout: previousDayDate dayjs.tz failed, falling back to server-local calc', e);
+      logger.warn('cronNightout: previousDayDate dayjs.tz failed, falling back to server-local calc', e);
       const now = new Date();
       return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     }
@@ -135,9 +136,9 @@ async function sendReportEmail(report, targetDateStr) {
       text: report
     };
     await transporter.sendMail(mailOptions);
-    console.log('cronNightout: Report email sent successfully');
+    logger.info('cronNightout: Report email sent successfully');
   } catch (e) {
-    console.error('cronNightout: Failed to send report email', e);
+    logger.error('cronNightout: Failed to send report email', e);
   }
 }
 async function processFlaggedStudentsForDay(targetDate) {
@@ -212,7 +213,7 @@ async function processFlaggedStudentsForDay(targetDate) {
       }
       if (scanNum === 1) totalOut = currentTotalOut;
     } catch (err) {
-      console.error(`cronNightout: Failed to fetch total OUT records for scan ${scanNum}`, err);
+      logger.error(`cronNightout: Failed to fetch total OUT records for scan ${scanNum}`, err);
       // Continue with 0, but record error
     }
     const result = { totalOut: currentTotalOut, checked: 0, inserted: 0, skipped: 0, duplicates: 0, errors: [], skippedDetails: [] };
@@ -246,7 +247,7 @@ async function processFlaggedStudentsForDay(targetDate) {
               const reason = 'missing_cvue';
               result.skipped++;
               result.skippedDetails.push({ cvue: null, reason, studentName: student.StudentName || null });
-              console.log(`cronNightout: skipped (no CVUE) studentName='${student.StudentName || '(no-name)'}' reason=${reason}`);
+              logger.info(`cronNightout: skipped (no CVUE) studentName='${student.StudentName || '(no-name)'}' reason=${reason}`);
               continue;
             }
             // Normalize IN-OUT
@@ -256,7 +257,7 @@ async function processFlaggedStudentsForDay(targetDate) {
               const reason = `not_OUT (INOUT='${String(inoutVal)}')`;
               result.skipped++;
               result.skippedDetails.push({ cvue, reason });
-              console.log(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
+              logger.info(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
               continue;
             }
             // Check if student has a valid nightout_report that covers the target date
@@ -325,13 +326,13 @@ async function processFlaggedStudentsForDay(targetDate) {
                   const reason = `valid_nightout_request_from_${r.departureDate}_to_${r.returnDate}`;
                   result.skipped++;
                   result.skippedDetails.push({ cvue, reason, departureDate: r.departureDate, returnDate: r.returnDate });
-                  console.log(`cronNightout: skipped cvue=${cvue} - valid permission from ${r.departureDate} to ${r.returnDate} (parsed ${departureDateLabel} <= ${targetDateStr} <= ${returnDateLabel})`);
+                  logger.info(`cronNightout: skipped cvue=${cvue} - valid permission from ${r.departureDate} to ${r.returnDate} (parsed ${departureDateLabel} <= ${targetDateStr} <= ${returnDateLabel})`);
                   break; // No need to check further reports
                 }
               }
             } catch (e) {
               result.errors.push(`NightoutReport fetch failed for CVUE ${cvue}: ${e.message || e}`);
-              console.error('cronNightout: NightoutReport error for cvue=', cvue, e);
+              logger.error('cronNightout: NightoutReport error for cvue=', cvue, e);
               continue;
             }
             if (hasValidNightoutRequest) {
@@ -348,14 +349,14 @@ async function processFlaggedStudentsForDay(targetDate) {
               });
             } catch (fetchErr) {
               result.errors.push(`Re-fetch failed for CVUE ${cvue}: ${fetchErr.message || fetchErr}`);
-              console.error('cronNightout: Re-fetch error for cvue=', cvue, fetchErr);
+              logger.error('cronNightout: Re-fetch error for cvue=', cvue, fetchErr);
               continue;
             }
             if (!currentStudent) {
               const reason = 'row_missing_on_recheck';
               result.skipped++;
               result.skippedDetails.push({ cvue, reason });
-              console.log(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
+              logger.info(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
               continue;
             }
             const currentInoutVal = currentStudent.INOUT || currentStudent['IN-OUT'] || null;
@@ -369,14 +370,14 @@ async function processFlaggedStudentsForDay(targetDate) {
               const reason = 'late_punch_in';
               result.skipped++;
               result.skippedDetails.push({ cvue, reason, lastPunch: currentLastPunch });
-              console.log(`cronNightout: skipped cvue=${cvue} late IN punch at ${currentLastPunch}`);
+              logger.info(`cronNightout: skipped cvue=${cvue} late IN punch at ${currentLastPunch}`);
               continue;
             }
             if (normalizedCurrent !== 'OUT' || currentLastPunchDate < startDate || currentLastPunchDate >= nextStartDate) {
               const reason = normalizedCurrent !== 'OUT' ? `now_IN` : 'lastPunch_outside_window';
               result.skipped++;
               result.skippedDetails.push({ cvue, reason });
-              console.log(`cronNightout: skipped cvue=${cvue} on re-check: ${reason} (inout='${normalizedCurrent}', lastPunch=${currentLastPunch})`);
+              logger.info(`cronNightout: skipped cvue=${cvue} on re-check: ${reason} (inout='${normalizedCurrent}', lastPunch=${currentLastPunch})`);
               continue;
             }
             // Check if updated recently (not stale)
@@ -385,7 +386,7 @@ async function processFlaggedStudentsForDay(targetDate) {
               const reason = `recent_update`;
               result.skipped++;
               result.skippedDetails.push({ cvue, reason, updatedAt: updatedAt.toISOString() });
-              console.log(`cronNightout: skipped cvue=${cvue} recent update at ${updatedAt.toISOString()} (within ${NIGHTOUT_FLAG_BUFFER_MINUTES} min buffer)`);
+              logger.info(`cronNightout: skipped cvue=${cvue} recent update at ${updatedAt.toISOString()} (within ${NIGHTOUT_FLAG_BUFFER_MINUTES} min buffer)`);
               continue;
             }
             // Re-check passed: update student with current data and proceed
@@ -407,7 +408,7 @@ async function processFlaggedStudentsForDay(targetDate) {
                 const members = await redisClient.sMembers(REDIS_PROCESSED_SET);
                 isMember = members.includes(pkey);
               } catch (err) {
-                console.warn('cronNightout: Redis processed check failed, continuing without dedupe check', err);
+                logger.warn('cronNightout: Redis processed check failed, continuing without dedupe check', err);
                 isMember = false;
               }
             }
@@ -415,7 +416,7 @@ async function processFlaggedStudentsForDay(targetDate) {
               const reason = 'redis_dedup';
               result.duplicates++;
               result.skippedDetails.push({ cvue, reason });
-              console.log(`cronNightout: duplicate (redis) cvue=${cvue} reason=${reason}`);
+              logger.info(`cronNightout: duplicate (redis) cvue=${cvue} reason=${reason}`);
               continue;
             }
             // dedupe by checking NightoutLog existence
@@ -435,7 +436,7 @@ async function processFlaggedStudentsForDay(targetDate) {
             } catch (e) {
               // DB check error: record and skip this student to avoid double-inserts
               result.errors.push(`NightoutLog.findOne failed for CVUE ${cvue}: ${e.message || e}`);
-              console.error('cronNightout: NightoutLog.findOne error for cvue=', cvue, e);
+              logger.error('cronNightout: NightoutLog.findOne error for cvue=', cvue, e);
               continue;
             }
             if (exists) {
@@ -443,7 +444,7 @@ async function processFlaggedStudentsForDay(targetDate) {
               const reason = 'nightoutlog_exists';
               result.duplicates++;
               result.skippedDetails.push({ cvue, reason });
-              console.log(`cronNightout: duplicate (NightoutLog) cvue=${cvue} reason=${reason}`);
+              logger.info(`cronNightout: duplicate (NightoutLog) cvue=${cvue} reason=${reason}`);
               continue;
             }
             // prepare payload
@@ -469,11 +470,11 @@ async function processFlaggedStudentsForDay(targetDate) {
               });
             } catch (e) {
               result.errors.push(`DB insert failed for CVUE ${cvue}: ${e.message || e}`);
-              console.error('cronNightout: DB insert failed for cvue=', cvue, e);
+              logger.error('cronNightout: DB insert failed for cvue=', cvue, e);
               continue;
             }
             // mark processed in redis
-            try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) { console.warn('cronNightout: sAdd failed', e); }
+            try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) { logger.warn('cronNightout: sAdd failed', e); }
             // emit socket event if available
             try {
               const io = getIo();
@@ -483,7 +484,7 @@ async function processFlaggedStudentsForDay(targetDate) {
             }
             result.inserted++;
           } catch (errRow) {
-            console.error('cronNightout: error processing student', errRow);
+            logger.error('cronNightout: error processing student', errRow);
             result.errors.push(String(errRow));
           }
         } // end for each student in batch
@@ -491,7 +492,7 @@ async function processFlaggedStudentsForDay(targetDate) {
         offset += students.length;
       } // end while (batches)
     } catch (err) {
-      console.error('cronNightout: main error', err);
+      logger.error('cronNightout: main error', err);
       result.errors.push(String(err));
     }
     scanResults.push(result);
@@ -513,9 +514,9 @@ async function processFlaggedStudentsForDay(targetDate) {
     };
     const filename = path.resolve(__dirname, `nightout_report_${targetDateStr}_${Date.now()}.txt`);
     await fs.writeFile(filename, JSON.stringify(out, null, 2), 'utf8');
-    console.log(`cronNightout: saved report to ${filename}`);
+    logger.info(`cronNightout: saved report to ${filename}`);
   } catch (e) {
-    console.error('cronNightout: failed to write report file', e);
+    logger.error('cronNightout: failed to write report file', e);
   }
   // For compatibility, return the scanResults
   return scanResults;
@@ -524,7 +525,9 @@ let monitorRunning = false;
 async function startNightoutUpdateMonitor() {
   if (monitorRunning) return;
   monitorRunning = true;
-  console.log(`cronNightout: starting monitor (window=${UPDATE_WINDOW_MINUTES}m, poll=${UPDATE_POLL_SECONDS}s)`);
+  if (monitorRunning) return;
+  monitorRunning = true;
+  logger.info(`cronNightout: starting monitor (window=${UPDATE_WINDOW_MINUTES}m, poll=${UPDATE_POLL_SECONDS}s)`);
   async function pollOnce() {
     try {
       const now = new Date();
@@ -556,40 +559,40 @@ async function startNightoutUpdateMonitor() {
                 await nlog.destroy({ transaction: tx });
               });
             } catch (e) {
-              console.warn(`cronNightout: failed to remove NightoutLog id=${nlog.id}`, e);
+              logger.warn(`cronNightout: failed to remove NightoutLog id=${nlog.id}`, e);
               continue;
             }
             try {
               const io = getIo();
               io.emit('nightoutRemoved', { nightoutId: nlog.id, cvue, previousInOut: prev, action: 'removed' });
             } catch (e) { /* ignore socket errors */ }
-            console.log(`cronNightout: NightoutLog id=${nlog.id} cvue=${cvue} removed (was ${prev})`);
+            logger.info(`cronNightout: NightoutLog id=${nlog.id} cvue=${cvue} removed (was ${prev})`);
           }
         } catch (inner) {
-          console.error('cronNightout: monitor inner error', inner);
+          logger.error('cronNightout: monitor inner error', inner);
         }
       }
     } catch (err) {
-      console.error('cronNightout: monitor poll error', err);
+      logger.error('cronNightout: monitor poll error', err);
     }
   }
   // schedule repeated polling
   setInterval(() => {
-    pollOnce().catch(e => console.error('cronNightout: monitor scheduled poll failed', e));
+    pollOnce().catch(e => logger.error('cronNightout: monitor scheduled poll failed', e));
   }, Math.max(5000, UPDATE_POLL_SECONDS * 1000));
 }
 // start cron schedule & monitor
 // NOTE: We force the schedule expression to run at 00:05 AM daily ('5 0 * * *')
 // and use an explicit timezone default so it runs at that local midnight regardless of system TZ.
 function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
-  console.log(`cronNightout: scheduling flagged students check with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
+  logger.info(`cronNightout: scheduling flagged students check with '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
   // Schedule repeating job at 00:05 AM (forced schedule expression)
   cron.schedule(scheduleExpr, async () => {
     try {
       const runDate = new Date();
       const previousDay = previousDayDate(runDate);
       const res = await processFlaggedStudentsForDay(previousDay);
-      if (process.env.DEBUG === '1') console.log('cronNightout: scheduled run result', res);
+      if (process.env.DEBUG === '1') logger.info('cronNightout: scheduled run result', res);
       setTimeout(async () => {
         try {
           // use same offset as main scan for consistency
@@ -607,7 +610,7 @@ function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
               totalOut = rows.count;
             }
           } catch (err) {
-            console.error('cronNightout: Failed to fetch total OUT records for final report', err);
+            logger.error('cronNightout: Failed to fetch total OUT records for final report', err);
           }
           const flaggedCount = await NightoutLog.count({
             where: {
@@ -621,18 +624,18 @@ function startNightoutCron(scheduleExpr = FORCED_SCHEDULE_EXPR) {
           report += `First Scan: Students Scanned: ${res[0].checked} batchwise, FLAGGED: ${res[0].inserted}\n`;
           report += `Second Scan: Students Scanned: ${res[1].checked} batchwise, FLAGGED: ${res[1].inserted}\n`;
           report += `Final Flagged after update window: ${flaggedCount}\n`;
-          console.log(`cronNightout: Flagging report for ${targetDateStr}:\n${report}`);
+          logger.info(`cronNightout: Flagging report for ${targetDateStr}:\n${report}`);
           await sendReportEmail(report, targetDateStr);
         } catch (err) {
-          console.error('cronNightout: delayed report error', err);
+          logger.error('cronNightout: delayed report error', err);
         }
       }, UPDATE_WINDOW_MINUTES * 60 * 1000);
     } catch (err) {
-      console.error('cronNightout: scheduled run error', err);
+      logger.error('cronNightout: scheduled run error', err);
     }
   }, { timezone: DEFAULT_CRON_TZ });
   // start the independent monitor
-  startNightoutUpdateMonitor().catch(e => console.error('cronNightout: failed to start monitor', e));
+  startNightoutUpdateMonitor().catch(e => logger.error('cronNightout: failed to start monitor', e));
   return {
     runNow: processFlaggedStudentsForDay
   };
@@ -647,14 +650,14 @@ module.exports = {
 if (require.main === module) {
   // Global error logging to ensure errors are printed
   process.on('uncaughtException', (err) => {
-    console.error('cronNightout: uncaughtException', err);
+    logger.error('cronNightout: uncaughtException', err);
   });
   process.on('unhandledRejection', (reason) => {
-    console.error('cronNightout: unhandledRejection', reason);
+    logger.error('cronNightout: unhandledRejection', reason);
   });
   // We pass the forced schedule expression here as well so running directly also uses 00:05 AM.
   const scheduleExpr = FORCED_SCHEDULE_EXPR;
-  console.log(`cronNightout: running as script — starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
+  logger.info(`cronNightout: running as script — starting cron with schedule '${scheduleExpr}' (timezone=${DEFAULT_CRON_TZ})`);
   // Start the cron and monitor (this will also already run the "initial run for yesterday" inside startNightoutCron)
   startNightoutCron(scheduleExpr);
 }

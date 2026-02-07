@@ -6,9 +6,10 @@ const cron = require("node-cron");
 require('dotenv').config();
 const https = require('https');
 const fs = require('fs');
-const path = require('path'); // <-- Added: Missing import for path.join in PDF cleanup
+const path = require('path'); 
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const logger = require('./utils/logger'); // Import logger
 
 // Import database connection
 const sequelize = require("./config/database.js");
@@ -115,7 +116,7 @@ app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/serve
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  logger.error(err.stack); // Use logger
   res.status(500).json({ message: 'Something went wrong!' });
 });
 
@@ -130,10 +131,10 @@ let _server; // will hold our running server
 const startServer = async () => {
   try {
     await sequelize.sync();
-    console.log('Database synced successfully.');
+    logger.info('Database synced successfully.'); // Use logger
 
     // Now start all DB-dependent crons and initial calls (after sync)
-    console.log('Starting unified cron job: Caching IN-OUT and gender/batch data every 10 seconds.');
+    logger.info('Starting unified cron job: Caching IN-OUT and gender/batch data every 10 seconds.'); // Use logger
     cron.schedule('*/10 * * * * *', async () => {
       cacheInOutData();
       const updatedData = await cacheGenderBatchData();
@@ -157,7 +158,7 @@ const startServer = async () => {
     startNightoutVerifierCron();
     startNightoutDeduplicator();
     startEmailLogDeduplicator();
-    startEmailLogDeduplicator().catch(e => console.error('Failed to start EmailLog deduplicator:', e));
+    startEmailLogDeduplicator().catch(e => logger.error('Failed to start EmailLog deduplicator:', e)); // Use logger
 
     // Cleanup old PDFs at midnight every day
     const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
@@ -173,32 +174,32 @@ const startServer = async () => {
           const stats = await fs.promises.stat(filePath);
           if (stats.mtime.getTime() < cutoffTime) {
             await fs.promises.unlink(filePath);
-            console.log(`Deleted old PDF: ${file}`);
+            logger.info(`Deleted old PDF: ${file}`); // Use logger
           }
         }
       } catch (error) {
-        console.error('Error cleaning up PDFs:', error);
+        logger.error('Error cleaning up PDFs:', error); // Use logger
       }
     });
 
     const PORT = process.env.PORT || 5173;
     _server = server.listen(PORT, '0.0.0.0', () => {
-      console.log(`Server running on port ${PORT}`);
+      logger.info(`Server running on port ${PORT}`); // Use logger
       // Start syncAttendance with Socket.IO
      // syncAttendance.setIo(io);
      // syncAttendance.startSyncAttendance();
     });
 
-    console.log('All crons and initializations started successfully.');
+    logger.info('All crons and initializations started successfully.'); // Use logger
   } catch (err) {
-    console.error('Error during server startup (DB sync or crons):', err);
+    logger.error('Error during server startup (DB sync or crons):', err); // Use logger
     process.exit(1); // Exit if critical failure
   }
 };
 
 // Start server if not in test environment
 if (process.env.NODE_ENV !== 'test') {
-  startServer().catch(err => console.error('Server start error:', err));
+  startServer().catch(err => logger.error('Server start error:', err)); // Use logger
 }
 
 // Export for testing
