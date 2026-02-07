@@ -13,6 +13,7 @@ dayjs.extend(timezone);
 const nodemailer = require('nodemailer');
 const google = require('googleapis'); // For OAuth2 token management
 require('dotenv').config();
+const logger = require('../utils/logger');
 const XLSX = require('xlsx');
 
 const REDIS_URL = `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || 6379}`;
@@ -32,9 +33,9 @@ const redisClient = redis.createClient({
   url: REDIS_URL,
   password: REDIS_PASSWORD || undefined,
 });
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect().catch((e) => {
-  console.error('Failed to connect Redis at startup:', e);
+  logger.error('Failed to connect Redis at startup:', e);
 });
 
 // Fallback app password transporter (global)
@@ -61,12 +62,12 @@ if (EMAIL_USER && EMAIL_PASS) {
   });
 
   fallbackTransporter.verify().then(() => {
-    if (process.env.DEBUG === '1') console.log('SMTP fallback transporter verified');
+    if (process.env.DEBUG === '1') logger.info('SMTP fallback transporter verified');
   }).catch((err) => {
-    console.warn('SMTP fallback transporter verify failed:', err && err.message);
+    logger.warn('SMTP fallback transporter verify failed:', err && err.message);
   });
 } else {
-  console.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — send-email functionality disabled.');
+  logger.warn('EMAIL_NIGHT / EMAIL_NIGHT_PASS not set — send-email functionality disabled.');
 }
 
 /**
@@ -113,11 +114,11 @@ async function createTransporterForUser({ refreshToken, userEmail }) {
 
     // Quick verify
     await transporter.verify();
-    if (process.env.DEBUG === '1') console.log('OAuth2 transporter verified for', userEmail);
+    if (process.env.DEBUG === '1') logger.info('OAuth2 transporter verified for', userEmail);
 
     return transporter;
   } catch (err) {
-    console.warn('OAuth2 setup failed for', userEmail, ':', err.message);
+    logger.warn('OAuth2 setup failed for', userEmail, ':', err.message);
     throw err; // Will trigger fallback
   }
 }
@@ -285,7 +286,7 @@ async function getNightoutLogs(req, res) {
       totalPages: Math.max(1, Math.ceil(total / limit))
     });
   } catch (err) {
-    console.error('getNightoutLogs error:', err);
+    logger.error('getNightoutLogs error:', err);
     return res.status(500).json({ message: 'Failed to fetch logs', error: String(err) });
   }
 }
@@ -399,7 +400,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             sentForDate: prevDate
           });
         } catch (e) {
-          console.warn('Failed to write EmailLog for missing emails:', e);
+          logger.warn('Failed to write EmailLog for missing emails:', e);
         }
         return { id, success: false, error: errMsg };
       }
@@ -445,7 +446,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
             sentForDate: prevDate
           });
         } catch (e) {
-          console.warn('Failed to write EmailLog after send failure:', e);
+          logger.warn('Failed to write EmailLog after send failure:', e);
         }
         // emit progress immediately for failures
         try { io.emit('nightoutEmailProgress', { id, index: jobIndex, total, success: false, error: String(sendResult.error), emailSuccess: 0, emailSentAt: sentAtFormatted }); } catch (e) {}
@@ -468,7 +469,7 @@ async function processEmailJobs(parsed, io, isFromWorker = false) {
           sentForDate: prevDate
         });
       } catch (e) {
-        console.warn('Failed to write EmailLog after successful send:', e);
+        logger.warn('Failed to write EmailLog after successful send:', e);
       }
 
       // emit progress (throttled): immediate for final item or every N items
@@ -551,7 +552,7 @@ async function enqueueSendEmails(req, res) {
       return res.json({ message: 'Enqueued', accepted: ids.length });
     }
   } catch (err) {
-    console.error('enqueueSendEmails error:', err);
+    logger.error('enqueueSendEmails error:', err);
     return res.status(500).json({ message: 'Failed to enqueue', error: String(err) });
   }
 }
@@ -590,7 +591,7 @@ async function exportEmailLogs(req, res) {
 
     return res.send(buf);
   } catch (err) {
-    console.error('exportEmailLogs error:', err);
+    logger.error('exportEmailLogs error:', err);
     return res.status(500).json({ message: 'Failed to export logs', error: String(err) });
   }
 }
@@ -600,7 +601,7 @@ let emailWorkerRunning = false;
 async function startEmailWorker() {
   if (emailWorkerRunning) return;
   emailWorkerRunning = true;
-  console.log('Starting Nightout email worker (SMTP concurrency', SMTP_CONCURRENCY, ')');
+  logger.info('Starting Nightout email worker (SMTP concurrency', SMTP_CONCURRENCY, ')');
 
   while (true) {
     try {
@@ -631,7 +632,7 @@ async function startEmailWorker() {
       const io = getIo();
       await processEmailJobs(parsed, io, true);
     } catch (err) {
-      console.error('Email worker loop error:', err);
+      logger.error('Email worker loop error:', err);
       // wait a bit on failure
       await new Promise(resolve => setTimeout(resolve, 2000));
     }
@@ -640,7 +641,7 @@ async function startEmailWorker() {
 
 // start email worker in background
 startEmailWorker().catch((e) => {
-  console.error('Failed to start email worker:', e);
+  logger.error('Failed to start email worker:', e);
 });
 
 // Express handlers export

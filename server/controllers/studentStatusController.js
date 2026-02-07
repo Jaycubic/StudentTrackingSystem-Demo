@@ -3,13 +3,14 @@ const StudentData = require("../models/StudentData");
 const { Sequelize } = require("sequelize");
 const redis = require('redis');
 require('dotenv').config();
+const logger = require('../utils/logger');
 
 const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect();
 
 // Get student status data
@@ -23,7 +24,7 @@ const getStudentStatusData = async (req, res) => {
     const cachedKey = `studentStatusData:page:${page}:search:${search}:studentStatus:${studentStatus}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
-      console.log(`Serving studentStatusData page ${page} with search "${search}" and studentStatus "${studentStatus}" from Redis cache`);
+      logger.info(`Serving studentStatusData page ${page} with search "${search}" and studentStatus "${studentStatus}" from Redis cache`);
       return res.json(JSON.parse(cachedData));
     }
     let whereClause = {};
@@ -73,7 +74,7 @@ const getStudentStatusData = async (req, res) => {
     io.emit('studentStatusDataUpdated', { page, search, studentStatus, data: students });
     res.json(students);
   } catch (error) {
-    console.error('Error in getStudentStatusData:', error);
+    logger.error('Error in getStudentStatusData:', error);
     res.status(500).json({ message: 'Failed to fetch student status data', error: error.message });
   }
 };
@@ -84,7 +85,7 @@ const getStudentStatusCounts = async (req, res) => {
     const cachedKey = 'studentStatusCounts';
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
-      console.log('Serving studentStatusCounts from Redis cache');
+      logger.info('Serving studentStatusCounts from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
     const counts = await StudentData.findAll({
@@ -109,7 +110,7 @@ const getStudentStatusCounts = async (req, res) => {
     await redisClient.setEx(cachedKey, 600, JSON.stringify(statusCounts));
     res.json(statusCounts);
   } catch (error) {
-    console.error('Error in getStudentStatusCounts:', error);
+    logger.error('Error in getStudentStatusCounts:', error);
     res.status(500).json({ message: 'Failed to fetch student status counts', error: error.message });
   }
 };
@@ -151,14 +152,14 @@ const updateStudentStatus = async (req, res) => {
     }
 
     // Log the update attempt
-    console.log(`Updating StudentCvueNo: ${studentCvueNoInt} with data:`, updateData);
+    logger.info(`Updating StudentCvueNo: ${studentCvueNoInt} with data:`, updateData);
 
     const [updated] = await StudentData.update(updateData, {
       where: { StudentCvueNo: studentCvueNoInt },
     });
 
     // Log the result
-    console.log(`Rows updated: ${updated}`);
+    logger.info(`Rows updated: ${updated}`);
 
     if (updated === 0) {
       return res.status(404).json({ message: "Student not found" });
@@ -169,7 +170,7 @@ const updateStudentStatus = async (req, res) => {
     io.emit('studentStatusUpdated', { StudentCvueNo: studentCvueNoInt, ...updateData });
     res.json({ message: "Student status updated successfully" });
   } catch (error) {
-    console.error('Error in updateStudentStatus:', error);
+    logger.error('Error in updateStudentStatus:', error);
     res.status(500).json({ message: 'Failed to update student status', error: error.message });
   }
 };

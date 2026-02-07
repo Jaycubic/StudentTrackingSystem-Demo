@@ -7,6 +7,7 @@ const redis = require('redis');
 const path = require('path');
 const fs = require('fs').promises;
 const multer = require('multer');
+const logger = require('../utils/logger');
 require('dotenv').config();
 
 const redisClient = redis.createClient({
@@ -14,7 +15,7 @@ const redisClient = redis.createClient({
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error:', err));
+redisClient.on('error', (err) => logger.error('Redis Client Error:', err));
 redisClient.connect();
 
 // Multer configuration for photo upload
@@ -180,7 +181,7 @@ const getTotalStudentCount = async (req, res) => {
     const cachedKey = `totalStudentCount:search:${search}:batch:${batch}:gender:${gender}:inout:${inout}:from:${fromDate}:to:${toDate}:rcName:${rcName}:noOfDays:${noOfDays}`;
     const cachedData = await redisClient.get(cachedKey);
     if (cachedData) {
-      console.log('Serving totalStudentCount from Redis cache');
+      logger.info('Serving totalStudentCount from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
@@ -193,7 +194,7 @@ const getTotalStudentCount = async (req, res) => {
 
     res.json(totalCount);
   } catch (error) {
-    console.error("Error in getTotalStudentCount:", error);
+    logger.error("Error in getTotalStudentCount:", error);
     res.status(500).json({ message: "Failed to fetch total student count", error: error.message });
   }
 };
@@ -203,7 +204,7 @@ const getGenderBatchCount = async (req, res) => {
   try {
     const cachedData = await redisClient.get('genderBatchCount');
     if (cachedData) {
-      console.log('Serving genderBatchCount from Redis cache');
+      logger.info('Serving genderBatchCount from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
@@ -245,7 +246,7 @@ const getGenderBatchCount = async (req, res) => {
     io.emit('genderBatchCountUpdated', genderBatchData);
     res.json(genderBatchData);
   } catch (error) {
-    console.error("Error in getGenderBatchCount:", error);
+    logger.error("Error in getGenderBatchCount:", error);
     res.status(500).json({ message: "Failed to fetch gender batch count", error: error.message });
   }
 };
@@ -259,7 +260,7 @@ const getCityCount = async (req, res) => {
 
     const cachedData = await redisClient.get('cityCount');
     if (cachedData) {
-      console.log('Serving cityCount from Redis cache');
+      logger.info('Serving cityCount from Redis cache');
       const allCities = JSON.parse(cachedData);
       const paginatedCities = allCities.slice(offset, offset + limit);
       return res.json(paginatedCities);
@@ -300,7 +301,7 @@ const getCityCount = async (req, res) => {
     io.emit('cityCountUpdated', fullFormatted);
     res.json(formatted);
   } catch (error) {
-    console.error("Error in getCityCount:", error);
+    logger.error("Error in getCityCount:", error);
     res.status(500).json({ message: "Failed to fetch city count", error: error.message });
   }
 };
@@ -310,7 +311,7 @@ const getCityWithHighestCount = async (req, res) => {
   try {
     const cachedData = await redisClient.get('cityWithHighestCount');
     if (cachedData) {
-      console.log('Serving cityWithHighestCount from Redis cache');
+      logger.info('Serving cityWithHighestCount from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
@@ -332,7 +333,7 @@ const getCityWithHighestCount = async (req, res) => {
     io.emit('cityWithHighestCountUpdated', highestCity);
     res.json(highestCity);
   } catch (error) {
-    console.error("Error in getCityWithHighestCount:", error);
+    logger.error("Error in getCityWithHighestCount:", error);
     res.status(500).json({ message: "Failed to fetch city with highest count", error: error.message });
   }
 };
@@ -346,7 +347,7 @@ const getRCCount = async (req, res) => {
 
     const cachedData = await redisClient.get('rcCount');
     if (cachedData) {
-      console.log('Serving rcCount from Redis cache');
+      logger.info('Serving rcCount from Redis cache');
       const allRCs = JSON.parse(cachedData);
       const paginatedRCs = allRCs.slice(offset, offset + limit);
       return res.json(paginatedRCs);
@@ -387,7 +388,7 @@ const getRCCount = async (req, res) => {
     io.emit('rcCountUpdated', fullFormatted);
     res.json(formatted);
   } catch (error) {
-    console.error("Error in getRCCount:", error);
+    logger.error("Error in getRCCount:", error);
     res.status(500).json({ message: "Failed to fetch RC count", error: error.message });
   }
 };
@@ -397,7 +398,7 @@ const getRCFilledCount = async (req, res) => {
   try {
     const cachedData = await redisClient.get('rcFilledCount');
     if (cachedData) {
-      console.log('Serving rcFilledCount from Redis cache');
+      logger.info('Serving rcFilledCount from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
@@ -413,7 +414,7 @@ const getRCFilledCount = async (req, res) => {
     io.emit('rcFilledCountUpdated', rcFilledCount);
     res.json(rcFilledCount);
   } catch (error) {
-    console.error("Error in getRCFilledCount:", error);
+    logger.error("Error in getRCFilledCount:", error);
     res.status(500).json({ message: "Failed to fetch RC filled count", error: error.message });
   }
 };
@@ -423,7 +424,7 @@ const getInOutCount = async (req, res) => {
   try {
     const cachedData = await redisClient.get('inOutCount');
     if (cachedData) {
-      console.log('Serving inOutCount from Redis cache');
+      logger.info('Serving inOutCount from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
@@ -457,7 +458,7 @@ const getInOutCount = async (req, res) => {
     io.emit('inOutCountUpdated', formatted);
     res.json(formatted);
   } catch (error) {
-    console.error("Error in getInOutCount:", error);
+    logger.error("Error in getInOutCount:", error);
     res.status(500).json({ message: "Failed to fetch IN-OUT count", error: error.message });
   }
 };
@@ -467,7 +468,7 @@ const getInOutBatchCount = async (req, res) => {
   try {
     const cachedData = await redisClient.get('inOutBatchCount');
     if (cachedData) {
-      console.log('Serving inOutBatchCount from Redis cache');
+      logger.info('Serving inOutBatchCount from Redis cache');
       return res.json(JSON.parse(cachedData));
     }
 
@@ -513,7 +514,7 @@ const getInOutBatchCount = async (req, res) => {
     io.emit('inOutBatchCountUpdated', inOutBatchData);
     res.json(inOutBatchData);
   } catch (error) {
-    console.error("Error in getInOutBatchCount:", error);
+    logger.error("Error in getInOutBatchCount:", error);
     res.status(500).json({ message: "Failed to fetch IN-OUT batch count", error: error.message });
   }
 };
@@ -537,7 +538,7 @@ const updateMultipleRC = async (req, res) => {
     io.emit('rcDataUpdated', { message: 'RC data updated' });
     res.json({ message: "RC Names updated successfully" });
   } catch (error) {
-    console.error("Error in updateMultipleRC:", error);
+    logger.error("Error in updateMultipleRC:", error);
     res.status(500).json({ message: "Failed to update RC names", error: error.message });
   }
 };
@@ -548,7 +549,7 @@ const getAllStudents = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const cachedData = await redisClient.get(`allStudents:page:${page}`);
     if (cachedData) {
-      console.log(`Serving allStudents page ${page} from Redis cache`);
+      logger.info(`Serving allStudents page ${page} from Redis cache`);
       return res.json(JSON.parse(cachedData));
     }
 
@@ -562,7 +563,7 @@ const getAllStudents = async (req, res) => {
     io.emit('allStudentsUpdated', { page, data: students });
     res.json(students);
   } catch (error) {
-    console.error("Error in getAllStudents:", error);
+    logger.error("Error in getAllStudents:", error);
     res.status(500).json({ message: "Failed to fetch all students", error: error.message });
   }
 };
@@ -576,7 +577,7 @@ const getStudentById = async (req, res) => {
     }
     res.json(student);
   } catch (error) {
-    console.error("Error in getStudentById:", error);
+    logger.error("Error in getStudentById:", error);
     res.status(500).json({ message: "Failed to fetch student", error: error.message });
   }
 };
@@ -606,7 +607,7 @@ const createStudent = async (req, res) => {
     io.emit('studentDataUpdated', { message: 'Student data updated' });
     res.status(201).json(student);
   } catch (error) {
-    console.error("Error in createStudent:", error);
+    logger.error("Error in createStudent:", error);
     res.status(500).json({ message: "Failed to create student", error: error.message });
   }
 };
@@ -621,12 +622,12 @@ const updateStudent = async (req, res) => {
     if (isNaN(studentId) && req.body.id) {
       studentId = parseInt(req.body.id);
     }
-    console.log(`Attempting to update student with ID: ${studentId}`);
-    console.log(`Request body: ${JSON.stringify(req.body)}`);
+    logger.info(`Attempting to update student with ID: ${studentId}`);
+    logger.info(`Request body: ${JSON.stringify(req.body)}`);
     
     // Validate studentId
     if (!studentId || isNaN(studentId)) {
-      console.error('Invalid student ID:', req.params.id, 'or body ID:', req.body.id);
+      logger.error('Invalid student ID:', req.params.id, 'or body ID:', req.body.id);
       return res.status(400).json({ message: "Invalid student ID" });
     }
 
@@ -653,19 +654,19 @@ const updateStudent = async (req, res) => {
     }
 
     if (Object.keys(updateData).length === 0) {
-      console.error('No valid fields provided for update:', req.body);
+      logger.error('No valid fields provided for update:', req.body);
       return res.status(400).json({ message: "No valid fields provided for update" });
     }
 
     // Check if student exists
     const studentExists = await StudentData.findByPk(studentId, { raw: true });
     if (!studentExists) {
-      console.error(`Student with ID ${studentId} not found in database`);
+      logger.error(`Student with ID ${studentId} not found in database`);
       return res.status(404).json({ message: "Student not found" });
     }
 
     // Log current values for comparison
-    console.log(`Current student data: ${JSON.stringify({
+    logger.info(`Current student data: ${JSON.stringify({
       HomeTown: studentExists.HomeTown,
       ContactNo: studentExists.ContactNo,
       FatherName: studentExists.FatherName,
@@ -679,19 +680,19 @@ const updateStudent = async (req, res) => {
       HouseCategory: studentExists.HouseCategory,
       Status: studentExists.Status
     })}`);
-    console.log(`Update data: ${JSON.stringify(updateData)}`);
+    logger.info(`Update data: ${JSON.stringify(updateData)}`);
 
     // Check if data has changed
     let hasChanges = false;
     for (const [key, value] of Object.entries(updateData)) {
       if (studentExists[key] !== value) {
         hasChanges = true;
-        console.log(`Change detected in ${key}: ${studentExists[key]} -> ${value}`);
+        logger.info(`Change detected in ${key}: ${studentExists[key]} -> ${value}`);
       }
     }
 
     if (!hasChanges) {
-      console.log(`No changes detected for student ID: ${studentId}`);
+      logger.info(`No changes detected for student ID: ${studentId}`);
       return res.status(400).json({ message: "No changes to apply" });
     }
 
@@ -707,7 +708,7 @@ const updateStudent = async (req, res) => {
     });
 
     if (result === 0) {
-      console.error(`No rows updated for student ID: ${studentId}. Possible reasons: Data unchanged, database constraints, or locking issue.`);
+      logger.error(`No rows updated for student ID: ${studentId}. Possible reasons: Data unchanged, database constraints, or locking issue.`);
       // Try direct SQL update for debugging
       try {
         const replacements = { id: studentId, ...updateData };
@@ -722,19 +723,19 @@ const updateStudent = async (req, res) => {
             transaction: null
           }
         );
-        console.log(`Direct SQL update result: ${sqlResult} rows affected`);
+        logger.info(`Direct SQL update result: ${sqlResult} rows affected`);
         if (sqlResult === 0) {
-          console.error(`Direct SQL update failed for ID: ${studentId}`);
+          logger.error(`Direct SQL update failed for ID: ${studentId}`);
           return res.status(400).json({ message: "Update failed. Possible database constraint or locking issue." });
         }
       } catch (sqlError) {
-        console.error(`Direct SQL update error: ${sqlError.message}`);
+        logger.error(`Direct SQL update error: ${sqlError.message}`);
         return res.status(500).json({ message: "Update failed due to database error", error: sqlError.message });
       }
     }
 
     const updatedStudent = await StudentData.findByPk(studentId, { raw: true });
-    console.log(`Student updated successfully: ${JSON.stringify(updatedStudent)}`);
+    logger.info(`Student updated successfully: ${JSON.stringify(updatedStudent)}`);
 
     // Clear all relevant caches
     await redisClient.del([
@@ -758,7 +759,7 @@ const updateStudent = async (req, res) => {
     io.emit('studentDataUpdated', { message: 'Student data updated', studentId });
     res.json(updatedStudent);
   } catch (error) {
-    console.error("Error in updateStudent:", error);
+    logger.error("Error in updateStudent:", error);
     res.status(500).json({ message: "Failed to update student", error: error.message });
   }
 };
@@ -796,7 +797,7 @@ const deleteStudent = async (req, res) => {
     io.emit('studentDataUpdated', { message: 'Student data updated' });
     res.json({ message: "Student deleted successfully" });
   } catch (error) {
-    console.error("Error in deleteStudent:", error);
+    logger.error("Error in deleteStudent:", error);
     res.status(500).json({ message: "Failed to delete student", error: error.message });
   }
 };

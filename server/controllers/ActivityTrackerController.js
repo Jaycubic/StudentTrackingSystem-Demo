@@ -1,5 +1,6 @@
 const ActivityTracker = require('../models/ActivityTracker');
 const UserNotificationStatus = require('../models/UserNotificationStatus');
+const logger = require('../utils/logger');
 
 const generateTitle = (type, details) => {
   switch (type) {
@@ -40,7 +41,7 @@ const generateDescription = (type, details) => {
 
 const getNotifications = async (req, res) => {
   try {
-    console.log('req.user:', req.user); // Debug: Log req.user
+    logger.info('req.user:', req.user); // Debug: Log req.user
     const userId = req.user.userId || req.user.id; // Use userId or id, depending on payload
     if (!userId) {
       throw new Error('User ID not found in token');
@@ -70,7 +71,7 @@ const getNotifications = async (req, res) => {
 
     res.json(formattedNotifications);
   } catch (error) {
-    console.error('Error fetching notifications:', error);
+    logger.error('Error fetching notifications:', error);
     res.status(500).json({ message: 'Failed to fetch notifications' });
   }
 };
@@ -91,7 +92,7 @@ const markNotificationAsRead = async (req, res) => {
     }
     res.json({ message: 'Notification marked as read' });
   } catch (error) {
-    console.error('Error marking notification as read:', error);
+    logger.error('Error marking notification as read:', error);
     res.status(500).json({ message: 'Failed to mark notification as read' });
   }
 };
@@ -112,7 +113,7 @@ const clearNotification = async (req, res) => {
     }
     res.json({ message: 'Notification cleared' });
   } catch (error) {
-    console.error('Error clearing notification:', error);
+    logger.error('Error clearing notification:', error);
     res.status(500).json({ message: 'Failed to clear notification' });
   }
 };
@@ -135,7 +136,7 @@ const markNotificationsAsRead = async (req, res) => {
     }
     res.json({ message: 'Notifications marked as read' });
   } catch (error) {
-    console.error('Error marking notifications as read:', error);
+    logger.error('Error marking notifications as read:', error);
     res.status(500).json({ message: 'Failed to mark notifications as read' });
   }
 };
@@ -158,7 +159,7 @@ const clearNotifications = async (req, res) => {
     }
     res.json({ message: 'Notifications cleared' });
   } catch (error) {
-    console.error('Error clearing notifications:', error);
+    logger.error('Error clearing notifications:', error);
     res.status(500).json({ message: 'Failed to clear notifications' });
   }
 };

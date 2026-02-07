@@ -8,6 +8,7 @@ const speakeasy = require('speakeasy');
 const crypto = require('crypto');
 const CryptoJS = require('crypto-js');
 const redis = require('redis');
+const logger = require('../utils/logger');
 require('dotenv').config();
 
 // Redis client setup
@@ -15,7 +16,7 @@ const redisClient = redis.createClient({
   url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
   password: process.env.REDIS_PASSWORD || undefined,
 });
-redisClient.connect().catch(console.error);
+redisClient.connect().catch((err) => logger.error('Redis Client Error:', err));
 
 // Google OAuth2 setup
 const oAuth2Client = new google.auth.OAuth2(
@@ -63,7 +64,7 @@ const sendVerificationEmail = async (email, code) => {
     });
     return true;
   } catch (error) {
-    console.error('❌ Email sending error:', error);
+    logger.error('❌ Email sending error:', error);
     return false;
   }
 };
@@ -162,7 +163,7 @@ const authController = {
       });
       res.status(201).json({ message: 'User registered successfully' });
     } catch (error) {
-      console.error('Register error:', error);
+      logger.error('Register error:', error);
       res.status(500).json({ message: 'Error registering user', error: error.message });
     }
   },
@@ -237,7 +238,7 @@ const authController = {
         return res.status(403).json({ message: 'Unsupported role for this login method' });
       }
     } catch (error) {
-      console.error('Login error:', error);
+      logger.error('Login error:', error);
       res.status(500).json({ message: 'Error logging in', error: error.message });
     }
   },
@@ -289,7 +290,7 @@ const authController = {
           return res.json({ message: '2fa_required', userId: user.id });
         }
         if (!process.env.JWT_SECRET) {
-          console.error('JWT_SECRET is not set');
+          logger.error('JWT_SECRET is not set');
           return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
         }
         const { encryptedToken, exp, fingerprintHash } = generateEncryptedAccessToken(user, req);
@@ -317,7 +318,7 @@ const authController = {
         return res.status(403).json({ message: 'Unsupported role for this login method' });
       }
     } catch (error) {
-      console.error('Verify code error:', error);
+      logger.error('Verify code error:', error);
       res.status(500).json({ message: 'Error verifying code', error: error.message });
     }
   },
@@ -345,7 +346,7 @@ const authController = {
       }
       return res.json({ message: 'Verification code resent successfully' });
     } catch (error) {
-      console.error('Resend verification code error:', error);
+      logger.error('Resend verification code error:', error);
       res.status(500).json({ message: 'Error resending verification code', error: error.message });
     }
   },
@@ -381,7 +382,7 @@ const authController = {
         await user.update({ two_fa_setup: true });
       }
       if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not set');
+        logger.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
       const { encryptedToken, exp, fingerprintHash } = generateEncryptedAccessToken(user, req);
@@ -406,7 +407,7 @@ const authController = {
         },
       });
     } catch (error) {
-      console.error('Verify 2FA error:', error);
+      logger.error('Verify 2FA error:', error);
       res.status(500).json({ message: 'Error verifying 2FA', error: error.message });
     }
   },
@@ -457,7 +458,7 @@ const authController = {
         },
       });
     } catch (error) {
-      console.error('Refresh error:', error);
+      logger.error('Refresh error:', error);
       res.status(500).json({ message: 'Error refreshing token', error: error.message });
     }
   },
@@ -502,7 +503,7 @@ const authController = {
         expiry_date: tokens.expiry_date ? new Date(tokens.expiry_date) : null
       });
       if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not set');
+        logger.error('JWT_SECRET is not set');
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
       const { encryptedToken, exp, fingerprintHash } = generateEncryptedAccessToken(user, req);
@@ -526,7 +527,7 @@ const authController = {
         }))}`
       );
     } catch (error) {
-      console.error('Google callback error:', error);
+      logger.error('Google callback error:', error);
       res.status(500).json({ message: 'Error in Google callback', error: error.message });
     }
   },
@@ -558,7 +559,7 @@ const authController = {
       res.clearCookie('refreshToken');
       res.json({ message: 'Logged out successfully' });
     } catch (error) {
-      console.error('Logout error:', error);
+      logger.error('Logout error:', error);
       res.status(500).json({ message: 'Error logging out', error: error.message });
     }
   },
@@ -571,7 +572,7 @@ const authController = {
       });
       res.json(user);
     } catch (error) {
-      console.error('Get profile error:', error);
+      logger.error('Get profile error:', error);
       res.status(500).json({ message: 'Error fetching profile', error: error.message });
     }
   },
@@ -605,7 +606,7 @@ const authController = {
       // Always return the same message
       return res.json({ message: 'If the email exists, a verification code has been sent', userId: user ? user.id : null });
     } catch (error) {
-      console.error('Forgot password error:', error);
+      logger.error('Forgot password error:', error);
       res.status(500).json({ message: 'Error processing forgot password request', error: error.message });
     }
   },
@@ -665,7 +666,7 @@ const authController = {
         return res.json({ message: 'proceed_to_reset', resetToken });
       }
     } catch (error) {
-      console.error('Verify reset code error:', error);
+      logger.error('Verify reset code error:', error);
       res.status(500).json({ message: 'Error verifying code', error: error.message });
     }
   },
@@ -707,7 +708,7 @@ const authController = {
       });
       return res.json({ message: 'proceed_to_reset', resetToken });
     } catch (error) {
-      console.error('Verify reset 2FA error:', error);
+      logger.error('Verify reset 2FA error:', error);
       res.status(500).json({ message: 'Error verifying 2FA', error: error.message });
     }
   },
@@ -742,7 +743,7 @@ const authController = {
       });
       return res.json({ message: 'Password reset successfully' });
     } catch (error) {
-      console.error('Reset password error:', error);
+      logger.error('Reset password error:', error);
       res.status(500).json({ message: 'Error resetting password', error: error.message });
     }
   },
@@ -771,7 +772,7 @@ const authController = {
       // Always return the same message to prevent enumeration
       return res.json({ message: 'If the email is registered for Google Sign-In, a verification code has been sent', userId: user ? user.id : null });
     } catch (error) {
-      console.error('Initiate Google Sign-In error:', error);
+      logger.error('Initiate Google Sign-In error:', error);
       res.status(500).json({ message: 'Error initiating Google Sign-In', error: error.message });
     }
   },

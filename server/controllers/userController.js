@@ -1,4 +1,5 @@
 const { User, Role } = require('../models');
+const logger = require('../utils/logger');
 
 const userController = {
   async getAllUsers(req, res) {
@@ -67,7 +68,7 @@ const userController = {
         const field = error.errors[0].path;
         return res.status(400).json({ message: `${field} already exists` });
       }
-      console.error('Error creating user:', error);
+      logger.error('Error creating user:', error);
       res.status(500).json({ message: 'Error creating user', error: error.message });
     }
   },
@@ -143,7 +144,7 @@ const userController = {
         const field = error.errors[0].path;
         return res.status(400).json({ message: `${field} already exists` });
       }
-      console.error('Error updating user:', error);
+      logger.error('Error updating user:', error);
       res.status(500).json({ message: 'Error updating user', error: error.message });
     }
   },
@@ -158,7 +159,7 @@ const userController = {
       await user.destroy({ performedBy: req.user.id });
       res.json({ message: 'User deleted successfully' });
     } catch (error) {
-      console.error('Error deleting user:', error);
+      logger.error('Error deleting user:', error);
       res.status(500).json({ message: 'Error deleting user', error: error.message });
     }
   },

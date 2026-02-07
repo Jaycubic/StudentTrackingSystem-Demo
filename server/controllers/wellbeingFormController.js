@@ -6,6 +6,7 @@ const multer               = require('multer');
 const path                 = require('path');
 const fs                   = require('fs');
 require('dotenv').config();
+const logger               = require('../utils/logger');
 
 let io;
 exports.setIo = (socketIo) => { io = socketIo; };
@@ -130,7 +131,7 @@ exports.submitWellbeingForm = async (req, res) => {
       });
     });
   } catch (error) {
-    console.error('Form submission error:', error);
+    logger.error('Form submission error:', error);
     res.status(500).json({ message: 'Internal server error' });
   }
 };
@@ -141,7 +142,7 @@ exports.getAllDeclarations = async (req, res) => {
     const all = await WellbeingDeclaration.findAll({ order: [['submittedAt','DESC']] });
     res.json(all);
   } catch (err) {
-    console.error(err);
+    logger.error(err);
     res.status(500).json({ message: 'Could not fetch declarations' });
   }
 };
@@ -155,7 +156,7 @@ exports.getDeclarationById = async (req, res) => {
     }
     res.json(one);
   } catch (err) {
-    console.error(err);
+    logger.error(err);
     res.status(500).json({ message: 'Error fetching record' });
   }
 };
@@ -176,7 +177,7 @@ exports.updateDeclaration = async (req, res) => {
     await existing.update(req.body);
     res.json({ message: 'Updated successfully', updated: existing });
   } catch (err) {
-    console.error(err);
+    logger.error(err);
     res.status(500).json({ message: 'Could not update' });
   }
 };
@@ -191,7 +192,7 @@ exports.deleteDeclaration = async (req, res) => {
     await existing.destroy();
     res.json({ message: 'Deleted successfully' });
   } catch (err) {
-    console.error(err);
+    logger.error(err);
     res.status(500).json({ message: 'Could not delete' });
   }
 };
