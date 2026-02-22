@@ -142,20 +142,26 @@ function AuditLogs() {
                             <option value="AdminLite">AdminLite</option>
                         </Select>
 
-                        <Input
-                            type="date"
-                            maxW="200px"
-                            value={filters.fromDate}
-                            onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
-                            placeholder="From Date"
-                        />
-                        <Input
-                            type="date"
-                            maxW="200px"
-                            value={filters.toDate}
-                            onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
-                            placeholder="To Date"
-                        />
+                        <HStack spacing={2}>
+                            <Text fontSize="sm" fontWeight="medium" color={textColor} whiteSpace="nowrap">From:</Text>
+                            <Input
+                                type="date"
+                                maxW="200px"
+                                value={filters.fromDate}
+                                onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
+                                placeholder="From Date"
+                            />
+                        </HStack>
+                        <HStack spacing={2}>
+                            <Text fontSize="sm" fontWeight="medium" color={textColor} whiteSpace="nowrap">To:</Text>
+                            <Input
+                                type="date"
+                                maxW="200px"
+                                value={filters.toDate}
+                                onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
+                                placeholder="To Date"
+                            />
+                        </HStack>
 
                         <Button colorScheme="blue" onClick={handleSearch} leftIcon={<FunnelIcon className="h-4 w-4" />}>
                             Filter
