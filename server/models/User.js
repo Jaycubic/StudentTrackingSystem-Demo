@@ -143,38 +143,4 @@ User.afterDestroy(async (user, options) => {
   }
 });
 
-User.afterUpdate(async (user, options) => {
-  try {
-    const { logAction } = require('../controllers/auditLogController');
-    const ActivityTracker = require('../models').ActivityTracker; 
-    const performedBy = options.performedBy || user.id;
-    if (user._previousDataValues.CounterId !== user.CounterId) {
-      await ActivityTracker.create({
-        performedBy,
-        activityType: 'user_counterid_updated',
-        details: { userId: user.id, oldCounterId: user._previousDataValues.CounterId, newCounterId: user.CounterId }
-      });
-    }
-
-    // Log to AuditLog (new)
-    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
-    const changedFields = user.changed();
-    if (changedFields && changedFields.length > 0) {
-        const details = {};
-        changedFields.forEach(field => {
-            if (field !== 'password' && field !== 'updatedAt') {
-                details[field] = {
-                    old: user._previousDataValues[field],
-                    new: user[field]
-                };
-            }
-        });
-        await logAction(adminUser, 'UPDATE', 'Users', user.id, details);
-    }
-
-  } catch (error) {
-    console.error('Error in afterUpdate hook for User:', error);
-  }
-});
-
 module.exports = User;
