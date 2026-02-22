@@ -1,11 +1,12 @@
+// App.jsx
 import { Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
-import { 
-  ChakraProvider, 
-  ColorModeScript, 
-  Spinner, 
+import {
+  ChakraProvider,
+  ColorModeScript,
+  Spinner,
   Center,
-  extendTheme 
+  extendTheme
 } from '@chakra-ui/react'
 import Layout from './components/layout/Layout'
 import ProtectedRoute from './components/auth/ProtectedRoute'
@@ -26,6 +27,7 @@ const ParentInfo = lazy(() => import('./pages/ParentInfo'))
 const TrackingInfo = lazy(() => import('./pages/TrackingInfo'))
 const QueueDashboard = lazy(() => import('./pages/QueueDashboard'))
 const QueueGrabber = lazy(() => import('./pages/QueueGrabber'))
+const AuditLogs = lazy(() => import('./pages/AuditLogs'))
 const DeclarationForm = lazy(() => import('./pages/DeclarationForm'))
 const ReportDay = lazy(() => import('./pages/ReportDay'))
 const QueueCounterDashboard = lazy(() => import('./pages/QueueCounterDashboard'))
@@ -75,7 +77,7 @@ function App() {
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
               <Route path="/login" element={<Login />} />
-              
+
               <Route
                 element={
                   <ProtectedRoute>
@@ -99,8 +101,9 @@ function App() {
                 <Route path="/report-day" element={<ReportDay />} />
                 <Route path="/report-day-dashboard" element={<QueueCounterDashboard />} />
                 <Route path="/studentStatus" element={<StudentStatus />} />
-            	<Route path="/nightout" element={<Nightout />} />
+                <Route path="/nightout" element={<Nightout />} />
                 <Route path="/certificates" element={<Certificates />} />
+                <Route path="/logs" element={<AuditLogs />} />
                 <Route path="/" element={<Dashboard />} />
               </Route>
 

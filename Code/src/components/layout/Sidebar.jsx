@@ -1,4 +1,4 @@
-/* eslint-disable react/prop-types */
+// components/layout/Sidebar.jsx
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import {
   Box,
@@ -38,6 +38,9 @@ import {
   DocumentCheckIcon,
   PencilSquareIcon,
   DocumentTextIcon,
+  ClipboardDocumentListIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
 } from '@heroicons/react/24/outline'
 import { authService } from '../../services/authService'
 import { useState, useRef } from 'react'
@@ -100,7 +103,7 @@ const NavItemContent = ({ item, isActive, isCollapsed, iconSize, fontSize, isSec
   const iconColor = useColorModeValue('whiteAlpha.900', 'whiteAlpha.900');
   const activeTextColor = useColorModeValue('blue.700', 'purple.700');
   const activeIconColor = useColorModeValue('blue.700', 'purple.700');
- 
+
   return (
     <Flex
       align="center"
@@ -156,9 +159,9 @@ function Sidebar() {
   const isDesktop = useBreakpointValue({ base: false, md: true })
   const [isCollapsed, setIsCollapsed] = useState(isDesktop)
   const timeoutRef = useRef(null)
- 
+
   const containerRef = useRef(null)
- 
+
   // Responsive values
   const sidebarWidth = useBreakpointValue({ base: '64px', md: '200px', lg: '220px' }) // Slightly narrower
   const collapsedWidth = useBreakpointValue({ base: '64px', md: '64px', lg: '68px' })
@@ -168,15 +171,15 @@ function Sidebar() {
   const logoSize = useBreakpointValue({ base: '32px', md: '48px', lg: '56px' }) // Smaller logo
   const paddingX = useBreakpointValue({ base: 1, md: 2, lg: 3 }) // Reduced padding
   const margin = useBreakpointValue({ base: 3, md: 4, lg: 6 })
- 
+
   // Glassmorphism background
   const sidebarBg = useColorModeValue(
     'linear-gradient(135deg, rgba(30, 58, 138, 0.98) 0%, rgba(59, 130, 246, 0.98) 100%)',
     'linear-gradient(135deg, rgba(88, 28, 135, 0.98) 0%, rgba(236, 72, 153, 0.98) 100%)'
   )
- 
+
   const borderColor = useColorModeValue('blue.800/30', 'pink.600/30')
- 
+
   const allNavigation = [
     { name: 'Dashboard', href: '/', icon: HomeIcon, roles: ['admin', 'RC', 'user', 'Council', 'AdminLite'] },
     { name: 'StudentInfo', href: '/roles', icon: AcademicCapIcon, roles: ['admin', 'RC', 'Council', 'user', 'AdminLite'] },
@@ -189,25 +192,43 @@ function Sidebar() {
     { name: 'IDcard generation', href: '/analytics', icon: IdentificationIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Dean Certificates', href: '/certificates', icon: DocumentCheckIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Queue Management', href: '/calendar', icon: QueueListIcon, roles: ['admin', 'AdminLite'] },
+    {
+      name: 'Report Day',
+      icon: ClipboardDocumentIcon,
+      roles: ['admin', 'AdminLite'],
+      children: [
+        { name: 'Report Day', href: '/report-day', icon: ClipboardDocumentIcon, roles: ['admin', 'AdminLite'] },
+        { name: 'Report Day Dashboard', href: '/report-day-dashboard', icon: ChartBarIcon, roles: ['admin', 'AdminLite'] },
+      ]
+    },
     { name: 'Users', href: '/users', icon: UserGroupIcon, roles: ['admin'] },
+    { name: 'Logs trackings', href: '/logs', icon: ClipboardDocumentListIcon, roles: ['admin'] },
     { name: 'Queue Dashboard', href: '/queue-dashboard', icon: ChartBarIcon, roles: ['AdminLite'] },
     { name: 'Queue Grabber', href: '/queue-grabber', icon: QueueListIcon, roles: ['AdminLite'] },
-    { name: 'Report Day', href: '/report-day', icon: ClipboardDocumentIcon, roles: ['admin', 'AdminLite'] },
-    { name: 'Report Day Dashboard', href: '/report-day-dashboard', icon: ChartBarIcon, roles: ['admin', 'AdminLite'] },
     { name: 'Documentation & License', href: '/profile', icon: DocumentTextIcon, roles: ['admin', 'RC', 'user', 'AdminLite', 'Council'] },
   ]
- 
+
   const mainNavigation = allNavigation.filter(item => item.roles.includes(user?.role))
   const secondaryNavigation = [
     { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, roles: ['admin'] },
     { name: 'Logout', href: '#', icon: ArrowLeftOnRectangleIcon, onClick: () => { authService.logout(); navigate('/login') }, roles: ['admin', 'RC', 'user'] },
   ].filter(item => item.roles.includes(user?.role))
- 
+
   // NavItem Component
   const NavItem = ({ item, isSecondary = false, onClose, isCollapsed, iconSize, fontSize }) => {
     const location = useLocation()
-    const isActive = location.pathname === item.href
-   
+    const [isSubMenuOpen, setIsSubMenuOpen] = useState(false)
+    const isChildActive = item.children?.some(child => location.pathname === child.href)
+    const isActive = location.pathname === item.href || isChildActive
+
+    // Toggle sub-menu
+    const handleToggle = (e) => {
+      if (item.children) {
+        e.preventDefault();
+        setIsSubMenuOpen(!isSubMenuOpen);
+      }
+    };
+
     if (item.onClick) {
       return (
         <Box
@@ -229,7 +250,58 @@ function Sidebar() {
         </Box>
       )
     }
-   
+
+    if (item.children && !isCollapsed) {
+      return (
+        <VStack align="stretch" spacing={0} w="full">
+          <Box
+            as="button"
+            w="full"
+            onClick={handleToggle}
+            position="relative"
+            my="0.5"
+            overflow="visible"
+          >
+            <ActiveSelector isActive={isActive} isCollapsed={isCollapsed} />
+            <Flex align="center" justify="space-between" w="full" position="relative" zIndex="1">
+              <Box flex="1">
+                <NavItemContent
+                  item={item}
+                  isActive={isActive}
+                  isCollapsed={isCollapsed}
+                  iconSize={iconSize}
+                  fontSize={fontSize}
+                  isSecondary={isSecondary}
+                />
+              </Box>
+              {!isCollapsed && (
+                <Icon
+                  as={isSubMenuOpen ? ChevronUpIcon : ChevronDownIcon}
+                  boxSize="14px"
+                  mr={3}
+                  color={isActive ? "blue.600" : "whiteAlpha.700"}
+                />
+              )}
+            </Flex>
+          </Box>
+          {isSubMenuOpen && (
+            <VStack align="stretch" spacing={0} pl={4} mt={1}>
+              {item.children.map(child => (
+                <NavItem
+                  key={child.name}
+                  item={child}
+                  onClose={onClose}
+                  isCollapsed={isCollapsed}
+                  iconSize="16px"
+                  fontSize="12px"
+                />
+              ))}
+            </VStack>
+          )}
+        </VStack>
+      );
+    }
+
     return (
       <NavLink to={item.href} className="w-full" onClick={() => onClose?.()}>
         <Box
@@ -250,8 +322,8 @@ function Sidebar() {
       </NavLink>
     )
   }
- 
-  const SidebarContent = ({ onClose: onDrawerClose = () => {}, isMobile = false }) => (
+
+  const SidebarContent = ({ onClose: onDrawerClose = () => { }, isMobile = false }) => (
     <Box
       ref={containerRef}
       bg={sidebarBg}
@@ -302,7 +374,7 @@ function Sidebar() {
             _hover={{ transform: "scale(1.04)" }}
           />
         </Flex>
-       
+
         {/* Section Title */}
         {!(isCollapsed && !isMobile) && (
           <Text
@@ -317,7 +389,7 @@ function Sidebar() {
           </Text>
         )}
       </Box>
-     
+
       {/* Scrollable Navigation Section */}
       <Box
         flex="1"
@@ -347,7 +419,7 @@ function Sidebar() {
               />
             ))}
           </Box>
-         
+
           <Box mt="auto" pt={2}>
             <Divider my={2} borderColor="whiteAlpha.300" opacity="0.5" />
             {!(isCollapsed && !isMobile) && (
@@ -378,7 +450,7 @@ function Sidebar() {
       </Box>
     </Box>
   )
- 
+
   const MobileMenuButton = () => (
     <Portal>
       <IconButton
@@ -400,7 +472,7 @@ function Sidebar() {
       />
     </Portal>
   )
- 
+
   return (
     <>
       <MobileMenuButton />

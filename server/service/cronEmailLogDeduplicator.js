@@ -12,13 +12,16 @@ async function startEmailLogDeduplicator() {
   if (deduplicatorRunning) return;
   deduplicatorRunning = true;
   logger.info('cronEmailLogDeduplicator: starting deduplicator monitor (poll every 5s)');
-
+  
+  let isPolling = false;
   async function pollOnce() {
-    if (await EmailLog.count() === 0) {
-      logger.info('cronEmailLogDeduplicator: no records in EmailLogs, resting');
-      return;
-    }
+    if (isPolling) return;
+    isPolling = true;
     try {
+      if (await EmailLog.count() === 0) {
+        logger.info('cronEmailLogDeduplicator: no records in EmailLogs, resting');
+        return;
+      }
       // Find CVUE + sent_at groups with more than one record
       const duplicates = await EmailLog.findAll({
         attributes: [
@@ -67,6 +70,8 @@ async function startEmailLogDeduplicator() {
       }
     } catch (err) {
       logger.error('cronEmailLogDeduplicator: poll error', err);
+    } finally {
+        isPolling = false;
     }
   }
 

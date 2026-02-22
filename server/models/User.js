@@ -101,13 +101,21 @@ User.beforeUpdate(async (user) => {
 // Hooks for activity tracking with error logging
 User.afterCreate(async (user, options) => {
   try {
-    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const { logAction } = require('../controllers/auditLogController');
+    const ActivityTracker = require('../models').ActivityTracker; 
     const performedBy = options.performedBy || user.id;
+    
+    // Log to ActivityTracker (existing)
     await ActivityTracker.create({
       performedBy,
       activityType: 'user_added',
       details: { userId: user.id, username: user.username }
     });
+
+    // Log to AuditLog (new)
+    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
+    await logAction(adminUser, 'ADD', 'Users', user.id, { username: user.username, email: user.email });
+
   } catch (error) {
     console.error('Error in afterCreate hook for User:', error);
   }
@@ -115,15 +123,21 @@ User.afterCreate(async (user, options) => {
 
 User.afterDestroy(async (user, options) => {
   try {
-    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const { logAction } = require('../controllers/auditLogController');
+    const ActivityTracker = require('../models').ActivityTracker; 
     const performedBy = options.performedBy || user.id;
-    if (performedBy !== user.id) { // Skip logging if performedBy is the deleted user
+    if (performedBy !== user.id) { 
       await ActivityTracker.create({
         performedBy,
         activityType: 'user_deleted',
         details: { userId: user.id, username: user.username }
       });
     }
+
+    // Log to AuditLog (new)
+    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
+    await logAction(adminUser, 'DELETE', 'Users', user.id, { username: user.username, email: user.email });
+
   } catch (error) {
     console.error('Error in afterDestroy hook for User:', error);
   }
@@ -131,7 +145,8 @@ User.afterDestroy(async (user, options) => {
 
 User.afterUpdate(async (user, options) => {
   try {
-    const ActivityTracker = require('../models').ActivityTracker; // Import here
+    const { logAction } = require('../controllers/auditLogController');
+    const ActivityTracker = require('../models').ActivityTracker; 
     const performedBy = options.performedBy || user.id;
     if (user._previousDataValues.CounterId !== user.CounterId) {
       await ActivityTracker.create({
@@ -140,6 +155,23 @@ User.afterUpdate(async (user, options) => {
         details: { userId: user.id, oldCounterId: user._previousDataValues.CounterId, newCounterId: user.CounterId }
       });
     }
+
+    // Log to AuditLog (new)
+    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
+    const changedFields = user.changed();
+    if (changedFields && changedFields.length > 0) {
+        const details = {};
+        changedFields.forEach(field => {
+            if (field !== 'password' && field !== 'updatedAt') {
+                details[field] = {
+                    old: user._previousDataValues[field],
+                    new: user[field]
+                };
+            }
+        });
+        await logAction(adminUser, 'UPDATE', 'Users', user.id, details);
+    }
+
   } catch (error) {
     console.error('Error in afterUpdate hook for User:', error);
   }

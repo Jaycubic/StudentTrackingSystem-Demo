@@ -164,6 +164,15 @@ async function pollAttendance() {
       }
 
       processedIds.add(DeviceLogId);
+      
+      // Prevent unbounded growth of processedIds Set
+      if (processedIds.size > 5000) {
+        const idsArray = Array.from(processedIds);
+        // Keep only the most recent 1000 IDs
+        processedIds.clear();
+        idsArray.slice(-1000).forEach(id => processedIds.add(id));
+      }
+
       return DeviceLogId;
     }));
 

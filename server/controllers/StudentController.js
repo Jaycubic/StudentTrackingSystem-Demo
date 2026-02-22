@@ -1,4 +1,4 @@
-// Updated controller (full file with modifications to getStudentInfo and getTotalStudentCount)
+// controllers/StudentController.js
 const { getIo } = require('../socket');
 const StudentData = require("../models/StudentData");
 const { Sequelize, QueryTypes, Op } = require("sequelize");
@@ -525,7 +525,12 @@ const updateMultipleRC = async (req, res) => {
   try {
     await StudentData.update(
       { RCName: newRCName },
-      { where: { id: studentIds } }
+      { 
+        where: { id: studentIds },
+        individualHooks: true,
+        user: req.user,
+        performedBy: req.user?.userId || 'unknown'
+      }
     );
     // Clear relevant caches
     await redisClient.del([
@@ -585,7 +590,7 @@ const getStudentById = async (req, res) => {
 // Add a new student
 const createStudent = async (req, res) => {
   try {
-    const student = await StudentData.create(req.body);
+    const student = await StudentData.create(req.body, { user: req.user });
     // Clear all relevant caches
     await redisClient.del([
       'totalStudentCount',
@@ -702,6 +707,7 @@ const updateStudent = async (req, res) => {
         where: { id: studentId },
         individualHooks: true,
         performedBy: req.user?.userId || 'unknown',
+        user: req.user,
         transaction: t
       });
       return updated;
@@ -772,6 +778,9 @@ const deleteStudent = async (req, res) => {
   try {
     const deleted = await StudentData.destroy({
       where: { id: req.params.id },
+      individualHooks: true,
+      user: req.user,
+      performedBy: req.user?.userId || 'unknown'
     });
     if (!deleted) {
       return res.status(404).json({ message: "Student not found" });

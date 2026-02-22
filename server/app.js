@@ -1,4 +1,4 @@
-// server.js (Express backend)
+// app.js (Express backend)
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require("body-parser");
@@ -26,6 +26,7 @@ const startFlagCron = require('./service/cronFlag');
 const { startNightoutVerifierCron } = require('./service/cronNightoutVerifier');
 const { startNightoutDeduplicator } = require('./service/cronNightoutDeduplicator');
 const { startEmailLogDeduplicator } = require('./service/cronEmailLogDeduplicator');
+const startAuditLogCleanupCron = require('./service/cronCleanupLogs');
 
 // Import syncAttendance service
 //const syncAttendance = require("./service/syncAttendance");
@@ -110,6 +111,7 @@ app.use('/api/queues', queueRoutes);
 app.use('/legal-documents', legalRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/auto-nightout', autoNightoutRoutes);
+app.use('/api/audit-logs', require('./routes/auditLogRoutes'));
 app.use('/api/chatbot', require('./routes/chatbot')); 
 // Serve generated PDFs statically
 app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
@@ -158,6 +160,7 @@ const startServer = async () => {
     startNightoutVerifierCron();
     startNightoutDeduplicator();
     startEmailLogDeduplicator();
+    startAuditLogCleanupCron();
     startEmailLogDeduplicator().catch(e => logger.error('Failed to start EmailLog deduplicator:', e)); // Use logger
 
     // Cleanup old PDFs at midnight every day

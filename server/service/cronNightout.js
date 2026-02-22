@@ -256,7 +256,9 @@ async function processFlaggedStudentsForDay(targetDate) {
             if (normalized !== 'OUT') {
               const reason = `not_OUT (INOUT='${String(inoutVal)}')`;
               result.skipped++;
-              result.skippedDetails.push({ cvue, reason });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason });
+              }
               logger.info(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
               continue;
             }
@@ -325,7 +327,9 @@ async function processFlaggedStudentsForDay(targetDate) {
                   hasValidNightoutRequest = true;
                   const reason = `valid_nightout_request_from_${r.departureDate}_to_${r.returnDate}`;
                   result.skipped++;
-                  result.skippedDetails.push({ cvue, reason, departureDate: r.departureDate, returnDate: r.returnDate });
+                  if (result.skippedDetails.length < 500) {
+                    result.skippedDetails.push({ cvue, reason, departureDate: r.departureDate, returnDate: r.returnDate });
+                  }
                   logger.info(`cronNightout: skipped cvue=${cvue} - valid permission from ${r.departureDate} to ${r.returnDate} (parsed ${departureDateLabel} <= ${targetDateStr} <= ${returnDateLabel})`);
                   break; // No need to check further reports
                 }
@@ -355,7 +359,9 @@ async function processFlaggedStudentsForDay(targetDate) {
             if (!currentStudent) {
               const reason = 'row_missing_on_recheck';
               result.skipped++;
-              result.skippedDetails.push({ cvue, reason });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason });
+              }
               logger.info(`cronNightout: skipped cvue=${cvue} reason=${reason}`);
               continue;
             }
@@ -369,14 +375,18 @@ async function processFlaggedStudentsForDay(targetDate) {
             if (currentLastPunchDate >= lateWindowStart && currentLastPunchDate < nextStartDate && normalizedCurrent === 'IN') {
               const reason = 'late_punch_in';
               result.skipped++;
-              result.skippedDetails.push({ cvue, reason, lastPunch: currentLastPunch });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason, lastPunch: currentLastPunch });
+              }
               logger.info(`cronNightout: skipped cvue=${cvue} late IN punch at ${currentLastPunch}`);
               continue;
             }
             if (normalizedCurrent !== 'OUT' || currentLastPunchDate < startDate || currentLastPunchDate >= nextStartDate) {
               const reason = normalizedCurrent !== 'OUT' ? `now_IN` : 'lastPunch_outside_window';
               result.skipped++;
-              result.skippedDetails.push({ cvue, reason });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason });
+              }
               logger.info(`cronNightout: skipped cvue=${cvue} on re-check: ${reason} (inout='${normalizedCurrent}', lastPunch=${currentLastPunch})`);
               continue;
             }
@@ -385,7 +395,9 @@ async function processFlaggedStudentsForDay(targetDate) {
             if (updatedAt && new Date(updatedAt) > bufferTime) {
               const reason = `recent_update`;
               result.skipped++;
-              result.skippedDetails.push({ cvue, reason, updatedAt: updatedAt.toISOString() });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason, updatedAt: updatedAt.toISOString() });
+              }
               logger.info(`cronNightout: skipped cvue=${cvue} recent update at ${updatedAt.toISOString()} (within ${NIGHTOUT_FLAG_BUFFER_MINUTES} min buffer)`);
               continue;
             }
@@ -415,7 +427,9 @@ async function processFlaggedStudentsForDay(targetDate) {
             if (isMember) {
               const reason = 'redis_dedup';
               result.duplicates++;
-              result.skippedDetails.push({ cvue, reason });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason });
+              }
               logger.info(`cronNightout: duplicate (redis) cvue=${cvue} reason=${reason}`);
               continue;
             }
@@ -443,7 +457,9 @@ async function processFlaggedStudentsForDay(targetDate) {
               try { await redisClient.sAdd(REDIS_PROCESSED_SET, pkey); } catch(e) { /* ignore */ }
               const reason = 'nightoutlog_exists';
               result.duplicates++;
-              result.skippedDetails.push({ cvue, reason });
+              if (result.skippedDetails.length < 500) {
+                result.skippedDetails.push({ cvue, reason });
+              }
               logger.info(`cronNightout: duplicate (NightoutLog) cvue=${cvue} reason=${reason}`);
               continue;
             }
@@ -523,8 +539,6 @@ async function processFlaggedStudentsForDay(targetDate) {
 }
 let monitorRunning = false;
 async function startNightoutUpdateMonitor() {
-  if (monitorRunning) return;
-  monitorRunning = true;
   if (monitorRunning) return;
   monitorRunning = true;
   logger.info(`cronNightout: starting monitor (window=${UPDATE_WINDOW_MINUTES}m, poll=${UPDATE_POLL_SECONDS}s)`);

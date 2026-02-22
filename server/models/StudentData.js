@@ -1,3 +1,4 @@
+// models/StudentData.js
 const { DataTypes } = require("sequelize");
 
 const sequelize = require("../config/database");
@@ -163,24 +164,68 @@ const StudentData = sequelize.define(
 
 // Hooks for activity tracking
 StudentData.afterCreate(async (student, options) => {
-  const performedBy = options.performedBy; // Must be provided via options
-  if (performedBy) {
-    await ActivityTracker.create({
-      performedBy,
-      activityType: 'student_added',
-      details: { studentId: student.id }
-    });
+  try {
+    const { logAction } = require('../controllers/auditLogController');
+    const performedBy = options.performedBy; 
+    if (performedBy) {
+      await ActivityTracker.create({
+        performedBy,
+        activityType: 'student_added',
+        details: { studentId: student.id }
+      });
+    }
+
+    // Log to AuditLog (new)
+    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
+    await logAction(adminUser, 'ADD', 'studentdata', student.id, { StudentName: student.StudentName, StudentCvueNo: student.StudentCvueNo });
+
+  } catch (error) {
+    console.error('Error in afterCreate hook for StudentData:', error);
   }
 });
 
 StudentData.afterDestroy(async (student, options) => {
-  const performedBy = options.performedBy;
-  if (performedBy) {
-    await ActivityTracker.create({
-      performedBy,
-      activityType: 'student_deleted',
-      details: { studentId: student.id }
-    });
+  try {
+    const { logAction } = require('../controllers/auditLogController');
+    const performedBy = options.performedBy;
+    if (performedBy) {
+      await ActivityTracker.create({
+        performedBy,
+        activityType: 'student_deleted',
+        details: { studentId: student.id }
+      });
+    }
+
+    // Log to AuditLog (new)
+    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
+    await logAction(adminUser, 'DELETE', 'studentdata', student.id, { StudentName: student.StudentName, StudentCvueNo: student.StudentCvueNo });
+
+  } catch (error) {
+    console.error('Error in afterDestroy hook for StudentData:', error);
+  }
+});
+
+// Added afterUpdate hook for StudentData
+StudentData.afterUpdate(async (student, options) => {
+  try {
+    const { logAction } = require('../controllers/auditLogController');
+    const adminUser = options.user || { username: 'System', role: 'System', email: 'system@system.com' };
+    const changedFields = student.changed();
+    
+    if (changedFields && changedFields.length > 0) {
+        const details = {};
+        changedFields.forEach(field => {
+            if (field !== 'updatedAt') {
+                details[field] = {
+                    old: student._previousDataValues[field],
+                    new: student[field]
+                };
+            }
+        });
+        await logAction(adminUser, 'UPDATE', 'studentdata', student.id, details);
+    }
+  } catch (error) {
+    console.error('Error in afterUpdate hook for StudentData:', error);
   }
 });
 
