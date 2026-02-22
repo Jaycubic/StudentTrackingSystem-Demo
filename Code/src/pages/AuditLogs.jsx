@@ -116,57 +116,65 @@ function AuditLogs() {
                         />
                     </Flex>
 
-                    <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
-                        <InputGroup maxW="300px">
-                            <InputLeftElement pointerEvents="none">
-                                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-                            </InputLeftElement>
-                            <Input
-                                placeholder="Search name, ID, email..."
-                                value={filters.search}
-                                onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                                onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-                            />
-                        </InputGroup>
+                    {(() => {
+                        const today = format(new Date(), 'yyyy-MM-dd');
+                        return (
+                            <Stack direction={{ base: 'column', md: 'row' }} spacing={4} mb={6}>
+                                <InputGroup maxW="300px">
+                                    <InputLeftElement pointerEvents="none">
+                                        <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+                                    </InputLeftElement>
+                                    <Input
+                                        placeholder="Search name, ID, email..."
+                                        value={filters.search}
+                                        onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                                    />
+                                </InputGroup>
 
-                        <Select
-                            maxW="200px"
-                            placeholder="All Roles"
-                            value={filters.role}
-                            onChange={(e) => setFilters({ ...filters, role: e.target.value })}
-                        >
-                            <option value="admin">Admin</option>
-                            <option value="RC">RC</option>
-                            <option value="user">User</option>
-                            <option value="Council">Council</option>
-                            <option value="AdminLite">AdminLite</option>
-                        </Select>
+                                <Select
+                                    maxW="200px"
+                                    placeholder="All Roles"
+                                    value={filters.role}
+                                    onChange={(e) => setFilters({ ...filters, role: e.target.value })}
+                                >
+                                    <option value="admin">Admin</option>
+                                    <option value="RC">RC</option>
+                                    <option value="user">User</option>
+                                    <option value="Council">Council</option>
+                                    <option value="AdminLite">AdminLite</option>
+                                </Select>
 
-                        <HStack spacing={2}>
-                            <Text fontSize="sm" fontWeight="medium" color={textColor} whiteSpace="nowrap">From:</Text>
-                            <Input
-                                type="date"
-                                maxW="200px"
-                                value={filters.fromDate}
-                                onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
-                                placeholder="From Date"
-                            />
-                        </HStack>
-                        <HStack spacing={2}>
-                            <Text fontSize="sm" fontWeight="medium" color={textColor} whiteSpace="nowrap">To:</Text>
-                            <Input
-                                type="date"
-                                maxW="200px"
-                                value={filters.toDate}
-                                onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
-                                placeholder="To Date"
-                            />
-                        </HStack>
+                                <HStack spacing={2}>
+                                    <Text fontSize="sm" fontWeight="medium" color={textColor} whiteSpace="nowrap">From:</Text>
+                                    <Input
+                                        type="date"
+                                        maxW="200px"
+                                        value={filters.fromDate}
+                                        max={filters.toDate || today}
+                                        onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
+                                        placeholder="From Date"
+                                    />
+                                </HStack>
+                                <HStack spacing={2}>
+                                    <Text fontSize="sm" fontWeight="medium" color={textColor} whiteSpace="nowrap">To:</Text>
+                                    <Input
+                                        type="date"
+                                        maxW="200px"
+                                        value={filters.toDate}
+                                        min={filters.fromDate}
+                                        max={today}
+                                        onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
+                                        placeholder="To Date"
+                                    />
+                                </HStack>
 
-                        <Button colorScheme="blue" onClick={handleSearch} leftIcon={<FunnelIcon className="h-4 w-4" />}>
-                            Filter
-                        </Button>
-                    </Stack>
+                                <Button colorScheme="blue" onClick={handleSearch} leftIcon={<FunnelIcon className="h-4 w-4" />}>
+                                    Filter
+                                </Button>
+                            </Stack>
+                        );
+                    })()}
 
                     <Flex justify="space-between" align="center" mb={4}>
                         <Text color={textColor} fontSize="sm">
