@@ -34,7 +34,7 @@ const getAuditLogs = async (req, res) => {
         }
 
         if (role) {
-            where[userRole] = role;
+            where.userRole = role;
         }
 
         if (fromDate || toDate) {

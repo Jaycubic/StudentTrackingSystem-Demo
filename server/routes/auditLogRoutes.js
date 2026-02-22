@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const auditLogController = require('../controllers/auditLogController');
-const { protect, admin } = require('../middleware/auth');
+const { validateToken, requireAdmin } = require('../middleware/auth');
 
 // Only admin should be able to see audit logs
-router.get('/', protect, admin, auditLogController.getAuditLogs);
+router.get('/', validateToken, requireAdmin, auditLogController.getAuditLogs);
 
 module.exports = router;
