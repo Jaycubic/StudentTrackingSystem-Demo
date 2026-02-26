@@ -3,34 +3,29 @@ import axios from 'axios';
 
 const API_URL = 'https://studenttracking.in:5173/api/wellbeing-form';
 
-class WellbeingService {
-  getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    return { Authorization: `Bearer ${token}` };
-  }
+import { mockStudents } from '../mocks/mockData';
 
+class WellbeingService {
   async getAll() {
-    const headers = this.getAuthHeaders();
-    const res = await axios.get(API_URL, { headers });
-    return res.data;
+    return mockStudents.slice(0, 5).map(s => ({
+      id: s.id,
+      studentName: s.StudentName,
+      wellbeingStatus: 'Good',
+      lastReview: new Date().toISOString()
+    }));
   }
 
   async getById(id) {
-    const headers = this.getAuthHeaders();
-    const res = await axios.get(`${API_URL}/${id}`, { headers });
-    return res.data;
+    const student = mockStudents.find(s => s.id === parseInt(id));
+    return student ? { id: student.id, studentName: student.StudentName, status: 'Active' } : null;
   }
 
   async update(id, data) {
-    const headers = this.getAuthHeaders();
-    const res = await axios.put(`${API_URL}/${id}`, data, { headers });
-    return res.data;
+    return { success: true, message: 'Wellbeing status updated (Demo Mode)' };
   }
 
   async delete(id) {
-    const headers = this.getAuthHeaders();
-    const res = await axios.delete(`${API_URL}/${id}`, { headers });
-    return res.data;
+    return { success: true, message: 'Record deleted (Demo Mode)' };
   }
 }
 

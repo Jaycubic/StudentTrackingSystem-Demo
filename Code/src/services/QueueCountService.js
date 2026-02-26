@@ -1,91 +1,37 @@
-import axios from 'axios';
-import { locationService } from './locationService';
-
-const API_URL = 'https://studenttracking.in:5173/api/queue-count';
+import { mockLocations, mockQueues } from '../mocks/mockData';
 
 class QueueCountService {
-  getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.warn('No token found in localStorage. Authentication may fail.');
-    }
-    return { Authorization: `Bearer ${token || ''}` };
-  }
-
   async getQueueCounts() {
-    try {
-      const response = await axios.get(`${API_URL}/counts`, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return { total: mockQueues.length, waiting: mockQueues.filter(q => q.status === 'waiting').length };
   }
 
   async getQueueList(locationName, DeviceId, department, page = 1, limit = 100, date) {
-    try {
-      const response = await axios.get(`${API_URL}/list`, {
-        params: { locationName, DeviceId, department, page, limit, date },
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return {
+      list: mockQueues,
+      total: mockQueues.length
+    };
   }
 
   async getLocations() {
-    try {
-      return await locationService.getLocations();
-    } catch (error) {
-      this.handleError(error);
-    }
+    return mockLocations;
   }
 
   async getSummaryTableData(date) {
-    try {
-      const response = await axios.get(`${API_URL}/summary`, {
-        params: { date },
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return [
+      { location: 'Main Gate', count: 10, department: 'Administration' },
+      { location: 'Library', count: 5, department: 'Student Affairs' }
+    ];
   }
 
   async getReportedStudentsSummary() {
-    try {
-      const response = await axios.get(`${API_URL}/reported-summary`, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return { total: 5, reported: 2 };
   }
 
   async getReportedStudentsList(page = 1, limit = 100, batch) {
-    try {
-      const response = await axios.get(`${API_URL}/reported-list`, {
-        params: { page, limit, batch },
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
-  }
-
-  handleError(error) {
-    const errorDetails = {
-      message: error.message,
-      status: error.response?.status,
-      data: error.response?.data,
+    return {
+      list: [],
+      total: 0
     };
-    console.error('API Error:', errorDetails);
-    throw error;
   }
 }
 

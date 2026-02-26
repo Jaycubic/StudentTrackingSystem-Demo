@@ -1,161 +1,70 @@
-// services/authService.js
-import { load } from '@fingerprintjs/fingerprintjs';
+import { mockUsers } from '../mocks/mockData';
 
 class AuthService {
   async getDeviceId() {
     let deviceId = localStorage.getItem('deviceId');
     if (!deviceId) {
-      const fp = await load();
-      const result = await fp.get();
-      deviceId = result.visitorId;
+      deviceId = 'demo-device-' + Math.random().toString(36).substr(2, 9);
       localStorage.setItem('deviceId', deviceId);
     }
     return deviceId;
   }
 
   async login(email, password) {
-    try {
-      const deviceId = await this.getDeviceId();
-      const response = await fetch('https://studenttracking.in:5173/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, deviceId }),
-        credentials: 'include',
-      });
-
-      const data = await response.json();
-      console.log('Server response:', data);
-
-      if (response.ok) {
-        if (data.message === 'verify' || data.message === 'redirect') {
-          return data;
-        } else if (data.message === 'success') {
-          localStorage.setItem('token', data.token);
-          localStorage.setItem('expiresAt', data.expiresAt);
-          localStorage.setItem('user', JSON.stringify(data.user));
-          localStorage.setItem('newLogin', 'true');
-          this.setAutoLogout();
-          return data;
-        } else {
-          throw new Error('Login failed: No token received');
+    // Demo mode: check against mock users
+    const user = mockUsers.find(u => u.email === email && password === 'password');
+    
+    if (user) {
+      const data = {
+        message: 'success',
+        token: 'demo-token-' + Math.random().toString(36).substr(2),
+        expiresAt: Math.floor(Date.now() / 1000) + 3600,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role
         }
-      } else {
-        throw new Error(data.message || 'Login failed');
-      }
-    } catch (error) {
-      if (error.message === 'Failed to fetch') {
-        throw new Error('Network error, please check your connection');
-      } else {
-        throw error;
-      }
+      };
+      
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('expiresAt', data.expiresAt);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      localStorage.setItem('newLogin', 'true');
+      this.setAutoLogout();
+      return data;
+    } else {
+      throw new Error('Invalid credentials. Use admin@demo.com / password');
     }
   }
 
   async verifyCode(userId, code) {
-    try {
-      const deviceId = await this.getDeviceId();
-      const response = await fetch('https://studenttracking.in:5173/api/auth/verifyCode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, code, deviceId }),
-        credentials: 'include',
-      });
-      const data = await response.json();
-      if (response.ok && data.message === 'success') {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('expiresAt', data.expiresAt);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        localStorage.setItem('newLogin', 'true');
-        this.setAutoLogout();
-      }
-      return data;
-    } catch (error) {
-      throw error;
-    }
+    // Skip verification in demo
+    return { message: 'success' };
   }
 
   async verify2FA(userId, code) {
-    try {
-      const deviceId = await this.getDeviceId();
-      const response = await fetch('https://studenttracking.in:5173/api/auth/verify2FA', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, code, deviceId }),
-        credentials: 'include',
-      });
-      const data = await response.json();
-      if (response.ok && data.message === 'success') {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('expiresAt', data.expiresAt);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        localStorage.setItem('newLogin', 'true');
-        this.setAutoLogout();
-      }
-      return data;
-    } catch (error) {
-      throw error;
-    }
+    // Skip 2FA in demo
+    return { message: 'success' };
   }
 
   async refresh() {
-    try {
-      const deviceId = await this.getDeviceId();
-      const response = await fetch('https://studenttracking.in:5173/api/auth/refresh', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'x-device-id': deviceId 
-        },
-        credentials: 'include',
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || 'Refresh failed');
-      }
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('expiresAt', data.expiresAt);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      this.setAutoLogout();
-      return data;
-    } catch (error) {
-      throw error;
+    const user = this.getCurrentUser();
+    if (user) {
+       return {
+         token: 'demo-token-refreshed',
+         expiresAt: Math.floor(Date.now() / 1000) + 3600,
+         user
+       };
     }
+    throw new Error('Refresh failed');
   }
 
   async googleSignIn() {
-    try {
-      const deviceId = await this.getDeviceId();
-      const response = await fetch(`https://studenttracking.in:5173/api/auth/google?deviceId=${encodeURIComponent(deviceId)}`, {
-        method: 'GET',
-        credentials: 'include',
-      });
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to initiate Google Sign-In');
-      }
-      const data = await response.json();
-      return data.url;
-    } catch (error) {
-      throw error;
-    }
+    throw new Error('Demo Version: No google Sign-On');
   }
 
   async logout() {
-    const token = localStorage.getItem('token');
-    if (token) {
-      try {
-        await fetch('https://studenttracking.in:5173/api/auth/logout', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          credentials: 'include',
-        });
-      } catch (error) {
-        console.error('Logout error:', error);
-      }
-    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('expiresAt');

@@ -1,56 +1,31 @@
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/students';
+import { mockStudents } from '../mocks/mockData';
 
 const ParentInfoService = {
   getParentDetails: async (page = 1, filters = {}) => {
-    const { search = '', rcName = '' } = filters;
-    try {
-      const response = await axios.get(`${API_URL}/parents-info`, {
-        params: { page, search, rcName }
-      });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch parent details');
-    }
+    const limit = 10;
+    const startIndex = (page - 1) * limit;
+    // Map students to parent info structure if needed, but the original seems to just return students with parent fields
+    return {
+      students: mockStudents.slice(startIndex, startIndex + limit),
+      total: mockStudents.length,
+      pages: Math.ceil(mockStudents.length / limit)
+    };
   },
 
   getTotalCount: async (filters = {}) => {
-    const { search = '', rcName = '' } = filters;
-    try {
-      const response = await axios.get(`${API_URL}/total-count`, {
-        params: { search, rcName }
-      });
-      return response.data.total;
-    } catch (error) {
-      throw new Error('Failed to fetch total student count');
-    }
+    return mockStudents.length;
   },
 
   updateStudent: async (id, updateData) => {
-    try {
-      const response = await axios.patch(`${API_URL}/${id}`, updateData);
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to update student');
-    }
+    return { message: 'Parent Info updated (Demo Mode)' };
   },
 
   deleteStudent: async (id) => {
-    try {
-      await axios.delete(`${API_URL}/${id}`);
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to delete student');
-    }
+    return { message: 'Student deleted (Demo Mode)' };
   },
 
   getRCNames: async () => {
-    try {
-      const response = await axios.get(`${API_URL}/rc-names`);
-      return response.data;
-    } catch (error) {
-      throw new Error('Failed to fetch RC names');
-    }
+    return [...new Set(mockStudents.map(s => s.RCName))].filter(v => v);
   },
 };
 

@@ -1,36 +1,12 @@
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/api/settings';
+import { mockRoles } from '../mocks/mockData';
 
 class SettingsService {
-  getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.warn('No token found in localStorage');
-    }
-    return { Authorization: `Bearer ${token}` };
-  }
-
   async getAllRolesWith2FA() {
-    const headers = this.getAuthHeaders();
-    try {
-      const response = await axios.get(`${API_URL}/roles-with-2fa`, { headers });
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching roles with 2FA:', error.response?.data || error.message);
-      throw error;
-    }
+    return mockRoles.map(role => ({ ...role, is2FAEnabled: true }));
   }
 
   async updateSettingForRole(roleId, settingKey, settingValue) {
-    const headers = this.getAuthHeaders();
-    try {
-      const response = await axios.put(`${API_URL}/roles/${roleId}/${settingKey}`, { settingValue }, { headers });
-      return response.data;
-    } catch (error) {
-      console.error(`Error updating setting for role ${roleId}:`, error.response?.data || error.message);
-      throw error;
-    }
+    return { success: true, message: 'Setting updated (Demo Mode)' };
   }
 }
 

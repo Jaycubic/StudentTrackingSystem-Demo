@@ -1,39 +1,29 @@
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/api'; // Adjust as needed
+import { mockDashboardData } from '../mocks/mockData';
 
 const DashboardService = {
   getTotalStudents: async () => {
-    const response = await axios.get(`${API_URL}/total-students`);
-    return response.data.total;
+    return mockDashboardData.totalStudents;
   },
   getGenderBatchCount: async () => {
-    const response = await axios.get(`${API_URL}/gender-batch-count`);
-    return response.data;
+    return mockDashboardData.genderBatchCount;
   },
   getRCFilledCount: async () => {
-    const response = await axios.get(`${API_URL}/rc-filled-count`);
-    return response.data.total;
+    return mockDashboardData.rcFilledCount;
   },
   getRCCount: async () => {
-    const response = await axios.get(`${API_URL}/rc-count`);
-    return response.data;
+    return mockDashboardData.rcCount;
   },
   getCityWithHighest: async () => {
-    const response = await axios.get(`${API_URL}/city-highest`);
-    return response.data;
+    return mockDashboardData.cityHighest;
   },
   getCityCount: async () => {
-    const response = await axios.get(`${API_URL}/city-count`);
-    return response.data;
+    return mockDashboardData.cityCount;
   },
   getInOutCount: async () => {
-    const response = await axios.get(`${API_URL}/in-out-count`);
-    return response.data;
+    return mockDashboardData.inOutCount;
   },
   getInOutBatchCount: async () => {
-    const response = await axios.get(`${API_URL}/in-out-batch-count`);
-    return response.data;
+    return mockDashboardData.inOutBatchCount;
   },
 };
 

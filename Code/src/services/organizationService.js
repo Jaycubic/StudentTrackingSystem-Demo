@@ -1,79 +1,24 @@
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/api/organizations';
+import { mockOrganizations } from '../mocks/mockData';
 
 class OrganizationService {
-  getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.warn('No token found in localStorage. Authentication may fail.');
-    }
-    return { Authorization: `Bearer ${token || ''}` };
-  }
-
   async getOrganizations() {
-    try {
-      const response = await axios.get(API_URL, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return mockOrganizations;
   }
 
   async getOrganizationById(id) {
-    try {
-      const response = await axios.get(`${API_URL}/${id}`, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return mockOrganizations.find(o => o.id === parseInt(id)) || null;
   }
 
   async createOrganization(organizationData) {
-    try {
-      const response = await axios.post(API_URL, organizationData, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return { message: 'Organization created (Demo Mode)', organization: organizationData };
   }
 
   async updateOrganization(id, organizationData) {
-    try {
-      const response = await axios.put(`${API_URL}/${id}`, organizationData, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
+    return { message: 'Organization updated (Demo Mode)' };
   }
 
   async deleteOrganization(id) {
-    try {
-      const response = await axios.delete(`${API_URL}/${id}`, {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-    }
-  }
-
-  handleError(error) {
-    const errorDetails = {
-      message: error.message,
-      status: error.response?.status,
-      data: error.response?.data,
-    };
-    console.error('API Error:', errorDetails);
-    throw error;
+    return { message: 'Organization deleted (Demo Mode)' };
   }
 }
 

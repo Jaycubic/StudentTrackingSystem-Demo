@@ -1,104 +1,77 @@
-// Updated studentInfoService.js
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/students';
+import { mockStudents } from '../mocks/mockData';
 
 const studentInfoService = {
   getStudents: async (page = 1, filters = {}, sortField = '', sortDir = '') => {
-    try {
-      const params = { page, ...filters };
-      if (sortField) params.sortField = sortField;
-      if (sortDir) params.sortDir = sortDir;
-      const response = await axios.get(`${API_URL}/student-info`, {
-        params
-      });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch students');
+    // Demo mode: filter and paginate in JS
+    let students = [...mockStudents];
+
+    // Apply filters
+    if (filters.StudentName) {
+      students = students.filter(s => s.StudentName.toLowerCase().includes(filters.StudentName.toLowerCase()));
     }
+    if (filters.Batch) {
+      students = students.filter(s => s.Batch === filters.Batch);
+    }
+    if (filters.RCName) {
+      students = students.filter(s => s.RCName === filters.RCName);
+    }
+
+    // Apply sorting
+    if (sortField) {
+      students.sort((a, b) => {
+        const valA = a[sortField];
+        const valB = b[sortField];
+        if (valA < valB) return sortDir === 'asc' ? -1 : 1;
+        if (valA > valB) return sortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    const limit = 10;
+    const startIndex = (page - 1) * limit;
+    const paginatedStudents = students.slice(startIndex, startIndex + limit);
+
+    return {
+      students: paginatedStudents,
+      total: students.length,
+      pages: Math.ceil(students.length / limit)
+    };
   },
 
   getTotalCount: async (filters = {}) => {
-    try {
-      const response = await axios.get(`${API_URL}/total-count`, {
-        params: filters
-      });
-      return response.data.total;
-    } catch (error) {
-      throw new Error('Failed to fetch total student count');
-    }
+    return mockStudents.length;
   },
 
   getUnique: async (column, filterText = '') => {
-    try {
-      const params = { unique: true, column, filter: filterText };
-      const response = await axios.get(`${API_URL}/student-info`, { params });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch unique values');
-    }
+    const uniqueValues = [...new Set(mockStudents.map(s => s[column]))].filter(v => v);
+    return uniqueValues.filter(v => v.toString().toLowerCase().includes(filterText.toLowerCase()));
   },
 
   getBatches: async () => {
-    try {
-      const response = await axios.get(`${API_URL}/batches`);
-      return response.data;
-    } catch (error) {
-      throw new Error('Failed to fetch batches');
-    }
+    return [...new Set(mockStudents.map(s => s.Batch))].filter(v => v);
   },
 
   getRCNames: async () => {
-    try {
-      const response = await axios.get(`${API_URL}/rc-names`);
-      return response.data;
-    } catch (error) {
-      throw new Error('Failed to fetch RC names');
-    }
+    return [...new Set(mockStudents.map(s => s.RCName))].filter(v => v);
   },
 
   createStudent: async (studentData) => {
-    try {
-      const response = await axios.post(`${API_URL}`, studentData);
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to create student');
-    }
+    // Just return success for demo
+    return { message: 'Student created successfully (Demo Mode)', student: studentData };
   },
 
   updateStudent: async (id, updateData) => {
-    try {
-      const response = await axios.patch(`${API_URL}/${id}`, updateData);
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to update student');
-    }
+    // Just return success for demo
+    return { message: 'Student updated successfully (Demo Mode)' };
   },
 
   getStudentPhoto: async (photoId) => {
-    try {
-      const response = await axios.get(`${API_URL}/photos/${photoId}`, {
-        responseType: 'blob' // Expecting an image file
-      });
-      return URL.createObjectURL(response.data); // Convert blob to URL for frontend use
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch student photo');
-    }
+    // Return a placeholder for demo
+    return '/Images/placeholder.png';
   },
 
   uploadStudentPhoto: async (photoId, file) => {
-    try {
-      const formData = new FormData();
-      formData.append('photo', file);
-      const response = await axios.post(`${API_URL}/photos/${photoId}`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data'
-        }
-      });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to upload photo');
-    }
+    return { message: 'Photo uploaded successfully (Demo Mode)' };
   },
 };
 

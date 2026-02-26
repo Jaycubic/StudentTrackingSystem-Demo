@@ -1,5 +1,5 @@
 // Login.jsx
-import React, { useState, useEffect, useRef } from 'react'; 
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Button,
@@ -98,16 +98,8 @@ function Login() {
     setIsLoading(true);
     try {
       const response = await authService.login(email, password);
-      if (response.message === 'verify') {
-        setIsVerificationStep(true);
-        setUserId(response.userId);
-      } else if (response.message === 'redirect') {
-        window.location.href = response.url;
-      } else if (response.message === 'success') {
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('expiresAt', response.expiresAt);
-        localStorage.setItem('user', JSON.stringify(response.user));
-        toast({ title: 'Login Successful', status: 'success', duration: 3000 });
+      if (response.message === 'success') {
+        toast({ title: 'Login Successful (Demo Mode)', status: 'success', duration: 3000 });
         navigate('/');
       } else {
         setError(response.message || 'Login failed');
@@ -122,225 +114,51 @@ function Login() {
 
   const handleVerifyCode = async (e) => {
     e.preventDefault();
-    setError('');
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, code }),
-      });
-      const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        const text = await response.text();
-        console.error('Non-JSON response:', text);
-        throw new Error('Server did not return JSON');
-       }
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || 'Error verifying code');
-      }
-      if (data.message === '2fa_setup') {
-        setTwoFAStep('setup');
-        setSecret(data.secret);
-        setIsVerificationStep(false);
-      } else if (data.message === '2fa_required') {
-        setTwoFAStep('verify');
-        setIsVerificationStep(false);
-      } else if (data.message === 'success') {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('expiresAt', data.expiresAt);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        toast({ title: 'Login Successful', status: 'success', duration: 3000 });
-        navigate('/');
-      } else {
-        setError(data.message || 'Invalid verification code');
-      }
-    } catch (err) {
-      console.error('Verification error:', err.message);
-      setError(err.message || 'Error verifying code');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: 'Verification skipped in Demo Mode', status: 'info' });
+    navigate('/');
   };
 
   const handleResendCode = async (resendUserId) => {
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/resend-verification-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: resendUserId }),
-      });
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Error resending verification code');
-      }
-      toast({ title: 'Verification code resent', status: 'success', duration: 3000 });
-    } catch (err) {
-      console.error('Resend code error:', err.message);
-      setError(err.message || 'Error resending verification code');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: 'Resend skipped in Demo Mode', status: 'info' });
   };
 
   const handleVerify2FA = async (e) => {
     e.preventDefault();
-    setError('');
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-2fa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, code: twoFACode }),
-      });
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Error verifying 2FA');
-      }
-      const data = await response.json();
-      if (data.message === 'success') {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('expiresAt', data.expiresAt);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        toast({ title: 'Login Successful', status: 'success', duration: 3000 });
-        navigate('/');
-      } else {
-        setError(data.message || 'Invalid 2FA code');
-      }
-    } catch (err) {
-      console.error('2FA verification error:', err.message);
-      setError(err.message || 'Error verifying 2FA');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: '2FA skipped in Demo Mode', status: 'info' });
+    navigate('/');
   };
 
-  const handleGoogleSignIn = async (e) => {
+  const handleGoogleSignIn = (e) => {
     e.preventDefault();
-    setError('');
-    setIsLoading(true);
-    try {
-      const url = await authService.googleSignIn();
-      window.location.href = url;
-    } catch (err) {
-      console.error('Google Sign-In error:', err);
-      setError(err.message || 'Error initiating Google Sign-In');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({
+      title: 'Demo Version: No google Sign-On',
+      description: 'Please use email/password for the demo.',
+      status: 'info',
+      duration: 5000,
+      isClosable: true,
+      position: 'top'
+    });
   };
 
   const getPasswordStrength = (password) => {
     if (password.length < 8) return 'weak';
-    if (/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*])/.test(password)) return 'strong';
-    if (/^(?=.*[a-zA-Z])(?=.*\d)/.test(password)) return 'medium';
-    return 'weak';
+    return 'strong';
   };
 
   const handleForgotPasswordSubmit = async () => {
-    setError('');
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await response.json();
-      if (response.ok) {
-        setResetUserId(data.userId);
-        setForgotPasswordStep('enter_code');
-        toast({ title: data.message, status: 'info', duration: 3000 });
-      } else {
-        setError(data.message);
-      }
-    } catch (err) {
-      setError('Error sending verification code');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: 'Forgot Password skipped in Demo Mode', status: 'info' });
   };
 
   const handleVerifyResetCode = async () => {
-    setError('');
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-reset-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code }),
-      });
-      const data = await response.json();
-      if (response.ok) {
-        if (data.message === '2fa_required') {
-          setForgotPasswordStep('enter_2fa');
-        } else if (data.message === 'proceed_to_reset') {
-          setResetToken(data.resetToken);
-          setForgotPasswordStep('set_password');
-        }
-      } else {
-        setError(data.message);
-      }
-    } catch (err) {
-      setError('Error verifying code');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: 'Verify Reset skipped in Demo Mode', status: 'info' });
   };
 
   const handleVerifyReset2FA = async () => {
-    setError('');
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/verify-reset-2fa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: resetUserId, code: twoFACode }),
-      });
-      const data = await response.json();
-      if (response.ok) {
-        setResetToken(data.resetToken);
-        setForgotPasswordStep('set_password');
-      } else {
-        setError(data.message);
-      }
-    } catch (err) {
-      setError('Error verifying 2FA code');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: 'Verify Reset 2FA skipped in Demo Mode', status: 'info' });
   };
 
   const handleResetPassword = async () => {
-    setError('');
-    setIsLoading(true);
-    try {
-      const response = await fetch('https://studenttracking.in:5173/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resetToken, newPassword }),
-      });
-      const data = await response.json();
-      if (response.ok) {
-        toast({ title: 'Password reset successfully. Please login with your new credentials.', status: 'success', duration: 3000 });
-        setForgotPasswordStep(null);
-        setEmail('');
-        setPassword('');
-        setCode('');
-        setTwoFACode('');
-        setNewPassword('');
-        setResetUserId(null);
-        setResetToken(null);
-      } else {
-        setError(data.message);
-      }
-    } catch (err) {
-      setError('Error resetting password');
-    } finally {
-      setIsLoading(false);
-    }
+    toast({ title: 'Reset Password skipped in Demo Mode', status: 'info' });
   };
 
   return (
@@ -693,8 +511,8 @@ function Login() {
                         getPasswordStrength(newPassword) === 'weak'
                           ? 'red.500'
                           : getPasswordStrength(newPassword) === 'medium'
-                          ? 'yellow.500'
-                          : 'green.500'
+                            ? 'yellow.500'
+                            : 'green.500'
                       }
                       mt={1}
                     >

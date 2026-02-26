@@ -1,57 +1,30 @@
-// src/services/studentHouseTrackingService.js
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/students';
+import { mockStudents } from '../mocks/mockData';
 
 const studentHouseTrackingService = {
   getHousingDetails: async (page = 1, filters = {}) => {
-    const { search = '', rcName = '', inout = '', noOfDays = '' } = filters;
-    try {
-      const response = await axios.get(`${API_URL}/housing-details`, {
-        params: { page, search, rcName, inout, noOfDays }
-      });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch housing details');
-    }
+    const limit = 10;
+    const startIndex = (page - 1) * limit;
+    return {
+      students: mockStudents.slice(startIndex, startIndex + limit),
+      total: mockStudents.length,
+      pages: Math.ceil(mockStudents.length / limit)
+    };
   },
 
   getTotalCount: async (filters = {}) => {
-    const { search = '', rcName = '', inout = '', noOfDays = '' } = filters;
-    try {
-      const response = await axios.get(`${API_URL}/total-count`, {
-        params: { search, rcName, inout, noOfDays }
-      });
-      return response.data.total;
-    } catch (error) {
-      throw new Error('Failed to fetch total student count');
-    }
+    return mockStudents.length;
   },
 
   getRCNames: async () => {
-    try {
-      const response = await axios.get(`${API_URL}/rc-names`);
-      return response.data;
-    } catch (error) {
-      throw new Error('Failed to fetch RC names');
-    }
+    return [...new Set(mockStudents.map(s => s.RCName))].filter(v => v);
   },
 
   updateStudent: async (id, updateData) => {
-    try {
-      const response = await axios.patch(`${API_URL}/${id}`, updateData);
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to update student');
-    }
+    return { message: 'Housing info updated (Demo Mode)' };
   },
 
   deleteStudent: async (id) => {
-    try {
-      await axios.delete(`${API_URL}/${id}`);
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to delete student');
-    }
+    return { message: 'Student removed from housing (Demo Mode)' };
   },
 };
 

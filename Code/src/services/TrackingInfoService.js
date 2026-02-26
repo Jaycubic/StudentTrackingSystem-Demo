@@ -1,48 +1,30 @@
-import axios from 'axios';
-
-const API_URL = 'https://studenttracking.in:5173/students';
+import { mockStudents } from '../mocks/mockData';
 
 const TrackingInfoService = {
   getTrackingDetails: async (page = 1, filters = {}) => {
-    const { search = '', inout = '', fromDate = '', toDate = '' } = filters;
-    const url = (fromDate || toDate) ? `${API_URL}/tracking-by-date` : `${API_URL}/tracking-info`;
-    try {
-      const response = await axios.get(url, {
-        params: { page, search, inout, fromDate, toDate }
-      });
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to fetch tracking details');
-    }
+    const limit = 10;
+    const startIndex = (page - 1) * limit;
+    return {
+      trackingInfo: mockStudents.slice(startIndex, startIndex + limit).map(s => ({
+        ...s,
+        InTime: '08:00 AM',
+        OutTime: '06:00 PM'
+      })),
+      total: mockStudents.length,
+      pages: Math.ceil(mockStudents.length / limit)
+    };
   },
 
   getTotalCount: async (filters = {}) => {
-    const { search = '', inout = '', fromDate = '', toDate = '' } = filters;
-    try {
-      const response = await axios.get(`${API_URL}/total-count`, {
-        params: { search, inout, fromDate, toDate }
-      });
-      return response.data.total;
-    } catch (error) {
-      throw new Error('Failed to fetch total tracking count');
-    }
+    return mockStudents.length;
   },
 
   updateStudent: async (id, updateData) => {
-    try {
-      const response = await axios.patch(`${API_URL}/${id}`, updateData);
-      return response.data;
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to update student');
-    }
+    return { success: true, message: 'Tracking info updated (Demo Mode)' };
   },
 
   deleteStudent: async (id) => {
-    try {
-      await axios.delete(`${API_URL}/${id}`);
-    } catch (error) {
-      throw new Error(error.response?.data?.message || 'Failed to delete student');
-    }
+    return { success: true, message: 'Record deleted (Demo Mode)' };
   },
 };
 
